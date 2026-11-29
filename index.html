@@ -16,7 +16,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f3efe6;--pn:#fffaf0;--ln:#d9cdb2;--tx:#1d2430;--mu:#6b7280;--gd:#9a6f1c;--cy:#0b7e93;--hx:#efe6d0}
+:root{--bg:#f3efe6;--pn:#fffaf0;--ln:#d9cdb2;--tx:#1d2430;--mu:#525a66;--gd:#9a6f1c;--cy:#0b7e93;--hx:#efe6d0}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#080d14;--pn:#0f1822;--ln:#2a3a4a;--tx:#e8e0cc;--mu:#8a98a8;--gd:#d9aa4e;--cy:#4fc3d9;--hx:#16222f}}
 :root[data-theme="dark"]{--bg:#080d14;--pn:#0f1822;--ln:#2a3a4a;--tx:#e8e0cc;--mu:#8a98a8;--gd:#d9aa4e;--cy:#4fc3d9;--hx:#16222f}
 *{box-sizing:border-box}
@@ -29,7 +29,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-off
 .grb{display:inline-block;font-size:10px;line-height:1;padding:3px 5px;border-radius:6px;color:#fff;vertical-align:middle}
 .pn{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px;margin-bottom:12px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.h1{font-size:20px;font-weight:900;margin:0}.h2{font-size:16px;font-weight:700}.mu{color:var(--mu);font-size:12px}
+.h1{font-size:20px;font-weight:900;margin:0}.h2{font-size:16px;font-weight:700}.mu{color:var(--mu);font-size:13px}
 .vb{font-size:12px;color:var(--mu)}.vb b{font-size:22px;color:var(--gd);font-weight:900}
 .seg{display:flex;gap:6px;margin:10px 0}
 .seg button{flex:1;padding:9px 4px;border:1px solid var(--ln);background:transparent;border-radius:8px;font-weight:700;font-size:12px}
@@ -87,7 +87,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-off
 .frow.tgt{box-shadow:0 -2px 0 var(--cy)}
 .frow.ask{flex-wrap:wrap}
 .fgh{display:grid;place-items:center;width:34px;flex:none;font-size:20px;color:var(--mu,#8a93a3);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
-.fdx{width:38px;flex:none;border:1px solid var(--ln);border-radius:10px;background:transparent;color:#e5484d;font-size:15px;cursor:pointer}
+.fdx{width:32px;flex:none;border:1px solid var(--ln);border-radius:10px;background:transparent;color:#e5484d;font-size:15px;cursor:pointer}
 .frt{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-size:12.5px;margin:6px 0}
 .frt b.n{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:10px;background:#c26a00;color:#fff;font-size:11px;margin-right:3px}
 .wb{display:flex;align-items:center;gap:6px;border-radius:999px;padding:3px 12px 3px 4px;font-weight:700;font-size:12.5px;width:fit-content;margin:4px 0}
@@ -116,6 +116,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-off
 .nav button.on{color:var(--gd);box-shadow:inset 0 3px 0 var(--gd)}
 #md{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:50}
 #md.on{display:flex}
+.sttl{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sttile{font:inherit;text-align:left;background:var(--pn);color:inherit;border:1px solid var(--ln);border-radius:14px;padding:12px;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-height:86px}.sttile b{font-size:18px;color:var(--gd);line-height:1.25;word-break:keep-all}.sttile small{font-size:12px}
+.bgs{border:1px solid var(--ln);border-radius:16px;padding:14px;margin:8px 0;background:var(--pn)}.bgl{font-size:15px;font-weight:700;margin-top:8px}.bgpm{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;gap:8px;margin-top:4px}.bgpm button{font:inherit;font-size:30px;font-weight:900;height:64px;border-radius:16px;border:1px solid var(--ln);background:var(--hx);color:var(--tx);cursor:pointer}.bgn{font-size:52px;text-align:center;line-height:1;font-weight:900}.bgn.tmpv{text-decoration:underline dashed var(--gd);text-underline-offset:8px}.bgok{font-size:20px!important;padding:16px!important;margin-top:12px}.bgch{display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding-bottom:2px}.bgch button{flex:none;font:inherit;font-size:13px;border:1px solid var(--ln);background:var(--pn);color:var(--tx);border-radius:10px;padding:6px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center}.bgch button.on{border-color:var(--gd);box-shadow:inset 0 0 0 1.5px var(--gd)}.bgch button.dn{color:#2e9e63}.bgch small{font-size:12px;color:var(--mu)}
+.spov,.rvo{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center}.spov{z-index:70}a.spa{text-decoration:none}.rvo{z-index:60}.spbk{position:absolute;inset:0;background:#0007}.spbox{position:relative;width:100%;max-width:480px;max-height:86vh;overflow:auto;background:var(--pn);color:var(--tx);border-radius:18px 18px 0 0;padding:12px 14px calc(14px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px #0004;animation:spUp .2s ease}.spgr{width:38px;height:4px;border-radius:4px;background:var(--ln);margin:0 auto 8px}@keyframes spUp{from{transform:translateY(24px);opacity:.4}}@media(prefers-reduced-motion:reduce){.spbox{animation:none}}.spa{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;font-size:15px;padding:13px 6px;border:0;border-bottom:1px solid var(--ln);background:none;color:inherit;cursor:pointer;min-height:48px}.spa.red{color:#e5484d}.spa small{margin-left:auto;color:var(--mu);font-size:12px}.icb{font:inherit;width:36px;height:36px;border-radius:50%;border:1px solid var(--ln);background:var(--pn);color:inherit;cursor:pointer;font-size:15px;flex:none;display:inline-grid;place-items:center;padding:0}.ndot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e5484d;margin-left:4px;vertical-align:middle}
 .sheet{background:var(--pn);width:100%;max-width:480px;max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
 .tabs{display:flex;gap:6px;overflow-x:auto;margin:8px 0}
 .tabs button{border:1px solid var(--ln);background:transparent;border-radius:16px;padding:6px 12px;white-space:nowrap;font-size:12px;font-weight:700}
@@ -225,7 +228,7 @@ input[type=text],input[type=number]{width:100%;padding:9px;border:1px solid var(
 .r2 .ty{height:46px;padding:0;font-size:17px;border-radius:12px}.r2 .ty.M{font-size:12px;letter-spacing:-.5px;white-space:nowrap}
 .pvb{height:46px;line-height:46px;border:0;background:transparent;color:var(--mu);font-size:13px;border-radius:12px;min-width:0;padding:0;font-variant-numeric:tabular-nums}
 .r2 input[type=number]{height:46px;font-size:19px;font-weight:700;text-align:center;padding:0 2px;border-radius:12px;border-width:1.5px}
-.r2 input.tmp{color:var(--mu);font-weight:500;font-style:normal}
+.r2 input.tmp{color:var(--tx);font-weight:700;font-style:normal;border-style:dashed!important;border-color:var(--gd)!important}
 .ckb{height:46px;border:0;border-radius:12px;background:var(--bg);color:var(--mu);font-size:21px}
 .r2.dn .ckb{background:#1f9d57;color:#fff}.r2.dn input{background:rgba(31,157,87,.18);border-color:transparent}
 .sw+.hn{margin:-2px 0 10px;padding:8px;border:1px solid var(--ln);border-radius:12px;background:var(--pn);gap:6px}.hn:empty{display:none}
@@ -287,6 +290,8 @@ code{font-size:11px;background:var(--bg);padding:1px 4px;border-radius:4px}
 .diagbox small{display:block;font-size:10px;font-weight:700;opacity:.9}
 .admbox small{display:block;font-size:10px;font-weight:700;opacity:.9}
 .lo{position:fixed;left:14px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:30;border:0;background:transparent;color:var(--mu);font-size:12px;text-decoration:underline}
+.trw{display:flex;align-items:center;position:relative}.trw>.tr{flex:1;min-width:0}
+.adfl{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(62px + env(safe-area-inset-bottom,0px));width:min(460px,calc(100% - 20px));background:#1d2430;color:#fff;border-radius:14px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:21;box-shadow:0 8px 22px #0004;font-size:14px}.adfl .btn{width:auto;background:#e0a63a;border-color:#e0a63a;color:#1d2430}
 .srvbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
 .srvchip{font-size:12px;font-weight:900;padding:6px 10px;border-radius:14px;color:#fff;white-space:nowrap}
 .srvchip.mem{background:#1f9d55}.srvchip.adm{background:#c62828}
@@ -1659,16 +1664,13 @@ function fieldBlock(d){
   const lvi=fLvInfo(route.length);
   const who=ADM.cur?'수업 라인업':'내 라인업';
   const empty=!toks.length?`<div class="mu" style="position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:0 22%">${world?'라인업이 비어 있어요. “+ 운동 올리기”로 종목을 올려 보세요':'오늘 산책로가 비어 있어요. “+ 운동 담기”로 첫 운동을 고르세요'}</div>`:'';
-  const HEAD=`<div class="pn"><div class="row"><div class="h2">${world?(ADM.cur?'라인업 편집 · 월드맵':'내 라인업 · 월드맵'):(ADM.cur?'오늘 수업':'오늘 운동')}</div><span class="mu">${P0.t} 레이더 · ${route.length}/${fMax()}</span></div>`,SEGM=`<div class="fseg" role="group" aria-label="지도 보기"><button class="${world?'':'on'}" data-act="fmode" data-v="mini">미니맵 · 오늘 산책로</button><button class="${world?'on':''}" data-act="fmode" data-v="world">월드맵 · 전체 라인업</button></div>`,SEGP=`<div class="fseg" role="group" aria-label="레이더"><span class="mu" style="align-self:center">레이더</span>${Object.keys(PHS).map(k=>`<button class="${ph===k?'on':''}" data-act="fphase" data-v="${k}">${PHS[k].t}</button>`).join('')}</div>`,FLD=`<div class="fld${ed?' ed':''}" id="fld"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><marker id="fam" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c26a00"/></marker></defs>${rings}${spokes}${arrows}</svg>${labs}${tk}${empty}</div>`,BTN=`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">${world?`<button class="btn ghost sm" data-act="fadd" data-lu="1">+ 운동 올리기</button><button class="btn ghost sm" data-act="recpop">🕘 최근 운동</button><button class="btn ghost sm" data-act="fedit">${FE?'편집 끝내기':'배치 편집'}</button>`:`<button class="btn sm" data-act="fadd">+ 운동 담기</button><button class="btn ghost sm" data-act="recpop">🕘 최근 운동</button>`}${world&&FE&&FSEL&&pos[FSEL]?`<button class="btn ghost sm" data-act="frm" data-id="${FSEL}">라인업에서 제외</button>`:''}</div>`,INP=`<input type="search" id="fq" placeholder="${world?'운동 검색해서 라인업에 올리기':'운동 검색해서 오늘 산책로에 담기'} (예: 벤치)" value="${esc(FQ)}" autocomplete="off" style="width:100%;margin-top:8px;box-sizing:border-box">`,NOTE=`${world?`<div class="mu" style="margin-top:6px">${FE?'룬을 끌어서 위치를 옮겨요. ':''}${FE?'':'룬을 누르면 오늘 산책로에 담기고, 다시 누르면 빠져요.'}</div>`:''}`,WARN=`${lvi?`<div class="wb ${lvi.c}" role="${lvi.c==='red'?'alert':'status'}"><i aria-hidden="true">!</i>${route.length}/${fMax()} · ${lvi.t}</div>`:''}`,RT=`${route.length?`<div class="h2" style="margin-top:10px;font-size:14px">${ADM.cur?'오늘 수업':'오늘 운동'} 산책로 · 눌러서 기록</div><div class="mu" style="margin:2px 0 4px">왼쪽 ⠿ 를 잡고 끌어서 순서를 바꿔요. ✕ 는 운동 삭제예요.</div><div class="frl" id="frl">${route.map((r,q)=>{const dn=r.x.sets.some(s=>s.done),ask=RMC===r.i;return `<div class="frow${ask?' ask':''}" data-q="${q}"><span class="fgh" role="button" aria-label="순서 바꾸기" title="끌어서 순서 바꾸기">⠿</span><button class="ex" style="flex:1;min-width:0" data-act="slot" data-i="${r.i}"><span style="min-width:0"><b class="n">${q+1}</b>${esc(EX[r.x.id].name)}${exEmb(r.x,ADM.cur&&ADM.cur.mid?AD().members.find(z=>z.id===ADM.cur.mid):null,20)}${ADM.cur?'':(l=>l==='on'?'<span class="tqi">⚔ 승급전 진행 중</span>':l==='quest'?'<span class="tqi">⚔ 퀘스트 도착</span>':'')(FTI.lines[lineOf(EX[r.x.id])])}</span><span class="mu">${r.x.sets.filter(s=>s.done).length}/${r.x.sets.length}세트 · ${P[EX[r.x.id].part]||''}</span></button>${ask?`<button class="btn sm" style="background:#d8372a;border-color:#d8372a;white-space:nowrap" data-act="rmx" data-i="${r.i}">기록까지 삭제</button><button class="btn ghost sm" data-act="rmc">취소</button>`:`<button class="fdx" data-act="rmx" data-i="${r.i}" aria-label="${esc(EX[r.x.id].name)} 삭제" title="이 운동 삭제">✕</button>`}</div>`}).join('')}</div>`:''}`;
+  const HEAD=`<div class="pn"><div class="row"><div class="h2">${world?(ADM.cur?'라인업 편집 · 월드맵':'내 라인업 · 월드맵'):(ADM.cur?'오늘 수업':'오늘 운동')}</div><span class="mu">${P0.t} 레이더 · ${route.length}/${fMax()}</span></div>`,SEGM=`<div class="fseg" role="group" aria-label="지도 보기"><button class="${world?'':'on'}" data-act="fmode" data-v="mini">미니맵 · 오늘 산책로</button><button class="${world?'on':''}" data-act="fmode" data-v="world">월드맵 · 전체 라인업</button></div>`,SEGP=`<div class="fseg" role="group" aria-label="레이더"><span class="mu" style="align-self:center">레이더</span>${Object.keys(PHS).map(k=>`<button class="${ph===k?'on':''}" data-act="fphase" data-v="${k}">${PHS[k].t}</button>`).join('')}</div>`,FLD=`<div class="fld${ed?' ed':''}" id="fld"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><marker id="fam" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c26a00"/></marker></defs>${rings}${spokes}${arrows}</svg>${labs}${tk}${empty}</div>`,BTN=`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">${world?`<button class="btn ghost sm" data-act="fadd" data-lu="1">+ 운동 올리기</button><button class="btn ghost sm" data-act="recpop">🕘 최근 운동</button><button class="btn ghost sm" data-act="fedit">${FE?'편집 끝내기':'배치 편집'}</button>`:`<button class="btn sm" data-act="fadd">+ 운동 담기</button><button class="btn ghost sm" data-act="recpop">🕘 최근 운동</button>`}${world&&FE&&FSEL&&pos[FSEL]?`<button class="btn ghost sm" data-act="frm" data-id="${FSEL}">라인업에서 제외</button>`:''}</div>`,INP=`<input type="search" id="fq" placeholder="${world?'운동 검색해서 라인업에 올리기':'운동 검색해서 오늘 산책로에 담기'} (예: 벤치)" value="${esc(FQ)}" autocomplete="off" style="width:100%;margin-top:8px;box-sizing:border-box">`,NOTE=`${world?`<div class="mu" style="margin-top:6px">${FE?'룬을 끌어서 위치를 옮겨요. ':''}${FE?'':'룬을 누르면 오늘 산책로에 담기고, 다시 누르면 빠져요.'}</div>`:''}`,WARN=`${lvi?`<div class="wb ${lvi.c}" role="${lvi.c==='red'?'alert':'status'}"><i aria-hidden="true">!</i>${route.length}/${fMax()} · ${lvi.t}</div>`:''}`,RT=`${route.length?`<div class="row" style="margin-top:10px;gap:6px"><div class="h2" style="font-size:14px">${ADM.cur?'오늘 수업':'오늘 운동'} 산책로 · 눌러서 기록</div>${world?'':'<button class="btn ghost sm" style="white-space:nowrap" data-act="pxopen">🧭 지난 길</button>'}</div><div class="mu" style="margin:2px 0 4px">⠿ 끌어서 순서 · 📈 지난 기록 · ✕ 삭제</div><div class="frl" id="frl">${route.map((r,q)=>{const dn=r.x.sets.some(s=>s.done),ask=RMC===r.i;return `<div class="frow${ask?' ask':''}" data-q="${q}"><span class="fgh" role="button" aria-label="순서 바꾸기" title="끌어서 순서 바꾸기">⠿</span><button class="ex" style="flex:1;min-width:0" data-act="slot" data-i="${r.i}"><span style="min-width:0"><b class="n">${q+1}</b>${esc(EX[r.x.id].name)}${exEmb(r.x,ADM.cur&&ADM.cur.mid?AD().members.find(z=>z.id===ADM.cur.mid):null,20)}${ADM.cur?'':(l=>l==='on'?'<span class="tqi">⚔ 승급전 진행 중</span>':l==='quest'?'<span class="tqi">⚔ 퀘스트 도착</span>':'')(FTI.lines[lineOf(EX[r.x.id])])}</span><span class="mu">${r.x.sets.filter(s=>s.done).length}/${r.x.sets.length}세트 · ${P[EX[r.x.id].part]||''}</span></button>${ask?`<button class="btn sm" style="background:#d8372a;border-color:#d8372a;white-space:nowrap" data-act="rmx" data-i="${r.i}">기록까지 삭제</button><button class="btn ghost sm" data-act="rmc">취소</button>`:`<button class="fdx" style="color:inherit;border-style:dashed" data-act="pxtr1" data-id="${r.x.id}" aria-label="${esc(EX[r.x.id].name)} 지난 기록 추이" title="지난 기록 추이">📈</button><button class="fdx" data-act="rmx" data-i="${r.i}" aria-label="${esc(EX[r.x.id].name)} 삭제" title="이 운동 삭제">✕</button>`}</div>`}).join('')}</div>`:''}`;
   if(world)return HEAD+SEGM+SEGP+FLD+BTN+INP+'<div id="fqr">'+fqHTML(d)+'</div>'+NOTE+WARN+RT+'</div>';
   /* 개인/수업 기록: 담기·검색 → 운동 순서 → 최근 운동 → 맨 아래 미니맵 */
-  return HEAD+BTN+INP+(ADM.cur?lastRev():'')+'<div id="fqr">'+fqHTML(d)+'</div>'+WARN+RT+'</div>'+pastRouteHTML()}
+  return HEAD+BTN+INP+(ADM.cur?lastRev():'')+'<div id="fqr">'+fqHTML(d)+'</div>'+WARN+RT+'</div>'}
 /* 최근 운동 팝업: 버튼으로 열고, 담아도 열린 채로 여러 개 연속 담기 */
 let RCP=false;
-function recPop(){const o=$('#rcov');if(o)o.remove();if(!RCP)return;const world=FM==='world',h=fqHTML(draft(),1);
-  const d=document.createElement('div');d.id='rcov';d.className='pxov';
-  d.innerHTML=`<div class="pxbk" data-act="rcclose"></div><div class="pxbox" style="--c:var(--ln)"><button class="x" data-act="rcclose" aria-label="닫기" style="position:absolute;right:8px;top:6px">✕</button><b style="font-size:15px">🕘 최근 운동</b><div id="fqrec">${h||'<div class="mu" style="margin:10px 0">아직 최근 운동이 없어요 · “+ 운동 '+(world?'올리기':'담기')+'”로 골라 보세요</div>'}</div><button class="btn" style="margin-top:6px" data-act="rcclose">닫기</button></div>`;
-  document.body.appendChild(d)}
+function recPop(){if(!RCP){if(SP&&SP.o.rc){SP=null;spDraw()}return}const world=FM==='world';spOpen(()=>{const h=fqHTML(draft(),1);return `<div id="fqrec">${h||'<div class="mu" style="margin:10px 0">아직 최근 운동이 없어요 · “+ 운동 '+(world?'올리기':'담기')+'”로 골라 보세요</div>'}</div>`},{t:'🕘 최근 운동',rc:1,onClose:()=>{RCP=false}})}
 /* ---- 회원 월드맵 관리창 ---- */
 function fCore(o,ph,sel){
   const P0=PHS[ph],n=P0.ax.length,lu=o.lu[ph];
@@ -2114,12 +2116,21 @@ function viewStat(){
   const top=Object.keys(ex).filter(k=>!(EX[k].missing&&EX[k].name==='(삭제된 종목)')).sort((p,q)=>ex[q].n-ex[p].n).slice(0,5);
   const mast=Object.keys(P).filter(k=>k!=='cardio').map(k=>{let i=0;TIER.forEach((t,j)=>{if(all[k]>=t[0])i=j});const nx=TIER[i+1],pr=nx?(all[k]-TIER[i][0])/(nx[0]-TIER[i][0]):1;
     return `<div class="sp"><div class="row"><b style="color:${PC[k]}">${P[k]}</b><span>${TIER[i][1]} <span class="mu">${fmt(all[k])}kg${nx?' / '+fmt(nx[0]):''}</span></span></div><div class="bar" style="--c:${PC[k]}"><i style="width:${Math.min(100,pr*100)}%"></i></div></div>`}).join('');
-  return `<h1 class="h1">통계분석</h1>${stTrend()}${stMenu()}<div class="pn"><div class="h2">부위별 균형 (최근 30일)</div>${radar(a,b)}
-  ${pathRadarHTML('me')}${lkCardHTML(lkEntries('me'),'me')}<div class="cards"><div><span class="mu">운동한 날</span><b>${ds.length}일</b></div><div><span class="mu">총 볼륨</span><b>${fmt(tot)}kg</b></div><div><span class="mu">완료 세트</span><b>${setN}</b></div><div><span class="mu">주당 평균</span><b>${(ds.length/30*7).toFixed(1)}회</b></div></div></div>
-  <div class="pn"><div class="h2">자주 하는 운동</div>${top.length?top.map(id=>`<div class="sp row"><span>${EX[id].name}</span><span class="mu">${ex[id].n}회 · ${fmt(ex[id].v)}kg</span></div>`).join(''):'<div class="mu">기록을 저장하면 여기에 쌓여요</div>'}</div>
-  ${tierPanel()}
-  <div class="pn"><div class="h2">부위별 숙련도</div><div class="mu">누적 볼륨 기준 등급</div>${mast}</div>`;
+  const lo=Object.keys(a).filter(k=>k!=='cardio'&&k!=='core').sort((p,q)=>a[p]-a[q])[0];
+  const bestM=(()=>{let bk=null,bi=-1;Object.keys(P).filter(k=>k!=='cardio').forEach(k=>{let i=0;TIER.forEach((t,j)=>{if(all[k]>=t[0])i=j});if(i>bi){bi=i;bk=k}});return bk?P[bk]+' '+TIER[bi][1]:'-'})();
+  STS={trend:{t:'📈 활동 추이',v:ds.length+'일',s:'최근 30일 운동',h:stTrend},
+    bal:{t:'⚖ 부위별 균형',v:tot&&lo?P[lo]+' 부족':'-',s:'최근 30일',h:()=>`<div class="pn"><div class="h2">부위별 균형 (최근 30일)</div>${radar(a,b)}</div>`},
+    path:{t:'🧭 산책로 겹쳐보기',v:'회차별',s:'운동 순서 비교',h:()=>pathRadarHTML('me')},
+    lk:{t:'👍 운동 호감도',v:'👍 '+lkEntries('me').filter(e=>e.x&&e.x.lk==='g').length,s:'트쌤 참고',h:()=>lkCardHTML(lkEntries('me'),'me')},
+    top:{t:'🔁 자주 하는 운동',v:top.length?esc(EX[top[0]].name):'-',s:'가장 많이 한 종목',h:()=>`<div class="pn"><div class="h2">자주 하는 운동</div>${top.length?top.map(id=>`<div class="sp row"><span>${EX[id].name}</span><span class="mu">${ex[id].n}회 · ${fmt(ex[id].v)}kg</span></div>`).join(''):'<div class="mu">기록을 저장하면 여기에 쌓여요</div>'}</div>`},
+    tier:{t:'🏅 종목별 티어',v:'보기',s:'예상 1RM 기준',h:()=>tierPanel()},
+    mast:{t:'🛡 부위별 숙련도',v:bestM,s:'누적 볼륨 등급',h:()=>`<div class="pn"><div class="h2">부위별 숙련도</div><div class="mu">누적 볼륨 기준 등급</div>${mast}</div>`},
+    adv:{t:'🔬 고급 통계',v:'›',s:'세부 분석 메뉴',h:()=>stMenu().replace(/data-act="stv"/g,'data-spc="1" data-act="stv"')}};
+  return `<h1 class="h1">통계분석</h1><div class="cards" style="margin-bottom:10px"><div><span class="mu">운동한 날 (30일)</span><b>${ds.length}일</b></div><div><span class="mu">총 볼륨</span><b>${fmt(tot)}kg</b></div><div><span class="mu">완료 세트</span><b>${setN}</b></div><div><span class="mu">주당 평균</span><b>${(ds.length/30*7).toFixed(1)}회</b></div></div>
+  <div class="sttl">${Object.keys(STS).map(k=>`<button class="sttile" data-act="stpop" data-k="${k}"><span class="mu">${STS[k].t}</span><b>${STS[k].v}</b><small class="mu">${STS[k].s}</small></button>`).join('')}</div>
+  <div class="mu" style="margin-top:8px;text-align:center">카드를 누르면 자세히 보여요</div>`;
 }
+let STS={};
 /* ---- 화면 테마: 화이트 / 다크 / 기기 설정 따라가기 (이 기기에만 저장) ---- */
 function themeMode(){try{const t=localStorage.getItem('rune-theme');return t==='light'||t==='dark'?t:'auto'}catch(e){return 'auto'}}
 function applyTheme(t){const h=document.documentElement;if(t==='light'||t==='dark')h.setAttribute('data-theme',t);else h.removeAttribute('data-theme');
@@ -2128,6 +2139,13 @@ function applyTheme(t){const h=document.documentElement;if(t==='light'||t==='dar
   const mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.setAttribute('content',dark?'#080d14':'#f3efe6')}
 function themeSeg(){const m=themeMode();const b=(v,l)=>`<button class="chip ${m===v?'on':''}" data-act="theme" data-v="${v}" aria-pressed="${m===v?'true':'false'}">${l}</button>`;
   return `<div class="row" style="gap:6px;flex-wrap:wrap">${b('light','☀ 화이트')}${b('dark','☾ 다크')}${b('auto','기기 설정 따름')}</div>`}
+/* ===== 노안 배려 1: 글자 크기 3단계 (앱 전체 확대) ===== */
+const FSZ=[[1,'보통'],[1.15,'크게'],[1.3,'아주 크게']];
+function fsApply(){const k=S.fs||1,b=document.body;if(b&&b.style.zoom!==(k===1?'':String(k)))b.style.zoom=k===1?'':k}
+const fsSeg=()=>`<div class="seg" style="margin-top:6px">${FSZ.map(([k,t])=>`<button class="${(S.fs||1)===k?'on':''}" data-act="fsset" data-v="${k}" style="font-size:${Math.round(14*k)}px">${t}</button>`).join('')}</div>`;
+function fsCard(){return `<div class="pn"><div class="h2">글자 크기</div><div class="mu" style="margin:4px 0">글자·버튼·입력칸이 같이 커져요. 눈이 편한 크기를 골라 주세요.</div>${fsSeg()}</div>`}
+let FSASK=false;
+function fsFirst(){if(FSASK||S.fs!==undefined||SCR!=='app')return;FSASK=true;spOpen(()=>`<div class="mu" style="font-size:15px;margin-bottom:6px">눌러 보면 바로 커져요. 나중에 계정 정보에서 바꿀 수 있어요.</div>${fsSeg()}<div class="pn" style="margin-top:10px"><b style="font-size:17px">스쿼트</b><div style="font-size:15px;margin-top:4px">지난번 140kg × 5회</div></div><button class="btn" style="margin-top:10px" data-act="spx">이 크기로 할게요</button>`,{t:'글자 크기를 골라 주세요',noClose:1,onClose:()=>{if(S.fs===undefined){S.fs=1;persist()}}})}
 function themeCard(){return `<div class="pn"><div class="h2">화면 테마</div><div class="mu" style="margin:4px 0 8px">이 기기에서만 적용돼요.</div>${themeSeg()}</div>`}
 /* ---- 푸시 알림(앱을 닫아도 폰에 오는 "운동이 종료되었나요?"): 서버(Edge Function idle-push)가 보내요. 공개 키는 vapid-keys.html 에서 만든 ①번 값 ---- */
 const VAPID_PUB='BLqm11nYhrlmVN0FMq53u3ZzLVINOhNrM-vGr5YmcKapCFtXovIIBeCciYvt0rdraM_d0HUPMsl4ctOBdIqGPGI';
@@ -2188,7 +2206,7 @@ function viewMe(){
   ${mileCard()}
   ${pushCard()}
   ${lkCard()}${viewCard()}
-  ${themeCard()}
+  ${fsCard()}${themeCard()}
   ${syCard()}
   ${eqCard()}
   ${hopeCard()}
@@ -2288,7 +2306,7 @@ function viewAdm(){
 }
 function viewAdmEdit(){
   const c=ADM.cur;
-  return `<div data-edit='1'></div><div class='row'><button class='x' style='font-size:14px' data-act='aback'>◀ 닫기</button><span class='mu'>${ADM.date} ${c.time}–${endT(c.time)}</span></div><button class='btn ghost sm' style='margin-top:8px' data-act='alive'>${ADM.live?'상세 입력 열기 ▶':'◀ 수업 중 모드 (룬 페이지만)'}</button><div class='dual'><div class='pn fm' style='margin-top:8px;${ADM.live?'display:none':''}'><div class='h2'>수업 정보</div><input type='text' id='an' data-af='name' placeholder='회원 이름 (검색 또는 직접 입력)' value='${esc(c.name)}' autocomplete='off' style='margin:8px 0'><div id='sug'>${sugHTML()}</div><div class='row' style='gap:8px;margin:8px 0'><input type='number' inputmode='numeric' data-af='no' placeholder='차시' value='${c.no||''}'><button class='btn ghost sm' style='white-space:nowrap' data-act='aprev'>지난 루틴 불러오기</button></div><input type='text' data-af='memo' placeholder='수업 상세 내용' value='${esc(c.memo)}' style='margin-bottom:4px'><button class='btn ghost sm' style='margin-bottom:8px' data-act='aparse'>수업내용에서 종목 인식 → 룬에 넣기</button><input type='text' data-af='hw' placeholder='과제 내용 (선택)' value='${esc(c.hw)}' style='margin-bottom:8px'><input type='text' data-af='goal' placeholder='다음 수업 목표' value='${esc(c.goal)}' style='margin-bottom:8px'><input type='text' data-af='special' placeholder='(특이사항 · 관리자 전용, 회원에게 전송되지 않아요)' value='${esc(c.special)}' style='border-style:dashed'><div style='display:flex;flex-wrap:wrap;gap:6px;margin-top:8px'><button class='btn ghost sm' data-act='acal' data-id='${c.id}'>캘린더</button><button class='btn ghost sm' data-act='asheet' data-id='${c.id}'>성적표 확인</button></div></div><div>`+viewToday()+`</div></div>`;
+  return `<div data-edit='1'></div><div class='row'><button class='x' style='font-size:14px' data-act='aback'>◀ 닫기</button><span class='mu'>${ADM.date} ${c.time}–${endT(c.time)}</span></div><button class='btn ghost sm' style='margin-top:8px' data-act='alive'>${ADM.live?'상세 입력 열기 ▶':'◀ 수업 중 모드 (룬 페이지만)'}</button><div class='dual'><div class='pn fm' style='margin-top:8px;${ADM.live?'display:none':''}'><div class='row'><div class='h2'>수업 정보</div><button class='icb' data-act='atools' data-id='${c.id}' aria-label='수업 도구'>🛠</button></div><input type='text' id='an' data-af='name' placeholder='회원 이름 (검색 또는 직접 입력)' value='${esc(c.name)}' autocomplete='off' style='margin:8px 0'><div id='sug'>${sugHTML()}</div><div class='row' style='gap:8px;margin:8px 0'><input type='number' inputmode='numeric' data-af='no' placeholder='차시' value='${c.no||''}'><button class='btn ghost sm' style='white-space:nowrap' data-act='aprev'>지난 루틴 불러오기</button></div><input type='text' data-af='memo' placeholder='수업 상세 내용' value='${esc(c.memo)}' style='margin-bottom:4px'><input type='text' data-af='hw' placeholder='과제 내용 (선택)' value='${esc(c.hw)}' style='margin-bottom:8px'><input type='text' data-af='goal' placeholder='다음 수업 목표' value='${esc(c.goal)}' style='margin-bottom:8px'><input type='text' data-af='special' placeholder='(특이사항 · 관리자 전용, 회원에게 전송되지 않아요)' value='${esc(c.special)}' style='border-style:dashed'></div><div>`+viewToday()+`</div></div>`;
 }
 
 /* ===== 회원 이름·정보 수정 / 같은 사람 합치기 ===== */
@@ -2585,7 +2603,7 @@ function viewACal(){
   let cells=['일','월','화','수','목','금','토'].map(x=>`<span>${x}</span>`).join('')+'<i></i>'.repeat(first);
   for(let i=1;i<=dim;i++){const k=`${y}-${String(m+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`,n=uniqPlan(AD().plans[k]).length;
     const pd=k<=T&&pendSend(AD().plans[k]||[]).length;const md=memoDayDue(k);cells+=`<button data-act='aday' data-d='${k}' data-l='${n?(n<5?1:n<9?2:3):0}' style='position:relative' class='${k===ADM.date?'sel':''} ${k===T?'td':''}'>${i}${md?`<span class='mmk' style='position:absolute;top:0;left:3px;font-size:10px;color:#e0a82e'>✦</span>`:''}${n?`<i class='st' style='color:inherit'>${n}</i>`:''}${pd?`<b style='position:absolute;top:1px;right:4px;color:#e5484d;font-size:10px'>●</b>`:''}</button>`}
-  return `<h1 class='h1'>관리자 · 수업 달력</h1><div class='mu'>날짜를 누르면 그날의 일일 스케줄이 열려요. 칸 안의 숫자는 수업 칸 수예요.</div>${gcalCard()}<div class='pn' style='margin-top:10px'><div class='row'><button class='x' data-act='amon2' data-v='-1'>◀</button><b class='h2'>${y}년 ${m+1}월</b><button class='x' data-act='amon2' data-v='1'>▶</button></div><div class='cal' style='margin-top:8px'>${cells}</div></div>${acStats()}${rmCard()}`;
+  return `<div class='row'><h1 class='h1'>관리자 · 수업 달력</h1><button class='icb' data-act='acalmenu' aria-label='구글 캘린더 연동'>⋯</button></div><div class='mu'>날짜를 누르면 그날의 일일 스케줄이 열려요. 칸 안의 숫자는 수업 칸 수예요.</div><div class='pn' style='margin-top:10px'><div class='row'><button class='x' data-act='amon2' data-v='-1'>◀</button><b class='h2'>${y}년 ${m+1}월</b><button class='x' data-act='amon2' data-v='1'>▶</button></div><div class='cal' style='margin-top:8px'>${cells}</div></div><div class='sttl' style='margin-top:10px'><button class='sttile' data-act='acrep' data-k='st'><span class='mu'>📊 주차별 수업 현황</span><b>${m+1}월 리포트</b><small class='mu'>누르면 표가 열려요</small></button><button class='sttile' data-act='acrep' data-k='rm'><span class='mu'>🧾 회원별 수업·잔여</span><b>대조 보기</b><small class='mu'>잔여 확인</small></button></div>`;
 }
 function viewDay(){
   const d=ADM.date,l=plan(d),by={};l.forEach(x=>{by[x.time]=x});
@@ -2596,6 +2614,9 @@ function viewDay(){
     return `<button class='tr' data-act='aslot' data-t='${h}'><b>${h}</b><span><b>${it.amb?"<span style='color:#e5484d'>❗ </span>":''}${esc(it.name)||'회원 미지정'}</b>${it.no?' · '+it.no+'차시':''}<br><span class='mu'>룬 ${n}/6${it.special?' · 특이사항':''}</span></span><span class='mu'>${it.sent?'✔ 발송':'작성중'}</span></button>`}).join('');
   return `<div class='row'><button class='x' data-act='adnav' data-v='-1'>◀</button><b class='h2'>${dt}</b><button class='x' data-act='adnav' data-v='1'>▶</button></div><div class='mu' style='margin:6px 0 10px'>수업 ${uniqPlan(l).length}칸 · 시간을 누르면 그 시간의 룬 페이지가 팝업으로 열려요</div>${rows}`;
 }
+let ADQ={},SPD=null;
+/* 일일 스케줄 상단 배지: 오늘 과제·특이사항 개수 → 누르면 체크 팝업 */
+function qBadge(d){const l=plan(d),h=l.filter(x=>x.hw&&x.hw.trim()),p=l.filter(x=>x.special&&x.special.trim());if(!h.length&&!p.length)return '';const left=h.filter(x=>!x.hwDone).length+p.filter(x=>!x.spDone).length;return `<button class='btn ghost sm' style='width:auto;white-space:nowrap' data-act='aqpop'>과제 ${h.length} · 특이 ${p.length}${left?"<i class='ndot'></i>":''}</button>`}
 function viewDay2(){
   const d=ADM.date,l=plan(d),by={};l.forEach(x=>{by[x.time]=x});
   const dt=new Date(d+'T00:00:00').toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
@@ -2605,9 +2626,11 @@ function viewDay2(){
     if(!it){if(!showE){run++;return ''}return `<button class='tr empty' data-act='aslot' data-t='${h}'><b>${h}</b><span class='mu'>+ 비어 있음 · 눌러서 룬 페이지 추가</span><span></span></button>`}
     const n=it.slots.filter(Boolean).length;
     const dm=memoItemDue(it,d),rvn=it.done&&!(it.review||'').trim();
-    return flush()+`<div class='trw${dm?' mmglow':''}${rvn?' rvneed':''}'><button class='tr' data-act='aslot' data-t='${h}'><b>${h}</b><span><b>${it.amb?"<span style='color:#e5484d'>❗ </span>":''}${esc(it.name)||'회원 미지정'}</b>${it.no?' · '+it.no+'차시':''}<br><span class='mu'>룬 ${n}/6${n?' · '+esc(it.slots.filter(Boolean).map(x=>EX[x.id].name).join(', ')):''}${it.special?' · 특이사항':''}</span></span><span class='mu'>${it.sent?'✔ 발송':it.done?(sendable(it)?"<b style='color:#e5484d'>제출·미발송</b>":'✔ 제출 완료'):'작성중'}</span></button><div class='ra'><button class='btn ghost sm rvb' data-act='revopen' data-id='${it.id}'>📝 총평${(it.review||'').trim()?' ✔':rvn?' 미입력':''}</button>${dm?`<button class='btn sm' style='border-color:#e0a82e;color:#b27a00' data-act='mmopen' data-uid='${dm.uid}'><span class='mmk'>✦</span> 이번 주 메모 재확인</button>`:''}${it.sent?'':`<button class='btn sm${it.done?' ghost':''}' data-act='asub' data-id='${it.id}'>${it.done?'제출 취소':'✔ 제출'}</button>`}<a class='btn ghost sm' href='${esc(calURL(it,d))}' target='_blank' rel='noopener'>캘린더</a><button class='btn ghost sm' data-act='asheet' data-id='${it.id}'>성적표 확인</button><button class='btn ghost sm' data-act='adel' data-id='${it.id}'>삭제</button></div></div>`}).join('')+flush();
+    return flush()+`<div class='trw${dm?' mmglow':''}${rvn?' rvneed':''}'><button class='tr' data-act='aslot' data-t='${h}'><b>${h}</b><span><b>${it.amb?"<span style='color:#e5484d'>❗ </span>":''}${esc(it.name)||'회원 미지정'}</b>${it.no?' · '+it.no+'차시':''}<br><span class='mu'>룬 ${n}/6${n?' · '+esc(it.slots.filter(Boolean).map(x=>EX[x.id].name).join(', ')):''}${it.special?' · 특이사항':''}</span></span><span class='mu'>${it.sent?'✔ 발송':it.done?(sendable(it)?"<b style='color:#e5484d'>제출·미발송</b>":'✔ 제출 완료'):'작성중'}</span></button><button class='icb' style='margin:0 0 0 6px;align-self:center' data-act='arow' data-id='${it.id}' aria-label='${esc(it.name||'수업')} 메뉴'>⋯${rvn||dm?"<i class='ndot' style='position:absolute;margin:-14px 0 0 14px'></i>":''}</button></div>`}).join('')+flush();
   const pend=pendSend(l),todo=l.filter(x=>!submitted(x)).length;
-  return `<div class='row'><button class='x' data-act='adnav' data-v='-1'>◀</button><b class='h2'>${dt}</b><button class='x' data-act='adnav' data-v='1'>▶</button></div><div class='mu' style='margin:6px 0 10px'>수업 ${uniqPlan(l).length}칸 · 발송 ${sent}${todo?' · 미입력 '+todo:''}${(n=>n?' · <b style="color:#b27a00">총평 미입력 '+n+'</b>':'')(l.filter(x=>x.done&&!(x.review||'').trim()).length)} · 시간을 누르면 룬 페이지가 열려요</div>${todo?`<button class='btn sm' style='margin-bottom:8px;width:100%' data-act='anext'>▶ 다음 미입력 수업 입력하기 (${todo}건)</button>`:''}${pend.length?`<div class='pn' style='border-color:#e5484d;margin-bottom:8px'><div class='row'><b style='color:#e5484d'>미발송 ${pend.length}건</b><button class='btn sm' style='width:auto' data-act='asendall'>한 번에 발송</button></div><div class='mu'>${pend.map(x=>esc(pnm(x))).join(', ')}</div></div>`:''}${showE&&l.length?`<button class='x' style='font-size:12px;margin-bottom:4px' data-act='ashowe'>빈 시간 접기</button>`:''}${rows}<div class='pn' style='margin-top:10px'><button class='btn' data-act='asendall'>회원 지정된 칸 모두 발송</button><div class='row' style='gap:8px;margin-top:8px'><button class='btn ghost sm' data-act='aexp'>다른 기기로 보내기 (코드 복사)</button></div><details style='margin-top:8px'><summary class='mu'>다른 기기에서 가져오기</summary><textarea id='imp' class='fi' rows='3' style='width:100%;margin-top:6px' placeholder='복사한 코드를 붙여넣기'></textarea><button class='btn sm' data-act='aimp' style='margin-top:6px'>가져오기</button></details><button class='btn ghost' style='margin-top:8px' data-act='agcal'>구글 캘린더에서 [PT] 일정 불러오기</button></div>`;
+  const rvN=l.filter(x=>x.done&&!(x.review||'').trim()).length;ADQ={todo,pend:pend.length,rvN,rvId:(l.find(x=>x.done&&!(x.review||'').trim())||{}).id};
+  const fl=todo||pend.length||rvN?`<div class='adfl' role='status'><span>${[todo?'미입력 '+todo:'',rvN?'총평 '+rvN:'',pend.length?'미발송 '+pend.length:''].filter(Boolean).join(' · ')}</span><button class='btn sm' data-act='adtodo'>처리하기</button></div>`:'';
+  return `<div class='row'><button class='x' data-act='adnav' data-v='-1'>◀</button><b class='h2'>${dt}</b><div style='display:flex;gap:6px;align-items:center'><button class='x' data-act='adnav' data-v='1'>▶</button><button class='icb' data-act='adtools' aria-label='스케줄 도구'>⋯</button></div></div><div class='row' style='margin:6px 0 10px;gap:8px'><span class='mu' style='white-space:normal'>수업 ${uniqPlan(l).length}칸 · 발송 ${sent} · ⋯ 수업 메뉴</span>${qBadge(d)}</div>${showE&&l.length?`<button class='x' style='font-size:12px;margin-bottom:4px' data-act='ashowe'>빈 시간 접기</button>`:''}${rows}<div style='height:${fl?70:10}px'></div>${fl}`;
 }
 const ALR={wk:'',rows:null,busy:false};
 async function loadAlerts(){const w=wk(ADM.date).days;if(!sb||!UID||ALR.busy||ALR.wk===w[0])return;ALR.busy=true;ALR.wk=w[0];
@@ -3284,9 +3307,35 @@ async function addBody(kg,bf,src,quiet,smm){
 }
 function srvBar(){
   const ad=S.mode==='admin';
-  return `<div class="srvbar"><span class="srvchip ${ad?'adm':'mem'}">● ${ad?'관리자 서버':'회원 서버'}</span><div class="bt">${canAdmin()?(ad?`<button class="sb2 mem" data-act="mode" data-v="member">내 운동 기록 ▸ 회원 모드</button>`:`<button class="sb2 adm" data-act="mode" data-v="admin">관리자 화면 ▸</button>`):''}${canAdmin()?'<button class="sb2" style="border-color:#1565c0;color:#1565c0" data-act="diag">진단·점검</button>':''}<button class="sb2" data-act="servers">서버 선택</button></div></div>`;
+  /* 회원 화면엔 상태 점 + ⋯ 만. 관리자 전환·진단·서버 선택은 ⋯ 시트 안으로 */
+  return `<div class="srvbar"><span class="srvchip ${ad?'adm':'mem'}">● ${ad?'관리자 서버':'회원 서버'}</span><div class="bt">${ad&&canAdmin()?`<button class="sb2 mem" data-act="mode" data-v="member">회원 모드 ▸</button>`:''}<button class="icb" data-act="srvmenu" aria-label="서버·관리 메뉴">⋯</button></div></div>`;
 }
+/* ===== 공통 바텀시트 (본 화면용) =====
+   spOpen(()=>html,{t:'제목'}) 로 열고, 시트 안 버튼을 누를 때마다 내용을 다시 그려 상태를 맞춰요.
+   data-spc="1" 이 붙은 버튼은 누르면 시트를 먼저 닫고 동작해요. 기록창(#md) 위로 뜨는 시트는 RV(아래)를 써요 */
+let SP=null;
+function spOpen(fn,o){SP={fn,o:o||{}};spDraw()}
+function spDraw(){let ov=$('#spov');if(!SP){if(ov)ov.remove();return}let y=0;if(ov){const b=ov.querySelector('.spbox');y=b?b.scrollTop:0}else{ov=document.createElement('div');ov.id='spov';ov.className='spov';document.body.appendChild(ov)}
+  let h='';try{h=SP.fn()}catch(e){console.error(e);h='<div class="mu">내용을 불러오지 못했어요</div>'}
+  ov.innerHTML=`<div class="spbk" data-act="spx"></div><div class="spbox" role="dialog" aria-modal="true"${ov.dataset.on?' style="animation:none"':''}><div class="spgr"></div>${SP.o.t?`<div class="row" style="margin-bottom:4px"><b class="h2">${SP.o.t}</b><button class="x" data-act="spx" aria-label="닫기">✕</button></div>`:''}${h}${SP.o.noClose?'':'<button class="btn ghost" style="margin-top:10px" data-act="spx">닫기</button>'}</div>`;ov.dataset.on='1';const b=ov.querySelector('.spbox');if(b)b.scrollTop=y}
+const spAct=(act,label,o)=>`<button class="spa${o&&o.red?' red':''}" data-act="${act}" data-spc="1"${o&&o.d?Object.keys(o.d).map(k=>` data-${k}="${esc(String(o.d[k]))}"`).join(''):''}>${label}${o&&o.sm?`<small>${o.sm}</small>`:''}</button>`;
+/* ===== 기록창 위 팝업: RV = 'info' | 'menu' | 'help' | 'pd' | 'set:i' ===== */
+let RV=null,ZR=-1;
+function rvMount(){const md=$('#md');if(!md)return;const o=md.querySelector('.rvo');if(o)o.remove();if(!RV)return;const x=draft().slots[RC];if(!x){RV=null;return}
+  let t='',h='';
+  try{
+  if(RV==='info'){t='ⓘ '+esc(EX[x.id].name)+' · 종목 상세';h=expGauge(x)+(isCar(x.id)?'':`<div class="mu" style="margin:6px 0">주동 ${esc(muTxt(exMus(x.id).p)||'-')}${exMus(x.id).s.length?' · 보조 '+esc(muTxt(exMus(x.id).s)):''}</div>`)+(isCar(x.id)?'':`<div class="popb">${ADM.cur?starBtn(x):'<button class="btn ghost sm" data-act="popeer">📊 또래 비교 · 내 기록</button>'}</div>${hxRow(x)}${pdseHTML(x)}`)}
+  else if(RV==='menu'){t=esc(EX[x.id].name);h=`${spAct('rvinfo','ⓘ 종목 상세 · 목표 · 두 질문')}${ADM.cur&&nSlots()>=2&&nSlots()<=4?spAct('starx',x.star?'★ 핵심 운동 해제':'☆ 핵심 운동으로 표시'):''}${spAct('rvhelp','? 세트 기록 사용법')}${isCar(x.id)?'':spAct('fxtog','✨ 신기록 이펙트',{sm:S.fxOff?'꺼짐':'켜짐'})+spAct('fxvib','📳 진동',{sm:S.fxVib===0?'꺼짐':'켜짐'})}${spAct('rdel','이 운동 삭제',{red:1})}`}
+  else if(RV==='notes'){t='📝 '+esc(EX[x.id].name)+' · 수업 메모';h=lessonNotes(x)}
+  else if(RV==='help'){t='? 세트 기록 사용법';h=`<div style="line-height:1.7;font-size:14px">${recHelp(x)}</div>`}
+  else if(RV==='pd'){t='오늘 '+esc(EX[x.id].name)+' 어땠나요?';h=pdseHTML(x).replace('<b class="h2" style="font-size:14px">이 종목을 마치고 · 두 질문</b>','')+`<div class="row" style="gap:6px;margin-top:8px"><button class="btn ghost" data-act="rvskip">건너뛰기</button><button class="btn" data-act="close" data-rvc="1">저장하고 닫기</button></div>`}
+  else if(RV.startsWith('set:')){const i=+RV.slice(4),st=x.sets[i];if(!st){RV=null;return}const n=x.sets.slice(0,i+1).filter(q=>q.t==='M').length,pv=prevOf(x.id),p=pv&&pv.sets[i];
+    t=(st.t==='M'?'메인 '+n:st.t==='W'?'웜업':'실패')+' 세트';
+    h=`<div class="seg" style="margin:4px 0 8px">${[['W','웜업 W'],['M','메인 M'],['F','실패 F']].map(q=>`<button class="${st.t===q[0]?'on':''}" data-act="tyset" data-i="${i}" data-v="${q[0]}">${q[1]}</button>`).join('')}</div>${spAct('smemo','📝 이 세트 메모',{d:{i},sm:st.memo?'있음':''})}${st.t!=='W'&&!isCar(x.id)?spAct('zrshow','🎯 이 무게 강도 칩 (리커버리·하드)',{d:{i}}):''}${p?spAct('pfill','↺ 지난번 값 넣기',{d:{i},sm:esc(setTxt(p))}):''}${spAct('sdel','세트 삭제',{d:{i},red:1})}`.replace(/data-spc="1"/g,'data-rvc="1"')}
+  }catch(e){console.error(e);h='<div class="mu">불러오지 못했어요</div>'}
+  const d=document.createElement('div');d.className='rvo';d.innerHTML=`<div class="spbk" data-act="rvx"></div><div class="spbox" role="dialog" aria-modal="true" style="animation:none"><div class="spgr"></div><div class="row" style="margin-bottom:6px"><b class="h2">${t}</b><button class="x" data-act="rvx" aria-label="닫기">✕</button></div>${h}${RV==='pd'?'':'<button class="btn ghost" style="margin-top:10px" data-act="rvx">닫기</button>'}</div>`;md.appendChild(d)}
 function render(){
+  try{fsApply()}catch(e){}
   if(RCP&&!(SCR==='app'&&(tab==='today'||(S.mode==='admin'&&ADM.cur)))){RCP=false;recPop()}
   if(SCR!=='app'){renderGate();return}
   document.querySelector('.nav').style.display='';
@@ -3296,9 +3345,10 @@ function render(){
   $('#app').className=ad&&ADM.cur&&!ADM.pop&&!ADM.live?'wide':'';
   if(ad&&ADM.pop&&ADM.cur){const m=$('#md');if(!m.classList.contains('on')||m.querySelector('[data-edit]'))openM(viewAdmEdit())}
   $('#nav').innerHTML=(ad?[['acal','달력'],['day','일일 스케줄'],['quest','과제·특이사항'],['mem','회원'],['rec','전적'],['cat','종목']]:[['home','홈'],['today','운동시작'],['cal','캘린더조회'],['stat','통계분석'],['me','계정 정보']]).map(([k,t])=>`<button class="${tab===k?'on':''}" data-act="tab" data-v="${k}">${t}${ad&&k==='mem'&&memoNewList().length?` <i class="mmd">${memoNewList().length}</i>`:''}</button>`).join('');
+  if(SCR==='app')setTimeout(fsFirst,300);
 }
 const toast=t=>{const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),1800)};
-const openM=h=>{$('#md').innerHTML=`<div class="sheet${h.includes('data-g4')?' g4':''}">${h}</div>`;$('#md').classList.add('on')};
+const openM=h=>{if(SP){SP=null;spDraw()}$('#md').innerHTML=`<div class="sheet${h.includes('data-g4')?' g4':''}">${h}</div>`;$('#md').classList.add('on')};
 const closeM=()=>{LUM=null;$('#md').classList.remove('on');$('#md').innerHTML='';render()};
 
 const eqTag=e=>(e.eq&&RuneCatalog.EQ_LABEL[e.eq])||(e.m?'머신':'');
@@ -3394,7 +3444,7 @@ function expGauge0(x){
     return `<div class="eg"><div class="egt"><span class="emw">${embImg(p.tier,22)}${R.TIERS[p.tier]} ${p.stars}★ → ${p.stars>=R.MAX_STARS?'최대':(p.stars+1)+'★'}</span><b>${p.stars>=R.MAX_STARS?'최대 별 달성':pc+'% · 남은 EXP '+fmt(R.toKg(p.toNext,mu))+'kg'}</b></div><div class="egb"><i style="width:${pc}%"></i></div></div>`}catch(err){return ''}
 }
 let RF=-1,RFc=-1,RT=0;
-const recRe=()=>{const sh=$('#md .sheet'),y=sh?sh.scrollTop:0;openM(recHTML());const n=$('#md .sheet');if(n){n.style.animation='none';n.scrollTop=y}};
+const recRe=()=>{const sh=$('#md .sheet'),y=sh?sh.scrollTop:0;openM(recHTML());const n=$('#md .sheet');if(n){n.style.animation='none';n.scrollTop=y}rvMount()};
 const rtTxt=()=>RT>0?`⏱ 휴식: ${Math.floor(RT/60)}:${String(RT%60).padStart(2,'0')}`:'⏱ 휴식: --';
 function recTabs(){
   const sl=draft().slots,ch=sl.map((q,i)=>q&&EX[q.id]?`<button class="xt${i===RC?' on':''}" data-act="rtab" data-i="${i}">${esc(EX[q.id].name)}<small>${q.sets.filter(s=>s.done).length}/${q.sets.length}</small></button>`:'').join(''),em=sl.findIndex(q=>!q);
@@ -3686,6 +3736,17 @@ function compileLesson(it){
     it[ik]=cur&&auto?cur+' / '+auto:(cur||auto);
     if(auto!==(old||'')){if(ik==='hw')it.hwDone=false;if(ik==='special')it.spDone=false}
     it._auto[ik]=auto})}
+/* ===== 노안 배려 3: 한 세트씩 큰 화면 ===== */
+let BGI=null;
+function bigSetHTML(x,pv){let i=BGI!=null&&x.sets[BGI]?BGI:x.sets.findIndex(q=>!q.done);if(i<0)i=x.sets.length-1;const st=x.sets[i],n=x.sets.slice(0,i+1).filter(q=>q.t==='M').length,p=pv&&pv.sets[i];
+  const lab=q=>q.t==='M'?'메인 '+x.sets.slice(0,x.sets.indexOf(q)+1).filter(z=>z.t==='M').length:q.t==='W'?'웜업':'실패';
+  return `<div class="bgs"><div class="row"><b style="font-size:20px">${st.t==='M'?'메인 '+n:st.t==='W'?'웜업':'실패'} <span class="mu" style="font-size:15px">${i+1} / ${x.sets.length}</span></b>${st.done?'<b style="color:#2e9e63;font-size:16px">✔ 완료</b>':''}</div>${p?`<div style="font-size:16px;margin:4px 0 6px">지난번 <b>${esc(setTxt(p))}</b></div>`:''}
+  <div class="bgl">무게 (kg)</div><div class="bgpm"><button data-act="bgadj" data-k="w" data-d="-2.5" aria-label="무게 2.5 줄이기">−</button><b class="bgn${st.tmp?' tmpv':''}">${+st.w||0}</b><button data-act="bgadj" data-k="w" data-d="2.5" aria-label="무게 2.5 늘리기">＋</button></div>
+  <div class="bgl">횟수</div><div class="bgpm"><button data-act="bgadj" data-k="r" data-d="-1" aria-label="횟수 1 줄이기">−</button><b class="bgn${(st.tr!==undefined?st.tr:st.tmp)?' tmpv':''}">${+st.r||0}</b><button data-act="bgadj" data-k="r" data-d="1" aria-label="횟수 1 늘리기">＋</button></div>
+  <button class="btn bgok" data-act="bgck" data-i="${i}">${st.done?'↩ 완료 취소':'✓ 완료하고 다음 세트'}</button>
+  <div class="bgch">${x.sets.map((q,k)=>`<button class="${k===i?'on':''}${q.done?' dn':''}" data-act="bgi" data-i="${k}">${q.done?'✔ ':''}${lab(q)}<small>${+q.w||0}×${+q.r||0}</small></button>`).join('')}</div>
+  <div class="row" style="gap:6px;margin-top:8px"><button class="btn ghost" data-act="sadd" data-t="M">+ 세트 추가</button><button class="btn ghost" data-act="rvset" data-i="${i}">세트 메뉴</button></div></div>`}
+function recHelp(x){const pv=prevOf(x.id);return `W 웜업 · M 메인 · F 실패 — 왼쪽 세트 버튼을 누르면 종류 변경·메모·강도 칩·삭제가 나와요. 웜업도 볼륨에 포함돼요. <b>이전</b>을 누르면 지난번 값이 입력되고, 회색 값은 ✓만 눌러도 그대로 저장돼요. 세트를 왼쪽으로 밀어도 메모·삭제 버튼이 나와요. 강도 칩은 이 무게에서 몇 회면 리커버리(초록, 컨디션이 안 좋을 때 권장)·노말·하드·슬레이어인지 알려 주는 참고 지표예요(내 현재 티어 기준). 칩을 누르면 그 횟수가 입력돼요.`}
 function recHTML(){
   const x=draft().slots[RC],pv=prevOf(x.id);RZ=zoneCalc(x);
   if(RFc!==RC){RF=-1;RFc=RC}
@@ -3693,18 +3754,17 @@ function recHTML(){
   const nd=x.sets.filter(s=>s.done).length;
   const CARD=isCar(x.id),CUN=carU(x.id),dbx=!CARD&&isDB(x.id),LRm=dbx&&x.sets.some(s=>s.lr);
   if(LRm)x.sets.forEach(s=>{if(!s.lr){s.lr=1;s.w2=s.w;s.r2=s.r}});
+  const BIGOK=!CARD&&!LRm&&EX[x.id].name!=='푸시업',BIGON=S.bigSet&&BIGOK;
   const DBT=dbx?`<div class="seg" style="margin:6px 0"><button class="${LRm?'':'on'}" data-act="dbm" data-v="0">양손 <small>(한 손 기준)</small></button><button class="${LRm?'on':''}" data-act="dbm" data-v="1">L/R 따로 <small>(편측·원암)</small></button></div>`:'';
-  return '<span data-g4 hidden></span>'+recTabs()+expGauge(x)+`<div class="row"><div><b class="h2">${EX[x.id].name}</b><div class="mu">${P[EX[x.id].part]}${CARD?' · 유산소':' · '+(BIG[EX[x.id].part]?'대근육':'소근육')}</div>${CARD?'':`<div class="mu" style="font-size:11.5px;margin-top:2px">주동 ${esc(muTxt(exMus(x.id).p)||'-')}${exMus(x.id).s.length?' · 보조 '+esc(muTxt(exMus(x.id).s)):''}</div>`}</div><button class="x" data-act="close">✕</button></div>
-  ${CARD?'':pdseHTML(x)}
-  ${CARD?'':`<div class="popb">${ADM.cur?starBtn(x):'<button class="btn ghost sm" data-act="popeer">📊 또래 비교 · 내 기록</button>'}</div>${hxRow(x)}`}
+  return '<span data-g4 hidden></span>'+recTabs()+`<div class="row" style="align-items:flex-start"><div style="min-width:0"><b class="h2">${x.star?'★ ':''}${EX[x.id].name}</b><div class="mu">${P[EX[x.id].part]}${CARD?' · 유산소':' · '+(BIG[EX[x.id].part]?'대근육':'소근육')}${x.pd!=null&&x.se!=null?' · 난이도 '+x.pd+' · 자신감 '+x.se:''}</div></div><div style="display:flex;gap:6px;flex:none"><button class="icb" data-act="rvinfo" aria-label="종목 상세">ⓘ</button><button class="icb" data-act="rvhelp" aria-label="사용법">?</button><button class="icb" data-act="rvmenu" aria-label="더 보기">⋯</button><button class="icb" data-act="close" aria-label="닫기">✕</button></div></div>
   <div class="rtop"><div><span>${CARD?'거리':'볼륨'}</span><b id="rv">${CARD?(Math.round(vol(x.sets,x.id)*100)/100):fmt(vol(x.sets,x.id))}</b> ${CARD?'km':'kg'}</div><div><span>완료 세트</span><b>${nd}</b></div><button class="pill" id="rest" data-act="rest0">${rtTxt()}</button></div>
-  ${DBT}
-  <div class="r2h${LRm?' lr':''}"><span>세트</span>${LRm?'<span>왼 kg</span><span>왼 회</span><span>오른 kg</span><span>오른 회</span>':`<span>이전</span><span>${CARD?CUN[0]:EX[x.id].name==='푸시업'?'자세':'kg'}</span><span>${CARD?CUN[1]:'회'}</span>`}<span>✓</span></div>
-  ${x.sets.map((s,i)=>{const n=x.sets.slice(0,i+1).filter(q=>q.t==='M').length;const p=pv&&pv.sets[i];
-  return `<div class="sw" data-i="${i}"><button class="smm" data-act="smemo" data-i="${i}">📝 메모</button>${s.memo?'<i class="mi" title="메모 있음">📝</i>':''}<button class="sdl" data-act="sdel" data-i="${i}">삭제하기</button><div class="r2${s.done?' dn':''}${LRm?' lr':''}"><button class="ty ${s.t}" data-act="ty" data-i="${i}">${s.t==='M'?'메인'+n:s.t}</button>${LRm?'':p?`<button class="pvb" data-act="pfill" data-i="${i}" title="누르면 지난번 값이 입력돼요">${setTxt(p)}</button>`:'<span class="pvb">-</span>'}${EX[x.id].name==='푸시업'?(s.v=s.v||'floor',`<select data-f="v" data-i="${i}" aria-label="푸시업 자세" style="min-width:0;font-size:13px">${PU_V.map(v=>`<option value="${v[0]}"${s.v===v[0]?' selected':''}>${v[1]}</option>`).join('')}</select>`):`<input type="number" inputmode="decimal" step="0.5" min="0" class="${s.tmp?'tmp':''}" value="${s.w}" data-f="w" data-i="${i}" aria-label="${CARD?'거리':'무게'}">`}<input type="number" inputmode="numeric" min="0" class="${(s.tr!==undefined?s.tr:s.tmp)?'tmp':''}" value="${s.r}" data-f="r" data-i="${i}" aria-label="횟수">${LRm?`<input type="number" inputmode="decimal" step="0.5" min="0" class="${s.tmp?'tmp':''}" value="${s.w2}" data-f="w2" data-i="${i}" aria-label="오른쪽 무게"><input type="number" inputmode="numeric" min="0" class="${(s.tr!==undefined?s.tr:s.tmp)?'tmp':''}" value="${s.r2}" data-f="r2" data-i="${i}" aria-label="오른쪽 횟수">`:''}<button class="ckb" data-act="sck" data-i="${i}" aria-label="세트 완료">✓</button></div></div>${vmRow(s,i,CARD)}${s.t==='F'&&!CARD&&!LRm?fgRow(s,i):''}${RF===i?zoneRow(x,i):''}`}).join('')}
-  ${S.mode==='admin'&&ADM.cur?lessonNotes(x):`<textarea data-nf="note" class="nta" rows="${Math.min(8,Math.max(3,Math.ceil((x.note||'').length/20)+((x.note||'').split('\n').length-1)))}" placeholder="(통증 · 자극 부위 · 궁금증을 적어요)" style="margin:6px 0;border-style:dashed">${esc(x.note)}</textarea>`}${EX[x.id].name==='푸시업'?'<div class="mu" style="margin:4px 0">자세를 고르면 체중의 약 40%(인클라인 높음)~78%(디클라인 60cm)를 든 것으로 계산해요. 낮은 인클라인일수록 쉽고, 디클라인일수록 어려워요.</div>':''}<div class="mu" style="margin:4px 0 10px">W 웜업 · M 메인 · F 실패 (왼쪽 버튼을 누르면 바뀌어요). 웜업도 볼륨에 포함돼요. <b>이전</b>을 누르면 지난번 값이 입력되고, 회색 값은 ✓만 눌러도 그대로 저장돼요. 세트를 왼쪽으로 밀면 삭제 버튼이 나와요. 지금 입력 중인 메인 세트 아래 칩은 이 무게에서 몇 회면 리커버리(초록, 컨디션이 안 좋을 때 권장)·노말·하드·슬레이어인지 알려 주는 참고 지표예요(내 현재 티어 기준). 칩을 누르면 그 횟수가 입력돼요.${pv?` 이전 기록: ${pv.d}`:''}</div>
-  <div class="row" style="margin-bottom:8px"><button class="btn ghost" data-act="sadd" data-t="W">+ 웜업 세트</button><button class="btn ghost" data-act="sadd" data-t="M">+ 메인 세트</button></div>${CARD?'':`<div class="row" style="margin-bottom:8px;gap:6px"><button class="btn ghost sm" data-act="fxtog">✨ 신기록 이펙트 ${S.fxOff?'꺼짐':'켜짐'}</button><button class="btn ghost sm" data-act="fxvib">📳 진동 ${S.fxVib===0?'꺼짐':'켜짐'}</button></div>`}<button class="btn" data-act="close">기록 완료</button>
-  ${RDL?`<div class="wb red" role="alert" style="display:block;margin-top:8px"><b>완료한 세트 ${nd}개의 기록도 함께 사라져요. 정말 삭제할까요?</b><div style="display:flex;gap:6px;margin-top:6px"><button class="btn sm" style="background:#d8372a;border-color:#d8372a" data-act="rdel">네, 삭제해요</button><button class="btn ghost sm" data-act="rdelc">취소</button></div></div>`:`<button class="btn ghost" style="margin-top:8px;color:#e5484d;border-color:#e5484d66" data-act="rdel">이 운동 삭제</button>`}`;
+  ${DBT}${BIGOK?`<div class="seg" style="margin:6px 0"><button class="${BIGON?'':'on'}" data-act="bigset" data-v="0">표로 보기</button><button class="${BIGON?'on':''}" data-act="bigset" data-v="1">🔍 한 세트씩 크게</button></div>`:''}${BIGON?bigSetHTML(x,pv):''}
+  <div class="r2h${LRm?' lr':''}"${BIGON?' style="display:none"':''}><span>세트</span>${LRm?'<span>왼 kg</span><span>왼 회</span><span>오른 kg</span><span>오른 회</span>':`<span>이전</span><span>${CARD?CUN[0]:EX[x.id].name==='푸시업'?'자세':'kg'}</span><span>${CARD?CUN[1]:'회'}</span>`}<span>✓</span></div>
+  ${BIGON?'':x.sets.map((s,i)=>{const n=x.sets.slice(0,i+1).filter(q=>q.t==='M').length;const p=pv&&pv.sets[i];
+  return `<div class="sw" data-i="${i}"><button class="smm" data-act="smemo" data-i="${i}">📝 메모</button>${s.memo?'<i class="mi" title="메모 있음">📝</i>':''}<button class="sdl" data-act="sdel" data-i="${i}">삭제하기</button><div class="r2${s.done?' dn':''}${LRm?' lr':''}"><button class="ty ${s.t}" data-act="rvset" data-i="${i}" aria-label="세트 메뉴">${s.t==='M'?'메인'+n:s.t}</button>${LRm?'':p?`<button class="pvb" data-act="pfill" data-i="${i}" title="누르면 지난번 값이 입력돼요">${setTxt(p)}</button>`:'<span class="pvb">-</span>'}${EX[x.id].name==='푸시업'?(s.v=s.v||'floor',`<select data-f="v" data-i="${i}" aria-label="푸시업 자세" style="min-width:0;font-size:13px">${PU_V.map(v=>`<option value="${v[0]}"${s.v===v[0]?' selected':''}>${v[1]}</option>`).join('')}</select>`):`<input type="number" inputmode="decimal" step="0.5" min="0" class="${s.tmp?'tmp':''}" value="${s.w}" data-f="w" data-i="${i}" aria-label="${CARD?'거리':'무게'}">`}<input type="number" inputmode="numeric" min="0" class="${(s.tr!==undefined?s.tr:s.tmp)?'tmp':''}" value="${s.r}" data-f="r" data-i="${i}" aria-label="횟수">${LRm?`<input type="number" inputmode="decimal" step="0.5" min="0" class="${s.tmp?'tmp':''}" value="${s.w2}" data-f="w2" data-i="${i}" aria-label="오른쪽 무게"><input type="number" inputmode="numeric" min="0" class="${(s.tr!==undefined?s.tr:s.tmp)?'tmp':''}" value="${s.r2}" data-f="r2" data-i="${i}" aria-label="오른쪽 횟수">`:''}<button class="ckb" data-act="sck" data-i="${i}" aria-label="세트 완료">✓</button></div></div>${vmRow(s,i,CARD)}${s.t==='F'&&!CARD&&!LRm?fgRow(s,i):''}${ZR===i?zoneRow(x,i):''}`}).join('')}
+  ${S.mode==='admin'&&ADM.cur?`<button class="btn ghost" style="margin:8px 0" data-act="rvnotes">📝 수업 메모 · 기대치 · 특이사항 · 과제${LSF.some(f=>(x[f[0]]||'').trim())?'<i class="ndot"></i>':''}</button>`:`<textarea data-nf="note" class="nta" rows="${Math.min(8,Math.max(3,Math.ceil((x.note||'').length/20)+((x.note||'').split('\n').length-1)))}" placeholder="(통증 · 자극 부위 · 궁금증을 적어요)" style="margin:6px 0;border-style:dashed">${esc(x.note)}</textarea>`}${EX[x.id].name==='푸시업'?'<div class="mu" style="margin:4px 0">자세를 고르면 체중의 약 40%(인클라인 높음)~78%(디클라인 60cm)를 든 것으로 계산해요. 낮은 인클라인일수록 쉽고, 디클라인일수록 어려워요.</div>':''}${pv?`<div class="mu" style="margin:4px 0 10px">이전 기록 ${pv.d} · 사용법은 <b>?</b> 버튼</div>`:''}
+  <div class="row" style="margin-bottom:8px"><button class="btn ghost" data-act="sadd" data-t="W">+ 웜업 세트</button><button class="btn ghost" data-act="sadd" data-t="M">+ 메인 세트</button></div><button class="btn" data-act="close">기록 완료</button>
+  ${RDL?`<div class="wb red" role="alert" style="display:block;margin-top:8px"><b>완료한 세트 ${nd}개의 기록도 함께 사라져요. 정말 삭제할까요?</b><div style="display:flex;gap:6px;margin-top:6px"><button class="btn sm" style="background:#d8372a;border-color:#d8372a" data-act="rdel">네, 삭제해요</button><button class="btn ghost sm" data-act="rdelc">취소</button></div></div>`:''}`;
 }
 /* ---- 종목 관리(트레이너): 코드 수정·재배포 없이 종목 추가/숨김/이름·연결·기준표 변경 ---- */
 const CU={part:'chest'};
@@ -4036,12 +4096,12 @@ const A={
   atemp:()=>{const q=ADM.cur.name.trim(),m={id:'t'+Date.now(),name:q,temp:1};AD().members.push(m);ADM.cur.mid=m.id;persist();render()},
   aprev:()=>{const c=ADM.cur,ps=AD().plans;let f=null;Object.keys(ps).filter(k=>k<ADM.date).sort().reverse().some(k=>{const it=ps[k].find(x=>x.name.trim()&&x.name===c.name&&x.slots.some(Boolean));if(it){f=it;return true}});if(!f){toast('이전 수업 기록이 없어요');return}c.slots=JSON.parse(JSON.stringify(f.slots)).map(x=>x&&{id:x.id,sets:x.sets.map(s=>({...s,done:false}))});if(!c.no)c.no=(f.no||0)+1;persist();render();toast('지난 루틴을 불러왔어요')},
   amadd:()=>{const v=$('#mn').value.trim();if(!v)return;AD().members.push({id:'m'+Date.now(),name:v});persist();render()},
-  tab:d=>{tab=d.v;ADM.cur=null;ADM.pop=false;render()},
+  tab:d=>{SP=null;spDraw();tab=d.v;ADM.cur=null;ADM.pop=false;render()},
   wm:d=>setMode(d.v),
   wmrec:()=>setMode(recMode().mode),
-  rtab:d=>{const i=+d.i;if(i===RC)return;RDL=false;RC=i;RF=-1;RFc=-1;recRe();const e=$('#md .xt.on');if(e&&e.scrollIntoView)e.scrollIntoView({inline:'center',block:'nearest'})},
+  rtab:d=>{const i=+d.i;if(i===RC)return;RDL=false;RV=null;ZR=-1;RC=i;RF=-1;RFc=-1;recRe();const e=$('#md .xt.on');if(e&&e.scrollIntoView)e.scrollIntoView({inline:'center',block:'nearest'})},
   rtadd:d=>{openPick(+d.i)},
-  slot:d=>{const i=+d.i,x=draft().slots[i];if(x){RDL=false;RC=i;openM(recHTML())}else openPick(i)},
+  slot:d=>{const i=+d.i,x=draft().slots[i];if(x){RDL=false;RV=null;ZR=-1;RC=i;openM(recHTML())}else openPick(i)},
   fqadd:d=>{const id=d.id;
     if(FM==='world'){const o=luObj();fEnsure(o,o.phase,id);persist();toast('라인업에 올렸어요')}
     else{if(!fAddRoute(id))return;persist();toast('오늘 산책로에 담았어요')}
@@ -4071,7 +4131,7 @@ const A={
   rmx:d=>{const i=+d.i,x=draft().slots[i];if(!x)return;if(x.sets.some(s=>s.done)&&RMC!==i){RMC=i;render();return}RMC=-1;draft().slots[i]=null;persist();afterDel();render();toast('운동을 삭제했어요')},
   rmc:()=>{RMC=-1;render()},
   rdelc:()=>{RDL=false;openM(recHTML())},
-  rdel:()=>{const i=RC,x=draft().slots[i];if(!x)return;if(x.sets.some(s=>s.done)&&!RDL){RDL=true;openM(recHTML());return}RDL=false;draft().slots[i]=null;persist();afterDel();closeM();toast('운동을 삭제했어요')},
+  rdel:()=>{const i=RC,x=draft().slots[i];if(!x)return;RV=null;if(x.sets.some(s=>s.done)&&!RDL){RDL=true;recRe();setTimeout(()=>{const b=$('#md .wb.red');if(b&&b.scrollIntoView)b.scrollIntoView({block:'center'})},50);return}RDL=false;draft().slots[i]=null;persist();afterDel();closeM();toast('운동을 삭제했어요')},
   pkdone:()=>{persist();closeM();render()},
   pkopen:d=>{RC=+d.i;PK.dirty=0;openM(recHTML())},
   pkdel:d=>{const i=+d.i,x=draft().slots[i];if(!x)return;if(x.sets.some(s=>s.done)&&PK.dc!==i){PK.dc=i;pkTray();toast('기록한 세트가 있어요 · 한 번 더 누르면 삭제');return}PK.dc=-1;draft().slots[i]=null;persist();afterDel();PK.dirty=1;pkTray();pickList()},
@@ -4084,7 +4144,7 @@ const A={
     if(sl.filter(Boolean).length>=fMax()){toast('오늘 운동은 최대 '+fMax()+'개까지만 담을 수 있어요');return}
     let i=PK.slot>=0&&!sl[PK.slot]?PK.slot:sl.findIndex(x=>!x);if(i<0)i=sl.length;
     if(!draft().st)draft().st=Date.now();sl[i]={id:d.id,nm:EX[d.id].name,sets:mkSets(d.id)};persist();PK.dirty=1;PK.dc=-1;pkTray();pickList();toast(EX[d.id].name+' 담았어요 ('+sl.filter(Boolean).length+'번째)')},
-  close:()=>{persist();if(LUM&&PK.lu){PK.lu=false;openM(mapHTML());return}const dy=PK.dirty;PK.dirty=0;closeM();if(dy)render()},
+  close:d=>{const x0=RC>=0&&$('#md .rtop')&&draft().slots[RC];if(x0&&!RV&&!(d&&d.rvc)&&!isCar(x0.id)&&!x0.pdAsk&&(x0.pd==null||x0.se==null)&&x0.sets.some(q=>q.done)){x0.pdAsk=1;RV='pd';recRe();return}RV=null;ZR=-1;persist();if(LUM&&PK.lu){PK.lu=false;openM(mapHTML());return}const dy=PK.dirty;PK.dirty=0;closeM();if(dy)render()},
   eqwin:()=>{eqInit();const o=eqOwned();EQN={};EQ_SLOTS.forEach(sl=>{if(o[sl.k]>(S.equipSeen[sl.k]||0))EQN[sl.k]=1;S.equipSeen[sl.k]=o[sl.k]});DB.save(S);openM(eqHTML())},
   eqwear:d=>{eqInit();const g=+d.g,o=eqOwned();if(!(g>=0)||g>o[d.k])return;S.equip[d.k]=g;DB.save(S);openM(eqHTML());toast(g?'장비를 착용했어요':'장비를 벗었어요')},
   runrec:()=>openM(runHTML()),
@@ -4103,6 +4163,15 @@ const A={
   popos:()=>{const x=draft().slots[RC];openM(`<div class="row"><b class="h2">🌲 이 운동은 숲의 어디쯤?</b><button class="x" data-act="popback">✕</button></div>${posCard(x.id)||'<div class="mu">이 종목은 분류 정보가 없어요</div>'}<button class="btn" style="margin-top:8px" data-act="popback">닫기</button>`)},
   popeer:()=>{const x=draft().slots[RC];openM(`<div class="row"><b class="h2">📊 ${esc(EX[x.id].name)} · 또래 비교</b><button class="x" data-act="popback">✕</button></div>${peerCard(x)||'<div class="mu">이 종목은 비교 정보가 없어요</div>'}<button class="btn" style="margin-top:8px" data-act="popback">닫기</button>`)},
   popback:()=>recRe(),
+  rvinfo:()=>{RV='info';recRe()},rvnotes:()=>{RV='notes';recRe()},rvhelp:()=>{RV='help';recRe()},rvmenu:()=>{RV='menu';recRe()},rvx:()=>{RV=null;recRe()},
+  rvset:d=>{RV='set:'+d.i;recRe()},
+  tyset:d=>{const s=draft().slots[RC].sets[+d.i];if(!s)return;s.t=d.v;if(s.t==='F'&&s.g==null)s.g=+s.r||0;RV=null;persist();recRe()},
+  zrshow:d=>{ZR=ZR===+d.i?-1:+d.i;RF=+d.i;recRe()},
+  bigset:d=>{S.bigSet=d.v==='1';BGI=null;persist();recRe()},
+  bgi:d=>{BGI=+d.i;recRe()},
+  bgadj:d=>{const x=draft().slots[RC];if(!x)return;let i=BGI!=null&&x.sets[BGI]?BGI:x.sets.findIndex(q=>!q.done);if(i<0)i=x.sets.length-1;const st=x.sets[i];st[d.k]=Math.max(0,Math.round(((+st[d.k]||0)+ +d.d)*10)/10);if(d.k==='w')st.tmp=0;else st.tr=0;persist();recRe()},
+  bgck:d=>{A.sck(d);BGI=null},
+  rvskip:()=>{const x=draft().slots[RC];if(x)x.pdAsk=1;RV=null;persist();A.close()},
   smemo:d=>{const x=draft().slots[RC],st=x&&x.sets[+d.i];if(!st)return;SMI=+d.i;openM(`<div class="row"><b class="h2">📝 ${esc(EX[x.id].name)} ${st.t==='M'?'M'+(x.sets.slice(0,SMI+1).filter(q=>q.t==='M').length):st.t} 세트 메모</b><button class="x" data-act="popback">✕</button></div><div class="mu" style="margin:4px 0">${esc(setTxt(st))} · 이 세트에서 느낀 점을 적어요 (통증, 자세, 컨디션 등)</div><textarea data-sm="1" class="nta" rows="4" style="min-height:120px" placeholder="예) 4번째 반복에서 허리가 당김">${esc(st.memo||'')}</textarea><div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost" data-act="smdel">메모 지우기</button><button class="btn" data-act="popback">저장하고 닫기</button></div>`);setTimeout(()=>{const t=$('#md textarea');if(t)t.focus()},60)},
   vo:d=>{const k=d.i+':'+d.k;VS=VS===k?null:k;recRe()},
   vset:d=>{const x=draft().slots[RC],st=x&&x.sets[+d.i];if(!st)return;const v=+d.v;if(st[d.k]===v)delete st[d.k];else st[d.k]=v;VS=null;persist();recRe();if(d.k==='vas'&&v>=7&&st.vas===v)toast('통증이 심해요. 이 부위 운동은 멈추고 트레이너에게 알려 주세요')},
@@ -4144,6 +4213,22 @@ const A={
   pxtog:d=>{const a=new Set(PXS.on||[]);a.has(d.k)?a.delete(d.k):a.add(d.k);PXS.on=[...a];if(PXS.sel&&PXS.sel.k===d.k&&!a.has(d.k)){PXS.sel=null;pxPop()}pxRe()},
   pxpop:d=>{const {rows}=pxRows(),r=rows.find(x=>x.key===d.k),x=r&&r.items[+d.i];if(!x)return;PXS.sel={k:d.k,i:+d.i};PXS.tx=x.id;pxRe();pxPop()},
   pxclose:()=>{PXS.sel=null;pxPop()},
+  pxopen:()=>{spOpen(()=>`<div id="pxcard">${pxInner()}</div><div style="border-top:1px solid var(--ln);margin-top:12px;padding-top:10px" id="pxtr">${pxTrend()}</div>`)},
+  pxtr1:d=>{PXS.tx=d.id;spOpen(()=>`<div id="pxtr">${pxTrend()}</div>`)},
+  stpop:d=>{const k=d.k;spOpen(()=>(STS[k]?STS[k].h():''),{t:STS[k]?STS[k].t:''})},
+  srvmenu:()=>{spOpen(()=>`${canAdmin()?(S.mode==='admin'?spAct('mode','👤 내 운동 기록 · 회원 모드',{d:{v:'member'}}):spAct('mode','🛠 관리자 화면으로',{d:{v:'admin'}})):''}${canAdmin()?spAct('diag','🔧 진단·점검'):''}${spAct('servers','🌐 서버 선택')}${S.mode==='admin'?'':spAct('tab','⚙ 계정 정보 · 설정',{d:{v:'me'}})}`,{t:'메뉴'})},
+  arow:d=>{const it=fi(d.id);if(!it)return;SPD=null;spOpen(()=>{const x=fi(d.id);if(!x)return '<div class="mu">삭제됐어요</div>';const dm=memoItemDue(x,ADM.date),rvn=x.done&&!(x.review||'').trim();
+    return `${spAct('aslot','📖 룬 페이지 열기',{d:{t:x.time}})}${spAct('revopen','📝 총평'+((x.review||'').trim()?' ✔':rvn?' (미입력)':''),{d:{id:x.id}})}${dm?spAct('mmopen','✦ 이번 주 메모 재확인',{d:{uid:dm.uid}}):''}${x.sent?'':spAct('asub',x.done?'↩ 제출 취소':'✔ 제출',{d:{id:x.id}})}${!x.sent&&x.done&&sendable(x)?spAct('asend','📨 회원에게 발송',{d:{id:x.id}}):''}<a class='spa' href='${esc(calURL(x,ADM.date))}' target='_blank' rel='noopener'>📅 구글 캘린더에 넣기</a>${spAct('asheet','🏅 성적표 확인',{d:{id:x.id}})}${SPD===x.id?`<div class='wb red' style='display:block;margin-top:8px'><b>이 수업 칸을 삭제할까요?</b><div class='row' style='gap:6px;margin-top:6px'><button class='btn sm' style='background:#d8372a;border-color:#d8372a' data-act='adel' data-spc='1' data-id='${x.id}'>네, 삭제</button><button class='btn ghost sm' data-act='arowdel' data-id=''>취소</button></div></div>`:`<button class='spa red' data-act='arowdel' data-id='${x.id}'>삭제</button>`}`},{t:esc(it.time+' · '+(it.name||'회원 미지정'))})},
+  arowdel:d=>{SPD=d.id||null},
+  aimp2:()=>{const t=$('#imp'),v=t?t.value:'';SP=null;spDraw();const h=document.createElement('textarea');h.id='imp';h.style.display='none';h.value=v;document.body.appendChild(h);try{A.aimp()}finally{h.remove()}},
+  adtodo:()=>{spOpen(()=>`${ADQ.todo?spAct('anext','▶ 미입력 수업 이어서 입력',{sm:ADQ.todo+'건'}):''}${ADQ.rvN?spAct('revopen','📝 총평 미입력 쓰기',{d:{id:ADQ.rvId},sm:ADQ.rvN+'건'}):''}${ADQ.pend?spAct('asendall','📨 미발송 한 번에 발송',{sm:ADQ.pend+'건'}):''}${!ADQ.todo&&!ADQ.rvN&&!ADQ.pend?'<div class="mu">남은 일이 없어요 👏</div>':''}`,{t:'오늘 남은 일'})},
+  adtools:()=>{spOpen(()=>`${spAct('asendall','📨 회원 지정된 칸 모두 발송')}${spAct('agcal','📅 구글 캘린더에서 [PT] 일정 불러오기')}${spAct('aexp','📤 다른 기기로 보내기 (코드 복사)')}<div style='margin-top:10px'><b style='font-size:14px'>📥 다른 기기에서 가져오기</b><textarea id='imp' class='fi' rows='3' style='width:100%;margin-top:6px' placeholder='복사한 코드를 붙여넣기'></textarea><button class='btn sm' data-act='aimp2' style='margin-top:6px'>가져오기</button></div>`,{t:'스케줄 도구'})},
+  aqpop:()=>{spOpen(()=>viewQuest().replace(/<div class='row'><button class='x' data-act='adnav'[\s\S]*?<h1 class='h1' style='margin:10px 0'>과제·특이사항 관리<\/h1>/,'').replace(/data-act='aslot'/g,"data-spc='1' data-act='aslot'"),{t:'오늘의 과제·특이사항'})},
+  atools:d=>{spOpen(()=>`${spAct('aparse','🔎 수업내용에서 종목 인식 → 룬에 넣기')}${spAct('acal','📅 이 회원 캘린더',{d:{id:d.id}})}${spAct('asheet','🏅 성적표 확인',{d:{id:d.id}})}`,{t:'수업 도구'})},
+  acalmenu:()=>{spOpen(()=>gcalCard(),{t:'구글 캘린더 연동'})},
+  acrep:d=>{spOpen(()=>d.k==='st'?acStats():rmCard(),{t:d.k==='st'?'📊 주차별 수업 현황':'🧾 회원별 수업·잔여 대조'})},
+  fsset:d=>{S.fs=+d.v;persist();fsApply();render()},
+  spx:()=>{const f=SP&&SP.o.onClose;SP=null;spDraw();if(f)f()},
   pxtm:d=>{PXS.tm=d.v;pxRe()},
   fxtog:()=>{S.fxOff=!S.fxOff;persist();toast(S.fxOff?'체크 이펙트를 껐어요':'체크 이펙트를 켰어요');recRe()},
   fxvib:()=>{S.fxVib=S.fxVib===0?1:0;persist();toast(S.fxVib===0?'진동을 껐어요':'진동을 켰어요');recRe()},
@@ -4183,11 +4268,11 @@ let QT=null;const QA=['fqadd','mqadd','pick'];
 document.addEventListener('pointerdown',e=>{const row=e.target.closest&&e.target.closest('#fqr .row,#fqrec .row,#mqr .row,#pl .ex,[data-qadd]');const b=row&&(row.dataset&&QA.includes(row.dataset.act)?row:row.querySelector('[data-act="fqadd"],[data-act="mqadd"]'));QT=b&&{b,x:e.clientX,y:e.clientY}||null});
 document.addEventListener('pointerup',e=>{if(!QT)return;const q=QT;QT=null;if(Math.hypot(e.clientX-q.x,e.clientY-q.y)>10)return;const f=A[q.b.dataset.act];if(!f)return;swSup=Date.now()+400;f(q.b.dataset);e.preventDefault()});
 document.addEventListener('pointercancel',()=>{QT=null});
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;e.stopPropagation();const f=A[el.dataset.act];if(f)f(el.dataset)});
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;e.stopPropagation();const f=A[el.dataset.act];if(el.dataset.spc&&SP){SP=null;spDraw()}if(el.dataset.rvc)RV=null;if(f)f(el.dataset);if(SP&&el.dataset.act!=='spx')spDraw()});
 /* 회색(자동 채운 임시값) 칸은 누르는 순간 비워서, 새 숫자가 뒤에 붙지 않고 바로 대체되게 한다. 안 쓰고 나가면 원래 값 복원 */
 document.addEventListener('focusin',e=>{const t=e.target;if(!(t.matches&&t.matches('.r2 input')))return;
   if(t.classList.contains('tmp')){t.dataset.prev=t.value;t.placeholder=t.value;t.value=''}else{t.dataset.sel='1';setTimeout(()=>{try{t.select()}catch(x){}},0)}
-  const i=+t.dataset.i;if(i!==RF){const x=draft().slots[RC],o=$('#hn'+RF);if(o)o.remove();RF=i;const w=t.closest('.sw');if(x&&w&&x.sets[i]&&x.sets[i].t!=='W')w.insertAdjacentHTML('afterend',zoneRow(x,i))}});
+  const i=+t.dataset.i;if(i!==RF){const x=draft().slots[RC],o=$('#hn'+RF);if(o)o.remove();RF=i;const w=t.closest('.sw');if(x&&w&&x.sets[i]&&x.sets[i].t!=='W')ZR===i&&w.insertAdjacentHTML('afterend',zoneRow(x,i))}});
 document.addEventListener('mouseup',e=>{const t=e.target;if(t.matches&&t.matches('.r2 input')&&t.dataset.sel){e.preventDefault();delete t.dataset.sel}});
 document.addEventListener('focusout',e=>{const t=e.target;if(!(t.matches&&t.matches('.r2 input')))return;if(t.dataset.prev!==undefined&&t.value===''&&t.classList.contains('tmp'))t.value=t.dataset.prev;delete t.dataset.prev;if(t.classList.contains('tmp'))t.placeholder=''});
 document.addEventListener('input',e=>{const t=e.target;if(t.matches&&t.matches('.r2 input.tmp')){t.classList.remove('tmp');delete t.dataset.prev;t.placeholder=''}},true);
