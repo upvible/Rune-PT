@@ -577,12 +577,12 @@ html.embed canvas{max-height:none}
   (function(){
     if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');
     window.addEventListener('message',function(e){
-      var d=e.data;if(!d||d.type!=='rune-state')return;
+      if(e.origin!==location.origin||e.source!==window.parent)return;var d=e.data;if(!d||d.type!=='rune-state')return;
       if(d.st)REG.forEach(function(k){if(d.st[k]){ST[k].t=Math.max(0,Math.min(9,d.st[k].t|0));ST[k].s=Math.max(0,Math.min(8,d.st[k].s|0))}});
       if(d.sex&&d.sex!==SEX){loadSex(d.sex).catch(function(){})}
       refreshAll();
     });
-    try{if(window.parent!==window)window.parent.postMessage({type:'rune-ready'},'*')}catch(x){}
+    try{if(window.parent!==window)window.parent.postMessage({type:'rune-ready'},location.origin)}catch(x){}
   })();
 })();
 </script>

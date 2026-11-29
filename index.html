@@ -302,6 +302,7 @@ code{font-size:11px;background:var(--bg);padding:1px 4px;border-radius:4px}
 @media(prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
 .cf label{display:block;margin-top:8px}.cf .fi{width:100%;box-sizing:border-box}.cf input[type=checkbox]{width:auto;flex:none}
 </style>
+<link rel="stylesheet" href="ui/path-a.css">
 </head>
 <body>
 <div id="app"></div>
@@ -1378,7 +1379,7 @@ function viewHome(){
   <iframe id="avf" class="avf" style="margin-top:16px" src="avatar/avatar.html?embed=1" title="내 아바타" loading="eager"></iframe>
   <div class="mu" style="text-align:center;margin-top:6px">아바타 화면이 안 보이면 avatar 폴더가 같은 저장소에 올라가 있는지 확인해 주세요</div></div>`;
 }
-addEventListener('message',e=>{if(e.data&&e.data.type==='rune-ready'){const f=document.getElementById('avf');if(f&&f.contentWindow&&e.source===f.contentWindow){try{f.contentWindow.postMessage(avatarState(),'*')}catch(x){}}}});
+addEventListener('message',e=>{if(e.data&&e.data.type==='rune-ready'){const f=document.getElementById('avf');if(f&&f.contentWindow&&e.source===f.contentWindow){try{f.contentWindow.postMessage(avatarState(),location.origin)}catch(x){}}}});
 /* ---- 구글·카카오 연동 / 트레이너 → 회원 선물함 ---- */
 let UIDENT=[],GIFTS=[],GT=0,MP={list:null,q:'',target:'',err:''};
 function linkHTML(){
@@ -4338,6 +4339,7 @@ initAuth();
 applyTheme(themeMode());
 render();
 </script>
+<script src="ui/path-a.js"></script>
 <script>
 if('serviceWorker' in navigator){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 </script>
