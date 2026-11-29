@@ -1,0 +1,47 @@
+/* 룬PT 쌤 전용 화면 조정 레이어 (ui/path-a.css 뒤에 불러와 덮어써요).
+ * Harry님 파일(path-a.*, muscle-viewer.js)은 고치지 않고, 쌤이 정한 화면 조정은 여기서만 해요.
+ * 필요한 요소가 없으면 아무 일도 하지 않아요(원본/Harry 화면 유지). */
+
+/* ---------- 1. 색·버튼: 간소화(금색 주 버튼) 쪽으로 ---------- */
+:root{
+  --bg:#f3efe6;--pn:#fffaf0;--ln:#d9cdb2;--tx:#1d2430;--mu:#525a66;--gd:#9a6f1c;--cy:#0b7e93;--hx:#efe6d0;
+  --pa-field:#fffaf0;--pa-on-primary:#fff;--pa-ring:#9a6f1c;
+  --pa-gold:#9a6f1c;--pa-gold-soft:rgba(154,111,28,.14);--pa-canvas:#e9e4d6;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#080d14;--pn:#0f1822;--ln:#2a3a4a;--tx:#e8e0cc;--mu:#8a98a8;--gd:#d9aa4e;--cy:#4fc3d9;--hx:#16222f;
+  --pa-field:#0f1822;--pa-on-primary:#fff;--pa-ring:#d9aa4e;
+  --pa-gold:#d9aa4e;--pa-gold-soft:rgba(217,170,78,.16);--pa-canvas:#101820}}
+:root[data-theme="dark"]{
+  --bg:#080d14;--pn:#0f1822;--ln:#2a3a4a;--tx:#e8e0cc;--mu:#8a98a8;--gd:#d9aa4e;--cy:#4fc3d9;--hx:#16222f;
+  --pa-field:#0f1822;--pa-on-primary:#fff;--pa-ring:#d9aa4e;
+  --pa-gold:#d9aa4e;--pa-gold-soft:rgba(217,170,78,.16);--pa-canvas:#101820}
+.btn{border-radius:12px;font-weight:900}
+.btn[data-act="save"]{background:var(--gd)!important;color:#fff!important;border:0}
+.nav button.on{color:var(--gd);box-shadow:inset 0 3px 0 var(--gd)!important}
+.pa-logo i{background:var(--gd);color:#fff}
+
+/* ---------- 2. 오늘 운동: 포스터·볼륨 카드 대신 한 줄 요약 ---------- */
+.pa-today{display:block}
+.pa-today .pa-side{display:none}
+.pa-today .pa-card.pa-inline,.pa-today .pa-card.pa-inline-empty{display:none}
+.pa-today .g4>.row:first-child .vb{display:none}
+.rl-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;margin:0 0 12px;padding:10px 14px;
+  border:1px solid var(--ln);border-radius:12px;background:var(--pn);color:var(--tx);font:inherit;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
+.rl-sum:hover{background:var(--hx)}
+.rl-sum span{min-width:0;overflow-wrap:anywhere}
+.rl-sum i{font-style:normal;flex:none;color:var(--mu);font-size:20px;line-height:1}
+.rl-sheet .rl-poster{display:block;width:100%;aspect-ratio:300/230;object-fit:cover;object-position:50% 12%;border-radius:12px;background:var(--pa-canvas)}
+.rl-sheet .pa-chips{margin:10px 0}
+.rl-sheet .pa-3dbtn{width:100%}
+.rl-sheet .rl-vol{margin-top:12px;padding:12px;border:1px solid var(--ln);border-radius:12px}
+.rl-sheet .rl-vol b{display:block;font-size:24px;margin-top:2px}
+.rl-sheet .rl-bar{height:8px;border-radius:8px;background:var(--hx);overflow:hidden;margin-top:8px}
+.rl-sheet .rl-bar i{display:block;height:100%;background:var(--gd)}
+.rl-sheet .rl-fine{margin:8px 0 0;font-size:12px;color:var(--mu)}
+
+/* ---------- 3. 오늘 화면에서 지난 길·지난 기록 추이 버튼은 기록 창 ⋯ 안으로 ---------- */
+.pa-today [data-act="pxopen"],.pa-today [data-act="pxtr1"]{display:none}
+
+/* ---------- 4. 기록 창: 근육 줄·난이도 카드 ---------- */
+#md .pa-recmus{margin:8px 0 4px}
