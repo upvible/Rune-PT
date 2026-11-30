@@ -154,7 +154,7 @@ const SCH_A = {
     sc.shiftOf = null; sc.shiftEdit = false; schToast('근무시간을 저장했어요'); schLoad(schAll());
   },
   schAdd: (b, v) => { const sc = SC_(); sc.open = null; sc.form = null; sc.add = { start_min: +v, kind: 'PT' }; render(); window.scrollTo(0, 0) },
-  schOpen: (b, v) => { const sc = SC_(); sc.add = null; sc.form = null; sc.open = +v; render(); window.scrollTo(0, 0) },
+  schOpen: (b, v) => { const sc = SC_(); const it = sc.items.find(i => i.id === +v); if (it && typeof lsOpen === 'function' && ['PT', 'OT1', 'OT2'].includes(it.kind) && S.scr === 'trainer') { lsOpen(+v); window.scrollTo(0, 0); return } sc.add = null; sc.form = null; sc.open = +v; render(); window.scrollTo(0, 0) },
   schClose: () => { const sc = SC_(); sc.add = null; sc.open = null; sc.form = null; render() },
   schStart: (b, v) => { schKeep(); SC_().form.start = +v; render() },
   schKind: (b, v) => { schKeep(); SC_().form.kind = v; render() },

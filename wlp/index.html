@@ -14,6 +14,13 @@
 <script src="./config.js"></script>
 <script src="./rec.js"></script>
 <script src="./sched.js"></script>
+<script src="./ex.js"></script>
+<script src="./match.js"></script>
+<script src="./calc.js"></script>
+<script src="./lesson.js"></script>
+<script src="./people.js"></script>
+<script src="./stats.js"></script>
+<script src="./import.js"></script>
 <style>
 button,a,input,select{touch-action:manipulation}
 :root{--dk:#1C1712;--dk2:#25201A;--dk3:#3A2F23;--ln:#4A3F34;--dt:#F5EFE6;--dm:#B9AE9F;--dm2:#8F8476;--am:#F0B85C;
@@ -319,6 +326,7 @@ function demoBar(){
 }
 function render(){
   const a=document.getElementById('app');
+  if(S.ls&&S.ls.sid&&Date.now()-(S._lsInputAt||0)<4000)return;   // 수업일지에 글을 쓰는 중에는 타이머가 화면을 덮어쓰지 않게
   const f={boot:vBoot,login:vLogin,code:vCode,staffReq:vStaffReq,pending:vPending,joined:vLaunch,launch:vLaunch,home:vHome,rec:vRec,recEdit:vRecEdit,trainer:vTrainer,err:vErr}[S.scr]||vBoot;
   if(Array.isArray(S.fb))S.fb.forEach(x=>{if(x&&!x.data)x.data={}});
   let h;
@@ -561,11 +569,13 @@ function vTrainer(){
       return `<div class="fb"><span><b>${esc(x.code)}</b> · ${esc(x.name||'')} · ${x.kind==='staff'?'직원':'여정 '+x.start_stage}</span><span class="row" style="gap:6px"><span class="sub">${st}</span>${!x.used_at&&!x.canceled_at?`<button class="btn ghost sm" data-a="cancelCode" data-v="${esc(x.code)}">취소</button>`:''}</span></div>`}).join(''):'<p class="sub">아직 없어요. OT 마법사에서 발급해요.</p>'}</div></div>`;
   }
   if(t.tab==='ot')return head+vTrOt()+(t.win?winPop(t.win):'');
-  if(t.tab==='sched')return head+vTrSched();
+  if(t.tab==='sched')return head+(S.ls&&S.ls.sid?vLesson():vTrSched());
+  if(t.tab==='members'&&!t.sel&&PP().sub==='stats')return head+`<div class="wrap">${vMemSwitch()}${vStats('me')}</div>`;
+  if(t.tab==='members'&&!t.sel&&PP().sub!=='journey')return head+vPeopleTab();
   if(t.sel)return head+vTrDetail();
   const q=t.q.trim();
   const list=t.list.filter(x=>!q||(x.name||'').includes(q));
-  return head+`<div class="wrap">${links}<input id="trq" type="text" placeholder="회원 이름 검색" value="${esc(t.q)}" data-in="trq">
+  return head+`<div class="wrap">${vMemSwitch()}${links}<input id="trq" type="text" placeholder="회원 이름 검색" value="${esc(t.q)}" data-in="trq">
   ${winBar()}
   <div class="card"><p class="h">여정 회원 ${list.length}명</p>${list.length?list.map(x=>`<button class="mrow" data-a="trSel" data-v="${x.member_id}"><span><b>${esc(x.name)}</b><br><span class="sub">여정 ${x.stage} · ${J[x.stage].name}${(x.approved||[]).length?' · 승인 '+x.approved.join(','):''}</span></span><span class="sub">${x.last_feedback?'최근 기록 '+String(x.last_feedback).slice(5).replace('-','/'):''} ▸</span></button>`).join(''):'<p class="sub">가입 코드로 들어온 회원이 여기에 보여요.</p>'}</div>
   ${(t.others||[]).length?`<div class="card"><p class="h">여정 미지정 가입 회원</p><p class="sub">코드 없이 이미 가입한 회원은 여기서 여정을 정해 줘요.</p>${t.others.slice(0,30).map(x=>`<div class="fb"><span>${esc(x.name||'회원')}</span><span class="row" style="gap:4px">${[1,2,3,4,5].map(n=>`<button class="btn ghost sm" style="min-width:34px;padding:0" data-a="assign" data-m="${x.id}" data-v="${n}">${n}</button>`).join('')}</span></div>`).join('')}</div>`:''}</div>`;
@@ -771,6 +781,10 @@ document.addEventListener('click',async e=>{
   if(A[a]){e.preventDefault();await A[a]()}
   else if(typeof RA!=='undefined'&&RA[a]){e.preventDefault();await RA[a](b,v)}
   else if(typeof SCH_A!=='undefined'&&SCH_A[a]){e.preventDefault();await SCH_A[a](b,v)}
+  else if(typeof LS_A!=='undefined'&&LS_A[a]){e.preventDefault();await LS_A[a](b,v)}
+  else if(typeof PP_A!=='undefined'&&PP_A[a]){e.preventDefault();await PP_A[a](b,v)}
+  else if(typeof ST_A!=='undefined'&&ST_A[a]){e.preventDefault();await ST_A[a](b,v)}
+  else if(typeof IMP_A!=='undefined'&&IMP_A[a]){e.preventDefault();await IMP_A[a](b,v)}
   }catch(err){console.error(err);toast('문제가 생겼어요: '+String(err&&err.message||err).slice(0,80))}
 });
 if(!DEMO)window.addEventListener('load',()=>{try{sb&&sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_IN'&&s&&!S.uid){S.uid=s.user.id;loadMe()}})}catch(e){}});
