@@ -1,6 +1,6 @@
 // 룬PT 서비스 워커: 항상 최신 파일을 먼저 받고, 오프라인이면 저장해 둔 파일을 보여줘요
-const V = 'rpt-v2-rl2-pa1';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'ui/path-a.css', 'ui/path-a.js', 'ui/rune-local.css', 'ui/rune-local.js'];
+const V = 'rpt-v2-rl3-pa1';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'ui/path-a.css', 'ui/path-a.js', 'ui/rune-local.css', 'ui/rune-local.js', 'freenote.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
