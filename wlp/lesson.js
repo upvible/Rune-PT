@@ -100,7 +100,7 @@ async function lsOpen(id) {
     const hist = person ? await lsLoadHist(person.id, id) : [];
     o.hist = hist; o.prev = lsPrevMap(hist); o.band = band;
     o.L = {
-      sid: id, person, link_src: src, kind: les ? les.kind : (/OT/.test(it.kind) ? 'OT' : (person && person.kind) || 'PT'), status: it.status,
+      sid: id, person, link_src: src, kind: /OT/.test(it.kind) ? 'OT' : it.kind === 'PT' ? 'PT' : (les ? les.kind : (person && person.kind) || 'PT'), status: it.status,
       memo: (les && les.memo) || it.memo || '', hw: (les && les.hw) || '', goal: (les && les.goal) || '', special: (les && les.special) || '',
       slots: Array.from({ length: 6 }, (_, i) => (les && les.slots && les.slots[i]) || null), seq: les ? les.seq : null, cur: null, otAck: !!(les && les.seq && les.seq > 4), prs: {}
     };
@@ -186,7 +186,7 @@ function vLesson() {
   const L = o.L, p = L.person, info = p ? lsSeqInfo() : null, js = lsJudged();
   const stat = ['예정', '완료', '노쇼', '취소'].map(s => `<button class="mini${L.status === s ? ' on' : ''}" data-a="lsStatus" data-v="${s}" style="min-height:36px;font-size:12px">${s}</button>`).join('');
   const head = `<div class="card warm" style="gap:8px">
-    <div class="row" style="justify-content:space-between"><button class="link" style="min-height:48px;font-size:15px" data-a="lsBack">◀ 스케줄</button><span id="lsState" style="font-size:12px;font-weight:800;color:${o.state === 'saved' ? '#1F6F5C' : o.state === 'offline' ? '#B91C1C' : '#6B6155'}">${lsStateText()}</span></div>
+    <div class="row" style="justify-content:space-between"><button class="link" style="min-height:48px;font-size:15px" data-a="lsBack">◀ 스케줄</button><button class="btn ghost sm" style="min-height:48px;font-size:14px" data-a="lsEdit">칸 고치기 (PT·OT 바꾸기)</button><span id="lsState" style="font-size:12px;font-weight:800;color:${o.state === 'saved' ? '#1F6F5C' : o.state === 'offline' ? '#B91C1C' : '#6B6155'}">${lsStateText()}</span></div>
     <div class="row" style="justify-content:space-between;align-items:flex-start"><div><b style="font-size:20px">${p ? lsEsc(p.name) : lsEsc(it.member_name || '(이름 없음)')}</b>${p && L.link_src === 'auto' && !o.band ? ` <button class="link" style="font-size:11px;min-height:32px" data-a="lsRelink">자동 연결 · 바꾸기</button>` : ''}
       <br><span class="sub">${info ? `<b style="color:var(--ac2);font-size:14px">${info.text}</b> · ` : ''}${schLabel(it.day || sc.day)} ${schHM(it.start_min)}</span></div>
       <div style="text-align:right">${js ? `<span class="tag" style="background:${['', '#57534E', '#7C3AED', '#1D4ED8', '#B45309', '#1F6F5C'][js]};color:#fff;font-size:12px">lv${js} ${LS_JNM[js]}</span><br>` : ''}${js ? `<button class="btn ghost sm" style="margin-top:4px" data-a="winOpen" data-v="${js}">필승전략</button>` : ''}</div></div>
@@ -289,6 +289,7 @@ const lsIJ = v => v.split('.');
 const LS_A = {
   lsStay: () => { },
   lsBack: () => lsBack(),
+  lsEdit: () => { const o = LS(), id = o.sid; lsFlush(); o.sid = null; o.L = null; o.pick = null; const sc = SC_(); sc.add = null; sc.form = null; sc.open = id; lsR(); window.scrollTo(0, 0) },
   lsStatus: async (b, v) => {
     const o = LS(), L = o.L; L.status = v; o.item.status = v; if (L.person) lsSave(true); else if (!DEMO && sb) { await sb.from('wlp_schedule').update({ status: v }).eq('id', L.sid) }
     if (v === '완료' && o.item.ot_id && /OT/.test(o.item.kind) && typeof schOtDone === 'function') schOtDone(o.item); lsR();
@@ -334,7 +335,7 @@ const LS_A = {
   },
   lsFeel: (b, v) => { const [i, f] = lsIJ(v), x = LS().L.slots[+i]; x.feel = x.feel === f ? null : f; lsSave(); lsR() },
   lsPS: (b, v) => { const [i, k, n] = lsIJ(v), x = LS().L.slots[+i]; x[k] = x[k] === +n ? null : +n; lsSave(); lsR() },
-  lsToPt: async () => { const o = LS(), L = o.L; L.kind = 'PT'; L.otAck = true; await lsPersonSave(L.person, { kind: 'PT' }); lsSave(true); lsR(); toast('개인(PT) 회원으로 바꿨어요') },
+  lsToPt: async () => { const o = LS(), L = o.L; L.kind = 'PT'; L.otAck = true; await lsPersonSave(L.person, { kind: 'PT' }); if (/OT/.test(o.item.kind) && typeof schWrite === 'function') { await schWrite({ id: o.item.id, kind: 'PT', ot_id: null, status: o.item.status }, o.item) } lsSave(true); lsR(); toast('개인(PT) 회원으로 바꿨어요') },
   lsOtKeep: () => { const o = LS(), L = o.L; L.otAck = true; if (!/OT 4회 초과/.test(L.special)) L.special = (L.special ? L.special + '\n' : '') + '[OT 4회 초과 기록]'; lsSave(true); lsR() },
   lsDone: async () => {
     const o = LS(), L = o.L; if (!L.slots.some(x => x && lsAnyDone(x)) && !confirm('기록된 세트가 없어요. 그래도 수업 완료로 할까요?')) return;
