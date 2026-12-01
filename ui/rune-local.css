@@ -38,7 +38,9 @@
 .rl-sheet .rl-vol b{display:block;font-size:24px;margin-top:2px}
 .rl-sheet .rl-bar{height:8px;border-radius:8px;background:var(--hx);overflow:hidden;margin-top:8px}
 .rl-sheet .rl-bar i{display:block;height:100%;background:var(--gd)}
-.rl-sheet .rl-fine{margin:8px 0 0;font-size:12px;color:var(--mu)}
+.rl-i{width:18px;height:18px;flex:none;vertical-align:-4px}
+.spa .rl-i{margin-right:8px}
+.rl-sum i{display:inline-flex}
 
 /* ---------- 3. 오늘 화면에서 지난 길·지난 기록 추이 버튼은 기록 창 ⋯ 안으로 ---------- */
 .pa-today [data-act="pxopen"],.pa-today [data-act="pxtr1"]{display:none}

@@ -3,7 +3,17 @@
  * 필요한 함수·요소가 없으면 그 조정만 건너뛰고(원본/Harry 화면 유지), 예외는 try/catch로 감싸요. */
 (function () {
   'use strict';
-  function has(name) { try { return Function('return typeof ' + name)() === 'function'; } catch (e) { return false; } }
+    /* lucide 아이콘 (stroke 2) */
+  var LI = {
+    chev: '<path d="m9 18 6-6-6-6"/>',
+    dna: '<path d="m10 16 1.5 1.5"/><path d="m14 8-1.5-1.5"/><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"/><path d="m16.5 10.5 1 1"/><path d="m17 6-2.891-2.891"/><path d="M2 15c6.667-6 13.333 0 20-6"/><path d="m20 9 .891.891"/><path d="M3.109 14.109 4 15"/><path d="m6.5 12.5 1 1"/><path d="m7 18 2.891 2.891"/><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"/>',
+    trend: '<path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/>',
+    compass: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>'
+  };
+  function li(k) {
+    return '<svg class="rl-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + LI[k] + '</svg>';
+  }
+function has(name) { try { return Function('return typeof ' + name)() === 'function'; } catch (e) { return false; } }
   function $q(s, r) { return (r || document).querySelector(s); }
   function $all(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function warn(m, e) { try { console.warn('[rune-local] ' + m, e || ''); } catch (x) { /* noop */ } }
@@ -41,24 +51,22 @@
   }
   function summaryHTML() {
     var t = todayStats(), label;
-    if (!t.ids.length) label = '운동을 담으면 근육과 볼륨이 여기에 보여요';
+    if (!t.ids.length) label = '담은 운동 없음';
     else {
       var names = t.m.p.map(muName), more = names.length > 3 ? ' 외 ' + (names.length - 3) : '';
       label = esc(names.slice(0, 3).join('·') || '오늘 운동') + more + ' · 볼륨 ' + fmt(t.tv) + 'kg';
     }
-    return '<button class="rl-sum" data-act="rlsum" aria-haspopup="dialog"><span>' + label + '</span><i aria-hidden="true">›</i></button>';
+    return '<button class="rl-sum" data-act="rlsum" aria-haspopup="dialog"><span>' + label + '</span><i aria-hidden="true">'+li('chev')+'</i></button>';
   }
   function sheetHTML() {
     var t = todayStats(), pct = t.pt > 0 ? Math.min(100, Math.round(t.tv / t.pt * 100)) : 0;
     var body = '<div class="rl-sheet"><img class="rl-poster" src="ui/muscle-poster.webp" alt="">';
     if (t.ids.length) {
       body += '<div class="pa-chips">' + chips(t.m) + '</div>' + btn3d(t.ids[0], t.ids.join(','), true);
-    } else {
-      body += '<p class="mu" style="margin:10px 0">운동을 담으면 그 운동이 쓰는 근육을 여기서 돌려 볼 수 있어요.</p>';
     }
     body += '<div class="rl-vol"><span class="mu">완료 볼륨 · 예정 ' + fmt(t.pt) + 'kg</span><b>' + fmt(t.tv) + ' kg</b>' +
       '<div class="rl-bar" role="progressbar" aria-label="완료 볼륨" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i></div>' +
-      '<p class="rl-fine">세트를 완료하면 이 막대가 늘어요.</p></div></div>';
+      '</div></div>';
     return body;
   }
   function wrapToday() {
@@ -142,9 +150,9 @@
         if (!box || !x || box.querySelector('[data-rl]')) return;
         var trainer = typeof ADM === 'object' && !!ADM.cur;
         var items = '';
-        if (trainer && isLift(x) && exMus(x.id).p.length) items += '<button class="spa" data-rl="1" data-act="rlmus" data-id="' + esc(x.id) + '">🧬 쓰는 근육 · 회전해서 보기</button>';
-        if (isLift(x) && typeof A.pxtr1 === 'function') items += '<button class="spa" data-rl="1" data-act="pxtr1" data-id="' + esc(x.id) + '">📈 지난 기록 추이</button>';
-        if (typeof A.pxopen === 'function') items += '<button class="spa" data-rl="1" data-act="pxopen">🧭 지난 길 탐색</button>';
+        if (trainer && isLift(x) && exMus(x.id).p.length) items += '<button class="spa" data-rl="1" data-act="rlmus" data-id="' + esc(x.id) + '">'+li('dna')+'쓰는 근육 · 회전해서 보기</button>';
+        if (isLift(x) && typeof A.pxtr1 === 'function') items += '<button class="spa" data-rl="1" data-act="pxtr1" data-id="' + esc(x.id) + '">'+li('trend')+'지난 기록 추이</button>';
+        if (typeof A.pxopen === 'function') items += '<button class="spa" data-rl="1" data-act="pxopen">'+li('compass')+'지난 길 탐색</button>';
         if (!items) return;
         var close = box.querySelector(':scope > button.btn.ghost[data-act="rvx"]');
         if (close) close.insertAdjacentHTML('beforebegin', items); else box.insertAdjacentHTML('beforeend', items);
