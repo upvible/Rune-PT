@@ -11,21 +11,21 @@
 <script src="./ptwizard-core.js"></script>
 <script>if(location.search.indexOf('demo=1')>=0)document.write('<script src="./ptwizard-demo.js"><\/script>')</script>
 <style>
-:root{--dark:#2b2520;--gold:#e8b96a;--cream:#faf7f2;--line:#ece4d8;--ink:#2f2a25;--mute:#8a8075;--bad:#c4553f}
+:root{--dark:#2B241D;--gold:#F0B85C;--cream:#FBF8F3;--line:#EDE6DA;--ink:#1F1A14;--mute:#6B6155;--bad:#B91C1C}
 *{box-sizing:border-box}
 body{margin:0;font-family:'Noto Sans KR',system-ui,sans-serif;background:var(--cream);color:var(--ink)}
 button{font:inherit;cursor:pointer;color:inherit}
 .w{max-width:640px;margin:0 auto;padding:14px 16px 60px}
 .auth{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
-.auth a{color:#a3772b}.auth button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 9px;font-size:12px}
+.auth a{color:#B45309}.auth button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 9px;font-size:12px}
 h1{font-size:20px;margin:6px 0 10px}
-.part{font-size:13px;font-weight:700;color:#a3772b;margin-top:6px}
+.part{font-size:13px;font-weight:700;color:#B45309;margin-top:6px}
 .pg{height:4px;background:var(--line);border-radius:3px;margin:8px 0}.pg i{display:block;height:100%;background:var(--dark);border-radius:3px}
-.lead{background:#f6efe0;border-radius:10px;padding:9px 12px;color:#7a5a1e;margin:8px 0;font-size:14px}
+.lead{background:#FDECC8;border-radius:10px;padding:9px 12px;color:#7C3D06;margin:8px 0;font-size:14px}
 .q{font-size:20px;font-weight:900;line-height:1.4;margin:10px 0 4px}
-.hint{color:var(--mute);font-size:13px;margin:0 0 12px}.hint.g{color:#a3772b}
+.hint{color:var(--mute);font-size:13px;margin:0 0 12px}.hint.g{color:#B45309}
 .opt{display:block;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:14px 16px;font-size:16px;margin:8px 0}
-.opt.on{border-color:var(--dark);background:#fffaf0;font-weight:700}
+.opt.on{border-color:var(--dark);background:#FBF3E4;font-weight:700}
 .sc{display:flex;gap:6px}.sc button{flex:1;background:#fff;border:2px solid var(--line);border-radius:12px;padding:12px 2px;font-size:12.5px}
 .sc button.on{background:var(--dark);border-color:var(--dark);color:#fff}
 .chip{background:#fff;border:2px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;margin:3px 3px 0 0}
@@ -34,12 +34,12 @@ textarea,input[type=text]{width:100%;border:2px solid var(--line);border-radius:
 textarea{min-height:84px}
 .foot{display:flex;gap:10px;margin-top:20px}
 .btn{border:0;border-radius:14px;padding:14px 18px;font-weight:700;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.btn.p{background:var(--dark);color:#fff;flex:1}.btn.s{background:#efe8dd}.btn:disabled{opacity:.4}
+.btn.p{background:var(--dark);color:#fff;flex:1}.btn.s{background:#EFE7DA}.btn:disabled{opacity:.4}
 .btn svg{width:18px;height:18px}
 .tabs{display:flex;gap:6px;margin:10px 0}.tabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 6px;font-size:14px}
 .tabs button.on{background:var(--dark);border-color:var(--dark);color:#fff}
 .row{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:6px 0;width:100%;text-align:left;display:flex;justify-content:space-between}
-.row.on{border-color:var(--dark);background:#fffaf0}
+.row.on{border-color:var(--dark);background:#FBF3E4}
 .sub{color:var(--mute);font-size:13px}
 .err{color:var(--bad);font-size:14px}
 .st{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);margin:8px 0}.st svg{width:16px;height:16px}
@@ -59,11 +59,12 @@ var IC={
  alert:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>'};
 var QS=new URLSearchParams(location.search);
 var DEMO=!!window.PTW_DEMO;
-var sb=null,ME={role:null,name:''};
+var sb=null,ME={role:null,name:'',uid:null};
 var S=fresh();
-function fresh(){return {step:-1,a:{rc:[]},person:null,people:null,q:'',tab:'t',pa:null,R:null,msg:null,saved:null,busy:false,pre:false}}
+function fresh(){return {step:-1,a:{rc:[]},person:null,tab:'t',pa:null,R:null,msg:null,saved:null,busy:false,pre:false}}
 var isStaff=function(){return ME.role==='trainer'||ME.role==='center'};
-if(QS.get('person'))S.person={id:QS.get('person'),name:QS.get('name')||'회원'};
+var QID=QS.get('person'),QNAME=QS.get('name')||'';
+if(QID)S.person={id:QID,name:QNAME};
 
 function view(){
   var A=document.getElementById('app'),L=P.active(S.a),h='';
@@ -75,13 +76,7 @@ function intro(){
   P.CH.forEach(function(c,i){h+='<div>'+(i+1)+'장 · '+esc(c.n)+'</div>'});
   h+='<div class="part" style="margin-top:18px">최근 2주 수업에서 한 종목</div><div>'+P.EX.map(function(n){return '<button class="chip'+(S.a.rc.indexOf(n)>=0?' on':'')+'" data-rc="'+esc(n)+'">'+esc(n)+'</button>'}).join('')+'</div>';
   h+='<div class="part" style="margin-top:18px">회원</div>';
-  if(!sb){h+='<input type="text" id="pn" value="'+esc(S.person?S.person.name:'')+'">'}
-  else if(QS.get('person')){h+='<div class="row on"><b>'+esc(S.person.name)+'</b></div>'}
-  else{
-    h+='<input type="text" id="pq" value="'+esc(S.q)+'">';
-    if(!S.people)h+='<div class="sub" style="margin-top:8px">불러오는 중…</div>';
-    else S.people.filter(function(x){return !S.q||(x.name||'').indexOf(S.q)>=0}).slice(0,40).forEach(function(x){h+='<button class="row'+(S.person&&S.person.id===x.id?' on':'')+'" data-p="'+x.id+'"><b>'+esc(x.name)+'</b><span class="sub">'+esc(x.kind||'')+'</span></button>'});
-  }
+  h+='<input type="text" id="pn" value="'+esc(S.person?S.person.name:'')+'">';
   h+='<div class="foot"><button class="btn p" data-a="start">시작하기'+IC.right+'</button></div>';
   if(DEMO){h+='<div class="part" style="margin-top:22px">예시</div>';Object.keys(window.PTW_DEMO).forEach(function(k){h+='<button class="opt" data-pre="'+esc(k)+'">'+esc(k)+'</button>'})}
   return h}
@@ -109,11 +104,19 @@ function result(){
   else if(S.msg)st='<div class="st err">'+IC.alert+esc(S.msg)+' <button class="btn s" style="padding:6px 10px;font-size:13px" data-a="save">다시 저장</button></div>';
   h+=st+'<div class="foot"><button class="btn s" data-a="again">다른 회원 진단하기</button><a class="btn p" style="text-decoration:none" href="./index.html">진단 목록으로</a></div>';
   return h}
+async function personByName(name){
+  var f=await sb.from('wlp_people').select('id').eq('name',name).eq('owner_id',ME.uid).is('merged_into',null).order('created_at').limit(1);
+  if(f.error)throw f.error;
+  if(f.data&&f.data.length)return f.data[0].id;
+  var c=await sb.from('wlp_people').insert({name:name,kind:'PT',temp:true,owner_id:ME.uid,source:'manual'}).select('id').single();
+  if(c.error)throw c.error;
+  return c.data.id}
 async function save(){
   if(S.saved||S.busy||S.pre||!sb)return;
-  if(!S.person){S.msg='회원을 고르지 않아서 저장할 수 없어요';view();return}
+  if(!S.person||!S.person.name){S.msg='회원 이름이 없어서 저장할 수 없어요';view();return}
   if(!isStaff()){S.msg='직원 로그인 후 저장할 수 있어요';view();return}
   S.busy=true;S.msg=null;view();
+  try{if(!S.person.id)S.person.id=await personByName(S.person.name)}catch(e){S.busy=false;S.msg=(e&&e.message)||'회원을 만들지 못했어요';view();return}
   var r=await sb.rpc('wlp_dx_save',{p_person:S.person.id,p_kind:'PT',p_answers:S.pa,p_summary:P.summary(S.pa,S.R),p_rules_version:C.version});
   S.busy=false;
   if(r.error)S.msg=/function|does not exist|schema cache/i.test(r.error.message||'')?'서버에 wlp-schema-10 파일을 먼저 실행해 주세요':(r.error.message||'저장 실패');
@@ -122,15 +125,14 @@ async function save(){
 function bind(){
   var A=document.getElementById('app');
   A.querySelectorAll('[data-rc]').forEach(function(b){b.onclick=function(){var l=S.a.rc,i=l.indexOf(b.dataset.rc);if(i>=0)l.splice(i,1);else if(l.length<6)l.push(b.dataset.rc);S.a.t5={};delete S.a.t5a;delete S.a.t5b;view()}});
-  A.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){var x=S.people.filter(function(p){return p.id===b.dataset.p})[0];S.person={id:x.id,name:x.name};view()}});
   A.querySelectorAll('[data-pre]').forEach(function(b){b.onclick=function(){S.a=JSON.parse(JSON.stringify(window.PTW_DEMO[b.dataset.pre]));S.pre=true;S.R=null;S.tab='t';S.step=P.active(S.a).length;view()}});
   A.querySelectorAll('[data-a]').forEach(function(b){b.onclick=function(){
     var a=b.dataset.a;
-    if(a=='start'){var pn=document.getElementById('pn');if(pn)S.person={id:null,name:pn.value};if(sb&&!S.person)return;S.step=0;view();window.scrollTo(0,0)}
+    if(a=='start'){var pn=document.getElementById('pn'),nm=pn?pn.value.trim():'';if(!nm){if(pn)pn.focus();return}S.person={id:(QID&&nm===QNAME)?QID:null,name:nm};S.step=0;view();window.scrollTo(0,0)}
     else if(a=='next'){S.step++;view();window.scrollTo(0,0);if(S.step>=P.active(S.a).length)save()}
     else if(a=='back'){S.step--;view();window.scrollTo(0,0)}
     else if(a=='save')save();
-    else if(a=='again'){S=fresh();loadPeople();view()}}});
+    else if(a=='again'){S=fresh();view()}}});
   A.querySelectorAll('[data-tab]').forEach(function(b){b.onclick=function(){S.tab=b.dataset.tab;view()}});
   A.querySelectorAll('[data-o]').forEach(function(b){b.onclick=function(){
     var L=P.active(S.a),q=L[S.step],i=+b.dataset.o;
@@ -139,22 +141,18 @@ function bind(){
     else{if(S.a[q.id]===i)delete S.a[q.id];else S.a[q.id]=i}
     view()}});
   [0,1].forEach(function(j){var m=document.getElementById('mv'+j);if(m)m.oninput=function(){var w=S.a.t1w||['',''];w[j]=m.value;S.a.t1w=w}});
+  var pn0=document.getElementById('pn');if(pn0)pn0.oninput=function(){S.person={id:S.person?S.person.id:null,name:pn0.value}};
   var tx=document.getElementById('tx');if(tx)tx.oninput=function(){S.a[P.active(S.a)[S.step].id]=tx.value};
-  var pq=document.getElementById('pq');if(pq)pq.oninput=function(){S.q=pq.value;view();var n=document.getElementById('pq');n.focus();n.setSelectionRange(n.value.length,n.value.length)};
 }
-async function loadPeople(){
-  if(!sb||QS.get('person'))return;
-  var r=await sb.from('wlp_people').select('id,name,kind').is('merged_into',null).order('name').limit(500);
-  S.people=r.data||[];if(S.step<0)view()}
 async function authInit(){
   var bar=document.getElementById('auth');
   if(CFG.DEMO||!window.supabase){bar.innerHTML='시험 모드: 서버에 저장하지 않아요 · <a href="./index.html">WLP 앱</a>';return}
   try{sb=window.supabase.createClient(CFG.SB_URL,CFG.SB_KEY,{auth:{storageKey:'wlp-auth'}})}catch(e){bar.textContent='서버 연결 실패';return}
   var d=await sb.auth.getSession();
   if(!d.data||!d.data.session){bar.innerHTML='로그인 안 됨 · <a href="./index.html">WLP 앱에서 로그인</a>';view();return}
-  try{var m=await sb.rpc('wlp_me');ME.role=(m.data&&m.data.role)||'member';ME.name=(m.data&&m.data.staff_name)||''}catch(e){ME.role='member'}
+  try{var m=await sb.rpc('wlp_me');ME.role=(m.data&&m.data.role)||'member';ME.name=(m.data&&m.data.staff_name)||'';ME.uid=d.data.session.user.id}catch(e){ME.role='member'}
   bar.innerHTML=isStaff()?'WLP 직원 로그인됨 · '+esc(ME.name)+' · <a href="./index.html">WLP 앱</a>':'직원 계정이 아니라서 저장할 수 없어요 · <a href="./index.html">WLP 앱</a>';
-  loadPeople();view()}
+  view()}
 authInit();view();
 })();
 </script>
