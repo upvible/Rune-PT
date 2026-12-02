@@ -122,9 +122,10 @@ const WLP_CALC = (() => {
   }
   /* CSV: 엑셀에서 한글이 깨지지 않게 맨 앞에 BOM 을 붙여요 */
   const CSV_HEAD = ['날짜', '시작시각', '회원', '구분', '회차', '상태', '운동', '느낌', '기술 난이도', '자신감', '구간', '완료 세트', '총 볼륨', '최고 무게', '최고 무게 횟수', '추정 최대', '평균 힘든 정도', '최고 통증', 'PR 수'];
-  function toCsv(rows) {
+  const CSV_HEAD2 = CSV_HEAD.concat(['단위', '총량', '최고 양', '부하 단위', '최고 부하', '글자 부하']);
+  function toCsv(rows, wide) {
     const q = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v };
-    return '﻿' + [CSV_HEAD].concat(rows).map(r => r.map(q).join(',')).join('\r\n');
+    return '﻿' + [wide ? CSV_HEAD2 : CSV_HEAD].concat(rows).map(r => r.map(q).join(',')).join('\r\n');
   }
   function csvRowsFrom(o) {   // 시험 모드·테스트용 (서버는 wlp_stats_rows)
     const rows = [], inR = d => d >= o.from && d <= o.to, prIds = {}; prs(o.lessons).forEach(p => { prIds[p.lesson_id + '|' + p.ex_id] = p.pr.length });

@@ -17,8 +17,12 @@
 <script src="./ex.js"></script>
 <script src="./match.js"></script>
 <script src="./calc.js"></script>
+<script src="./freenote.js"></script>
 <script src="./lesson.js"></script>
+<script src="./freeui.js"></script>
+<script src="./highlight.js"></script>
 <script src="./people.js"></script>
+<script src="./terms.js"></script>
 <script src="./stats.js"></script>
 <script src="./import.js"></script>
 <style>
@@ -571,6 +575,7 @@ function vTrainer(){
   if(t.tab==='ot')return head+vTrOt()+(t.win?winPop(t.win):'');
   if(t.tab==='sched')return head+(S.ls&&S.ls.sid?vLesson():vTrSched());
   if(t.tab==='members'&&!t.sel&&PP().sub==='stats')return head+`<div class="wrap">${vMemSwitch()}${vStats('me')}</div>`;
+  if(t.tab==='members'&&!t.sel&&PP().sub==='terms')return head+`<div class="wrap">${vMemSwitch()}${vTerms()}</div>`;
   if(t.tab==='members'&&!t.sel&&PP().sub!=='journey')return head+vPeopleTab();
   if(t.sel)return head+vTrDetail();
   const q=t.q.trim();

@@ -50,14 +50,14 @@ async function ppLoadStats() {
 async function ppLoadLessons(pid) {
   const pp = PP(); pp.lessons = null;
   if (DEMO || !sb) { pp.lessons = lsDemoHist().map(h => Object.assign({ id: h.id }, h)); render(); return }
-  const r = await sb.from('wlp_lessons').select('id,schedule_id,staff_id,kind,status,seq,day,start_min,slots,memo,hw,goal,special').eq('person_id', pid).order('day', { ascending: false }).order('start_min', { ascending: false }).limit(60);
+  const r = await sb.from('wlp_lessons').select('*').eq('person_id', pid).order('day', { ascending: false }).order('start_min', { ascending: false }).limit(60);
   pp.lessons = r.error ? [] : (r.data || []); render();
 }
 
 /* ---------- 화면 ---------- */
 function vMemSwitch() {
   const sub = PP().sub;
-  return `<div class="row" style="gap:6px"><button class="chip${sub === 'people' ? ' on' : ''}" style="flex:1;min-height:48px;font-size:14px;padding:0 6px" data-a="ppSub" data-v="people">수업 회원</button><button class="chip${sub === 'journey' ? ' on' : ''}" style="flex:1;min-height:48px;font-size:14px;padding:0 6px" data-a="ppSub" data-v="journey">여정 회원</button><button class="chip${sub === 'stats' ? ' on' : ''}" style="flex:1;min-height:48px;font-size:14px;padding:0 6px" data-a="ppSub" data-v="stats">내 통계</button></div>`;
+  return `<div class="row" style="gap:6px"><button class="chip${sub === 'people' ? ' on' : ''}" style="flex:1;min-height:48px;font-size:14px;padding:0 6px" data-a="ppSub" data-v="people">수업 회원</button><button class="chip${sub === 'journey' ? ' on' : ''}" style="flex:1;min-height:48px;font-size:14px;padding:0 6px" data-a="ppSub" data-v="journey">여정 회원</button><button class="chip${sub === 'stats' ? ' on' : ''}" style="flex:1;min-height:48px;font-size:14px;padding:0 6px" data-a="ppSub" data-v="stats">내 통계</button><button class="chip${sub === 'terms' ? ' on' : ''}" style="flex:1;min-height:48px;font-size:14px;padding:0 6px" data-a="ppSub" data-v="terms">운동 이름</button></div>`;
 }
 function vPeopleTab() {
   const pp = PP();
@@ -158,7 +158,7 @@ async function ppDoRelink(lid, pid) {
 const PP_MODES = [['last4', '최근 4회'], ['last8', '최근 8회'], ['days30', '1달'], ['weeks8', '8주'], ['all', '전체']];
 const ppF = n => (n == null ? '-' : String(Math.round(n * 10) / 10));
 function ppLineStat(l) {   // 한 줄 요약: 몰입 n · 통증 n
-  const xs = (l.slots || []).filter(Boolean); let flow = 0, vas = 0;
+  const xs = WLP_FREE.rowsOf(l).filter(r => r.type === 'ex'); let flow = 0, vas = 0;
   xs.forEach(x => { const mv = lsMaxVas(x); if (mv != null && mv > vas) vas = mv; const z = lsZone(x.pd, x.se, null); if (z && z.k === 'flow') flow++ });
   return '몰입 ' + flow + ' · 통증 ' + vas;
 }
@@ -169,8 +169,8 @@ function ppTabsHtml(p, lessons, others) {
   if (tab === 'pr') return bar + ppPrHtml(p);
   const rl = pp.relink;
   const rows = lessons.length ? lessons.map(l => {
-    const exs = (l.slots || []).filter(Boolean).slice(0, 2).map(x => { const best = (x.sets || []).filter(q => q.done && q.t !== 'W').sort((a, b) => (b.w || 0) - (a.w || 0))[0]; return (x.name || (WLP_EX[x.id] || {}).name || '') + (best ? ' ' + (best.w || '') + '×' + (best.r || '') : '') }).join(' · ');
-    return `<div class="fb" style="flex-direction:column;gap:4px"><div class="row" style="justify-content:space-between;align-items:flex-start"><button style="flex:1;text-align:left;background:none;border:0;padding:0;min-height:48px" data-a="ppRead" data-v="${l.id}"><span style="font-size:14px"><b>${l.kind === 'OT' ? 'OT' : 'PT'}${l.seq ? ' ' + l.seq + '회' : ''}</b> · ${ppMD(l.day)} ${l.start_min != null ? schHM(l.start_min) : ''} ${l.status !== '완료' ? `<span class="tag" style="background:#F3F4F6;color:#6B6155">${l.status}</span>` : ''}<br><span class="sub">${lsEsc(exs) || '운동 기록 없음'}${(l.slots || []).some(Boolean) ? ' · ' + ppLineStat(l) : ''}</span></span></button>
+    const rws = WLP_FREE.rowsOf(l), exs = rws.slice(0, 2).map(x => { if (x.type === 'text') return x.text; const best = (x.sets || []).filter(q => q.done && q.t !== 'W').sort((a, b) => ((b.load && b.load.v) || 0) - ((a.load && a.load.v) || 0))[0]; return (x.name || (WLP_EX[x.ex_id] || {}).name || '') + (best ? ' ' + WLP_FREE.setText(best) : '') }).join(' · ');
+    return `<div class="fb" style="flex-direction:column;gap:4px"><div class="row" style="justify-content:space-between;align-items:flex-start"><button style="flex:1;text-align:left;background:none;border:0;padding:0;min-height:48px" data-a="ppRead" data-v="${l.id}"><span style="font-size:14px"><b>${l.kind === 'OT' ? 'OT' : 'PT'}${l.seq ? ' ' + l.seq + '회' : ''}</b> · ${ppMD(l.day)} ${l.start_min != null ? schHM(l.start_min) : ''} ${l.status !== '완료' ? `<span class="tag" style="background:#F3F4F6;color:#6B6155">${l.status}</span>` : ''}<br><span class="sub">${lsEsc(exs) || '운동 기록 없음'}${rws.some(r => r.type === 'ex') ? ' · ' + ppLineStat(l) : ''}</span></span></button>
       <button class="link" style="font-size:12px;min-height:44px" data-a="ppRelink" data-v="${l.id}">다른 사람이에요</button></div>
       ${rl === l.id ? `<div class="row wrapx">${others.slice(0, 8).map(o => `<button class="chip" style="min-height:44px" data-a="ppRelinkTo" data-v="${l.id}|${lsEsc(o.id)}">${lsEsc(o.name)}</button>`).join('')}<button class="chip on" style="min-height:44px" data-a="ppRelinkNew" data-v="${l.id}">새 회원</button></div>` : ''}</div>`;
   }).join('') : `<p class="sub">${pp.lessons === null ? '불러오는 중…' : '아직 수업 기록이 없어요'}</p>`;
@@ -181,7 +181,7 @@ async function ppLoadProg(mode) {
   const pp = PP(), pid = pp.sel; pp.progs = pp.progs || {};
   if (pp.progs[mode] && pp.progs[mode].pid === pid) return;
   pp.progs[mode] = { pid, wait: true };
-  if (DEMO || !sb) pp.progs[mode] = Object.assign({ pid }, WLP_CALC.progress(lsDemoHist().map(h => Object.assign({}, h)), mode, schToday()));
+  if (DEMO || !sb) { const hh = lsDemoHist().map(h => Object.assign({}, h)); pp.progs[mode] = Object.assign({ pid }, WLP_CALC.progress(hh, mode, schToday()), { units: typeof tmDemoUnits === 'function' ? tmDemoUnits(hh) : [] }) }
   else { const r = await sb.rpc('wlp_person_progress', { p_person: pid, p_mode: mode }); pp.progs[mode] = r.error ? { pid, err: r.error.message } : Object.assign({ pid }, r.data) }
   render();
 }
@@ -198,13 +198,13 @@ function ppProgHtml(p) {
   const chips = `<div class="row" style="gap:5px;overflow-x:auto">${PP_MODES.map(([k, n]) => `<button class="chip${mode === k ? ' on' : ''}" style="flex:none;min-height:48px" data-a="ppMode" data-v="${k}">${n}</button>`).join('')}</div>`;
   const d = ppProgGet(mode); if (!d) return `<div class="card">${chips}<p class="sub">불러오는 중…</p></div>`;
   if (d.err) return `<div class="card">${chips}<p class="sub">${lsEsc(d.err)}</p></div>`;
-  if (!d.ex || !d.ex.length) return `<div class="card">${chips}<p class="sub">이 기간에 완료한 수업 기록이 없어요</p></div>`;
-  const cards = d.ex.map(e => `<div class="card" style="gap:6px"><div class="row" style="justify-content:space-between;align-items:baseline"><b style="font-size:16px">${lsEsc(e.ex_name || (WLP_EX[e.ex_id] || {}).name || '')}</b><span class="sub">${e.times}회 함</span></div>
+  if ((!d.ex || !d.ex.length) && !(d.units && d.units.length)) return `<div class="card">${chips}<p class="sub">이 기간에 완료한 수업 기록이 없어요</p></div>`;
+  const cards = (d.ex || []).map(e => `<div class="card" style="gap:6px"><div class="row" style="justify-content:space-between;align-items:baseline"><b style="font-size:16px">${lsEsc(e.ex_name || (WLP_EX[e.ex_id] || {}).name || '')}</b><span class="sub">${e.times}회 함</span></div>
     <div style="font-size:15px">추정 최대 무게 <b>${ppF(Math.round(e.first_e1rm))}</b> → <b>${ppF(Math.round(e.last_e1rm))}</b> kg${ppArrow(e.first_e1rm, e.last_e1rm)}</div>
     ${ppSpark(e.series)}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${[['최고 무게', e.best_w != null ? ppF(e.best_w) + 'kg × ' + e.best_w_reps : '-'], ['총 볼륨', Math.round(e.total_volume || 0).toLocaleString() + 'kg'], ['평균 힘든 정도', ppF(e.avg_rpe)], ['평균 자신감', ppF(e.avg_se)]].map(q => `<div class="pill"><b>${q[0]}</b>${q[1]}</div>`).join('')}</div>
     ${e.first_feel || e.last_feel ? `<span class="sub" style="font-size:13px">느낌 ${lsEsc(e.first_feel || '-')} → ${lsEsc(e.last_feel || '-')}</span>` : ''}</div>`).join('');
-  return `<div class="card">${chips}<p class="sub">${d.lessons.length}번의 수업 기준 · 숫자는 반올림했어요</p></div>${cards}`;
+  return `<div class="card">${chips}<p class="sub">${d.lessons.length}번의 수업 기준 · 숫자는 반올림했어요</p></div>${cards}${typeof tmUnitsHtml === 'function' ? tmUnitsHtml(d) : ''}`;
 }
 function ppPrHtml(p) {
   const d = ppProgGet('all'); if (!d) return `<div class="card"><p class="sub">불러오는 중…</p></div>`;
@@ -215,10 +215,11 @@ function ppPrHtml(p) {
 /* 그날 수업일지 읽기 화면 (고치기 버튼은 따로) */
 function vLessonRead(l, p) {
   const mine = l.staff_id == null || l.staff_id === lsMe();
-  const exs = (l.slots || []).filter(Boolean).map(x => {
+  const exs = WLP_FREE.rowsOf(l).map(x => {
+    if (x.type === 'text') return `<div class="card" style="gap:4px"><span style="font-size:15px">${lsEsc(x.text)}</span></div>`;
     const z = lsZone(x.pd, x.se, lsMaxVas(x));
-    return `<div class="card" style="gap:4px"><b style="font-size:16px">${lsEsc(x.name || (WLP_EX[x.id] || {}).name)}</b>
-      ${(x.sets || []).map(s => `<div style="font-size:15px;${s.done ? '' : 'color:#9CA3AF'}">${LS_TLAB[s.t] || '본'} · ${s.w != null ? s.w : '-'}kg × ${s.r != null ? s.r : '-'}${s.done ? ' ✓' : ''}${s.rpe != null ? ` · 힘든 정도 ${s.rpe}` : ''}${s.vas != null ? ` · 통증 ${s.vas}` : ''}</div>`).join('')}
+    return `<div class="card" style="gap:4px"><b style="font-size:16px">${lsEsc(x.name || (WLP_EX[x.ex_id] || {}).name)}</b>
+      ${(x.sets || []).map(s => `<div style="font-size:15px;${s.done ? '' : 'color:#9CA3AF'}">${LS_TLAB[s.t] || '본'} · ${lsEsc(WLP_FREE.setText(s, ' × ') || '-')}${s.done ? ' ✓' : ''}${s.rpe != null ? ` · 힘든 정도 ${s.rpe}` : ''}${s.vas != null ? ` · 통증 ${s.vas}` : ''}</div>`).join('')}
       <span class="sub">${[x.feel, x.pd != null ? '기술 난이도 ' + x.pd : '', x.se != null ? '자신감 ' + x.se : ''].filter(Boolean).join(' · ')}</span>${z ? `<span style="color:${z.c};font-weight:800;font-size:13px">${z.n}</span>` : ''}</div>`;
   }).join('');
   const note = [['메모', l.memo], ['과제', l.hw], ['다음 목표', l.goal], ['특이사항', l.special]].filter(q => q[1]).map(q => `<p style="margin:0;font-size:14px;line-height:1.6"><b>${q[0]}</b> ${lsEsc(q[1])}</p>`).join('');
