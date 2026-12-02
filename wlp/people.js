@@ -71,7 +71,9 @@ function vPeopleTab() {
 function ppLater() { const pp = PP(); if (pp.loading) return; setTimeout(() => ppLoad(false), 0) }
 const PP_SK = [['last', '최근 수업'], ['name', '이름'], ['left', '남은 횟수']];
 const PP_ARW = d => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="${d === 'asc' ? 'm5 12 7-7 7 7M12 19V5' : 'M12 5v14m7-7-7 7-7-7'}"/></svg>`;
-function ppLeft(p, s) { return p.kind === 'OT' || p.pass_total == null ? null : Math.max(p.pass_total - ((s && s.n) || 0), 0) }
+// 잔여수업: 선생님이 넣은 잔여 횟수에서, 그 뒤에 완료한 PT 수업 수만큼 줄어요 (pass_n = 입력했을 때의 완료 수업 수)
+function ppLeft(p, s) { return p.kind === 'OT' || p.pass_left == null ? null : Math.max(p.pass_left - Math.max(((s && s.n) || 0) - (p.pass_n || 0), 0), 0) }
+function ppLeftTag(p, s) { if (p.kind === 'OT') return ''; const l = ppLeft(p, s); return l == null ? ' · <span style="color:var(--dm2)">잔여수업 -회</span>' : ` · <b style="color:${l <= 3 ? '#B91C1C' : 'var(--ac2)'}">잔여수업 ${l}회</b>` }
 function ppSortBar() {
   const pp = PP();
   return `<div class="row wrapx" style="gap:6px">${PP_SK.map(k => `<button class="chip${pp.sk === k[0] ? ' on' : ''}" style="min-height:40px;font-size:14px;padding:0 12px" data-a="ppSort" data-v="${k[0]}">${k[1]}${pp.sk === k[0] ? ' ' + PP_ARW(pp.dir) : ''}</button>`).join('')}</div>`;
@@ -86,7 +88,7 @@ function ppListHtml() {
     const s = st[p.id] || { n: 0, ot: 0, last: null }, js = ppJudged(p), us = ppUsual(p);
     return `<button class="mrow" style="min-height:64px" data-a="ppSel" data-v="${lsEsc(p.id)}"><span style="min-width:0"><b style="font-size:16px">${lsEsc(p.name)}</b>
       <span class="tag" style="background:${p.kind === 'OT' ? '#DBEAFE;color:#1D4ED8' : '#FDECC8;color:#7C3D06'}">${ppKind(p)}</span>${p.temp ? ' <span class="tag" style="background:#F3F4F6;color:#6B6155">임시</span>' : ''}${js ? ` <span class="tag" style="background:#1D4ED8;color:#fff">lv${js} ${LS_JNM[js]}</span>` : ''}
-      <br><span class="sub">수업 ${p.kind === 'OT' ? (s.ot || 0) + '/4' : s.n + '회'}${ppLeft(p, s) != null ? ` · <b style="color:${ppLeft(p, s) <= 3 ? '#B91C1C' : 'var(--ac2)'}">수업권 ${ppLeft(p, s)}회 남음</b>` : ''}${s.last ? ' · 마지막 ' + ppMD(s.last) : ''}${us ? ' · 평소 ' + us : ''}${p.phone ? ' · ' + lsEsc(p.phone) : ''}</span>${p.note ? `<br><span class="sub" style="color:var(--ac2)">${lsEsc(p.note).slice(0, 40)}</span>` : ''}</span><span class="sub">▸</span></button>`;
+      <br><span class="sub">수업 ${p.kind === 'OT' ? (s.ot || 0) + '/4' : s.n + '회'}${ppLeftTag(p, s)}${s.last ? ' · 마지막 ' + ppMD(s.last) : ''}${us ? ' · 평소 ' + us : ''}${p.phone ? ' · ' + lsEsc(p.phone) : ''}</span>${p.note ? `<br><span class="sub" style="color:var(--ac2)">${lsEsc(p.note).slice(0, 40)}</span>` : ''}</span><span class="sub">▸</span></button>`;
   }).join('');
 }
 function vPersonCard(p) {
@@ -104,11 +106,11 @@ function vPersonCard(p) {
   const rows = ppTabsHtml(p, lessons, others);
   return `<button class="link" style="align-self:flex-start;min-height:48px;font-size:15px" data-a="ppBack">◀ 회원 목록</button>
   <div class="card warm" style="gap:8px"><div class="row" style="justify-content:space-between"><b style="font-size:22px">${lsEsc(p.name)}</b><span><span class="tag" style="background:${p.kind === 'OT' ? '#DBEAFE;color:#1D4ED8' : '#FDECC8;color:#7C3D06'};font-size:12px">${ppKind(p)}</span>${p.temp ? ' <span class="tag" style="background:#F3F4F6;color:#6B6155;font-size:12px">임시</span>' : ''}</span></div>
-    <span class="sub" style="font-size:13px">${p.kind === 'OT' ? `OT ${s.ot || 0}/4` : `수업 ${s.n}회`}${ppLeft(p, s) != null ? ` · 수업권 ${ppLeft(p, s)}회 남음` : ''}${s.last ? ' · 마지막 ' + ppMD(s.last) : ''}${us ? ' · 평소 ' + us : ''}${js ? ` · 판정 여정 lv${js} ${LS_JNM[js]}` : ''}</span></div>
+    <span class="sub" style="font-size:13px">${p.kind === 'OT' ? `OT ${s.ot || 0}/4` : `수업 ${s.n}회`}${ppLeftTag(p, s)}${s.last ? ' · 마지막 ' + ppMD(s.last) : ''}${us ? ' · 평소 ' + us : ''}${js ? ` · 판정 여정 lv${js} ${LS_JNM[js]}` : ''}</span></div>
   ${sug}${mg}
   <div class="card"><label class="l">이름</label><input type="text" data-pp="name" value="${lsEsc(p.name)}" style="min-height:48px;font-size:16px">
     <label class="l">연락처 (선택)</label><input type="text" inputmode="tel" data-pp="phone" value="${lsEsc(p.phone || '')}" placeholder="같은 이름을 구분할 때 뒤 4자리를 써 두면 편해요" style="min-height:48px;font-size:16px">
-    ${p.kind === 'OT' ? '' : `<label class="l">수업권 총 횟수</label><input type="number" inputmode="numeric" min="0" data-pp="pass" value="${p.pass_total == null ? '' : p.pass_total}" style="min-height:48px;font-size:16px">`}
+    ${p.kind === 'OT' ? '' : `<label class="l">잔여수업 (회)</label><input type="number" inputmode="numeric" min="0" data-pp="pass" value="${ppLeft(p, s) == null ? '' : ppLeft(p, s)}" style="min-height:48px;font-size:16px">`}
     <label class="l">메모</label><textarea data-pp="note" style="font-size:15px">${lsEsc(p.note || '')}</textarea>
     <div class="row wrapx" style="gap:6px"><button class="btn ghost" style="flex:1;min-height:48px" data-a="ppMerge">같은 사람 합치기</button>${p.kind === 'OT' ? `<button class="btn" style="flex:1;min-height:48px" data-a="ppToPt">OT → 개인(PT)로 전환</button>` : ''}</div></div>
   ${rows}`;
@@ -126,7 +128,7 @@ document.addEventListener('change', async e => {
   let v = e.target.value.trim();
   if (d.pp === 'name') { if (!v) { toast('이름을 비울 수 없어요'); render(); return } await lsPersonSave(p, { name: v, temp: v === p.name ? p.temp : p.temp }); toast('이름을 고쳤어요') }
   else if (d.pp === 'phone') await lsPersonSave(p, { phone: v || null });
-  else if (d.pp === 'pass') { const n = v === '' ? null : Math.max(0, Math.floor(+v)); if (n !== null && !isFinite(n)) { toast('숫자로 넣어 주세요'); render(); return } await lsPersonSave(p, { pass_total: n }); toast(n == null ? '수업권을 비웠어요' : '수업권 ' + n + '회로 저장했어요'); render() }
+  else if (d.pp === 'pass') { const n = v === '' ? null : Math.max(0, Math.floor(+v)); if (n !== null && !isFinite(n)) { toast('숫자로 넣어 주세요'); render(); return } await lsPersonSave(p, { pass_left: n, pass_n: n == null ? null : ((pp.stats[p.id] || {}).n || 0) }); toast(n == null ? '잔여수업을 비웠어요' : '잔여수업 ' + n + '회로 저장했어요'); render() }
   else if (d.pp === 'note') await lsPersonSave(p, { note: v || null });
 });
 
