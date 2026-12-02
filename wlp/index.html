@@ -21,6 +21,8 @@
 <script src="./people.js"></script>
 <script src="./stats.js"></script>
 <script src="./import.js"></script>
+<script src="./ptwizard-config.js"></script>
+<script src="./ptwizard-core.js"></script>
 <style>
 button,a,input,select{touch-action:manipulation}
 :root{--dk:#1C1712;--dk2:#25201A;--dk3:#3A2F23;--ln:#4A3F34;--dt:#F5EFE6;--dm:#B9AE9F;--dm2:#8F8476;--am:#F0B85C;
@@ -207,7 +209,7 @@ const STEPS=[0,2,4,6,8,10];
 let sb=null;
 const S={scr:'boot',uid:null,role:'member',stage:null,approved:[],staffOpen:[],gifts:[],sessions:[],runeSessions:[],wk:[],fb:[],view:null,code:'',codeMsg:'',busy:false,
   gifts:[],sessions:[],fb:[],ui:{},
-  tr:{tab:'members',list:null,others:null,q:'',sel:null,detail:null,invites:null,cases:null,openCase:null,rk:null,ropt:null,ui:{pd:null,se:null,vas:0,talk:'change',role:'trainer',ex:'',exs:[]}}};
+  tr:{tab:'members',dxl:null,dxf:'전체',dx:null,dxErr:'',list:null,others:null,q:'',sel:null,detail:null,invites:null,cases:null,openCase:null,rk:null,ropt:null,ui:{pd:null,se:null,vas:0,talk:'change',role:'trainer',ex:'',exs:[]}}};
 const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
@@ -233,10 +235,14 @@ function demoData(){
 }
 function demoTrainer(){
   S.tr.list=[{member_id:'m1',name:'회원 A',stage:3,approved:[],last_feedback:today()},{member_id:'m2',name:'회원 B',stage:1,approved:[],last_feedback:null},{member_id:'m3',name:'회원 C',stage:4,approved:[5],last_feedback:null}];
-  S.tr.others=[];
+  S.tr.others=[];S.tr.dxl=demoDx().map(x=>({id:x.id,person_id:x.person_id,name:x.name,kind:x.kind,round:x.round,taken_at:x.taken_at,summary:x.summary,rules_version:x.rules_version}));
   S.tr.cases=[{id:11,name:'장OO',phone:'01020001008',status:'응답 대기',assigned_at:new Date(Date.now()-3*3600e3).toISOString(),result:{k:'001',start:3},answers:{days:['화','금'],slots:['점심'],dir:['운동 습관 만들기'],hard:['시간이 없어요']},med_memo:'허리 디스크 진단(2023)',reply:null},{id:12,name:'서OO',phone:'01020001004',status:'연락 중',assigned_at:new Date(Date.now()-20*3600e3).toISOString(),result:{k:'010',start:2},answers:{days:['화','목'],slots:['오전'],dir:['통증·불편 줄이기']},med_memo:'',reply:'연락 중 · 부재중, 문자 남김'}];
   S.tr.invites=[{code:'WLP-7K2Q',kind:'member',name:'회원 B',start_stage:2,expires_at:new Date(Date.now()+6*864e5).toISOString(),used_at:null,canceled_at:null}];
 }
+function demoDx(){
+  const mk=(id,round,days,name,a)=>{const pa=PTW.prune(a),R=PTW.analyze(pa);return {id,person_id:'m1',name,kind:'PT',round,taken_at:new Date(Date.now()-days*864e5).toISOString(),answers:pa,summary:PTW.summary(pa,R),rules_version:PTW_CFG.version}};
+  const base={rc:['스쿼트','플랭크'],s1:[2],s5:[5],h1:0,h3:[1],h4:2,m1:1,c0:2,c1:2,c2:2,c3:1,u0:2,u1:3,u2:2,u3:2,t3:1,t4:1,t5:{0:1,1:0},t5b:[1],f1:0,f3:[0]};
+  return [mk(1,1,28,'회원 A',base),mk(2,2,2,'회원 A',Object.assign({},base,{s5:[0,4],h1:2,h3:[0],c0:4,c1:3,c2:3,c3:3,u0:1,u1:2,u2:1,u3:1,t3:2,t4:1,t5:{0:2,1:1},t5a:[1],t5b:[4],f1:1,f3:[2]}))]}
 function demoDetail(id){
   const m=S.tr.list.find(x=>x.member_id===id)||{stage:1};
   const fb=[];const base=[[2,6],[4,6],[6,4],[8,4],[8,8],[8,8],[10,4],[4,8],[6,8],[4,8]];
@@ -539,10 +545,21 @@ function home5(){
 /* ===== 화면: 트레이너 (M) ===== */
 async function loadTrainer(){
   if(DEMO){if(!S.tr.list)demoTrainer();render();return}
-  const [a,c,k]=await Promise.all([sb.rpc('wlp_trainer_members'),sb.rpc('wlp_my_codes'),sb.rpc('wlp_cases')]);
+  const [a,c,k]=await Promise.all([sb.rpc('wlp_trainer_members'),sb.rpc('wlp_dx_list',{p_kind:null,p_limit:200}),sb.rpc('wlp_cases')]);
   if(a.error){S.tr.err=sbErr(a.error);render();return}
-  S.tr.err='';S.tr.list=a.data||[];S.tr.others=[];S.tr.invites=c.error?[]:(c.data||[]);
+  S.tr.err='';S.tr.list=a.data||[];S.tr.others=[];S.tr.dxl=c.error?[]:(c.data||[]);S.tr.dxErr=c.error?(/function|does not exist|schema cache|relation/i.test(c.error.message||'')?'서버에 wlp-schema-10 파일을 먼저 실행해 주세요':(c.error.message||'서버 오류')):'';
   S.tr.cases=k.error?[]:(k.data||[]).filter(x=>x.trainer_id===S.uid);S.newCases=S.tr.cases.filter(x=>x.status==='응답 대기').length;render();
+}
+const dxDate=t=>new Date(new Date(t).getTime()+9*3600e3).toISOString().slice(0,10);
+async function openDx(id){
+  S.tr.dx={id,rec:null,hist:[],t:'t'};render();window.scrollTo(0,0);
+  if(DEMO){const all=demoDx(),r=all.find(x=>x.id===id);S.tr.dx.rec=r;S.tr.dx.hist=all.filter(x=>x.person_id===r.person_id).map(x=>({id:x.id,kind:x.kind,round:x.round,taken_at:x.taken_at,summary:x.summary,rules_version:x.rules_version}));render();return}
+  const r=await sb.rpc('wlp_dx_get',{p_id:id});
+  if(r.error){toast(sbErr(r.error));S.tr.dx=null;render();return}
+  if(!S.tr.dx||S.tr.dx.id!==id)return;
+  S.tr.dx.rec=r.data;render();
+  const h=await sb.rpc('wlp_dx_history',{p_person:r.data.person_id});
+  if(S.tr.dx&&S.tr.dx.id===id){S.tr.dx.hist=h.error?[]:(h.data||[]);render()}
 }
 async function loadDetail(id){
   S.tr.sel=id;S.tr.detail=null;S.tr.ui=Object.assign(S.tr.ui,{pd:null,se:null,vas:0,ex:''});render();
@@ -559,15 +576,11 @@ async function loadDetail(id){
 function vTrainer(){
   const t=S.tr;
   const head=`<div class="tbar"><div class="row" style="justify-content:space-between"><b style="font-size:15px">WLP 관리 · ${esc(S.staffName||'')} ${esc(S.title||'')}</b><span class="row" style="gap:12px"><button class="link" style="color:#E8E1D6" data-a="toMap">여정 지도 ▸</button><button class="link" style="color:#B9AE9F" data-a="logout">로그아웃</button></span></div>
-  <div class="tabs"><button class="tab${t.tab==='ot'?' on':''}" data-a="trTab" data-v="ot">OT 배정${S.newCases?' '+S.newCases:''}</button><button class="tab${t.tab==='members'?' on':''}" data-a="trTab" data-v="members">회원</button><button class="tab${t.tab==='sched'?' on':''}" data-a="trTab" data-v="sched">스케줄</button><button class="tab${t.tab==='codes'?' on':''}" data-a="trTab" data-v="codes">가입 코드</button></div></div>`;
-  const links=`<div class="row"><a class="btn" style="flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none;background:var(--ok)" href="./pre.html">OT 마법사 · 가입 코드</a><a class="btn ghost" style="flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none" href="${S.role==='center'?'./center.html':(LEGACY?RUNE:'./center.html')}">${S.role==='center'?'센터 화면':(LEGACY?'룬 PT 기록 앱':'센터 화면')}</a></div>`;
+  <div class="tabs"><button class="tab${t.tab==='ot'?' on':''}" data-a="trTab" data-v="ot">OT 배정${S.newCases?' '+S.newCases:''}</button><button class="tab${t.tab==='members'?' on':''}" data-a="trTab" data-v="members">회원</button><button class="tab${t.tab==='sched'?' on':''}" data-a="trTab" data-v="sched">스케줄</button><button class="tab${t.tab==='codes'?' on':''}" data-a="trTab" data-v="codes">OT/PT 마법사</button></div></div>`;
+  const links=`<div class="row"><a class="btn" style="flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none;background:var(--ok)" href="./pre.html">OT 마법사 · 가입 코드</a><a class="btn ghost" style="flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none" href="./ptwizard.html">피티 마법사</a></div>${S.role==='center'||!LEGACY?'<a class="btn ghost" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="./center.html">센터 화면</a>':''}`;
   if(t.err)return head+`<div class="wrap"><div class="card"><p class="sub">${esc(t.err)}</p></div>${links}</div>`;
   if(!t.list)return head+`<div class="wrap"><p class="sub">불러오는 중…</p></div>`;
-  if(t.tab==='codes'){
-    const inv=t.invites||[];
-    return head+`<div class="wrap">${links}<div class="card"><p class="h">내가 발급한 코드</p>${inv.length?inv.map(x=>{const st=x.canceled_at?'취소됨':x.used_at?'사용됨 '+x.used_at.slice(5,10).replace('-','/'):new Date(x.expires_at)<new Date()?'만료됨':'대기 · '+x.expires_at.slice(5,10).replace('-','/')+'까지';
-      return `<div class="fb"><span><b>${esc(x.code)}</b> · ${esc(x.name||'')} · ${x.kind==='staff'?'직원':'여정 '+x.start_stage}</span><span class="row" style="gap:6px"><span class="sub">${st}</span>${!x.used_at&&!x.canceled_at?`<button class="btn ghost sm" data-a="cancelCode" data-v="${esc(x.code)}">취소</button>`:''}</span></div>`}).join(''):'<p class="sub">아직 없어요. OT 마법사에서 발급해요.</p>'}</div></div>`;
-  }
+  if(t.tab==='codes')return head+(t.dx?vDx():vDxList(links));
   if(t.tab==='ot')return head+vTrOt()+(t.win?winPop(t.win):'');
   if(t.tab==='sched')return head+(S.ls&&S.ls.sid?vLesson():vTrSched());
   if(t.tab==='members'&&!t.sel&&PP().sub==='stats')return head+`<div class="wrap">${vMemSwitch()}${vStats('me')}</div>`;
@@ -579,6 +592,35 @@ function vTrainer(){
   ${winBar()}
   <div class="card"><p class="h">여정 회원 ${list.length}명</p>${list.length?list.map(x=>`<button class="mrow" data-a="trSel" data-v="${x.member_id}"><span><b>${esc(x.name)}</b><br><span class="sub">여정 ${x.stage} · ${J[x.stage].name}${(x.approved||[]).length?' · 승인 '+x.approved.join(','):''}</span></span><span class="sub">${x.last_feedback?'최근 기록 '+String(x.last_feedback).slice(5).replace('-','/'):''} ▸</span></button>`).join(''):'<p class="sub">가입 코드로 들어온 회원이 여기에 보여요.</p>'}</div>
   ${(t.others||[]).length?`<div class="card"><p class="h">여정 미지정 가입 회원</p><p class="sub">코드 없이 이미 가입한 회원은 여기서 여정을 정해 줘요.</p>${t.others.slice(0,30).map(x=>`<div class="fb"><span>${esc(x.name||'회원')}</span><span class="row" style="gap:4px">${[1,2,3,4,5].map(n=>`<button class="btn ghost sm" style="min-width:34px;padding:0" data-a="assign" data-m="${x.id}" data-v="${n}">${n}</button>`).join('')}</span></div>`).join('')}</div>`:''}</div>`;
+}
+const IC_R='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';
+const IC_L='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
+const dxKind=x=>x.kind==='OT'?'OT':'PT '+x.round+'회';
+function vDxList(links){
+  const t=S.tr,all=t.dxl||[],f=t.dxf||'전체',list=all.filter(x=>f==='전체'||x.kind===f);
+  return `<div class="wrap">${links}<div class="card"><p class="h">내가 진단한 회원</p>
+  <div class="row wrapx">${['전체','OT','PT'].map(k=>`<button class="chip${f===k?' on':''}" data-a="dxF" data-v="${k}">${k}</button>`).join('')}</div>
+  ${t.dxErr?`<p class="sub">${esc(t.dxErr)}</p>`:list.length?list.map(x=>`<button class="mrow" data-a="dxOpen" data-v="${x.id}"><span><b>${esc(x.name)}</b> <span class="tag" style="background:${x.kind==='OT'?'#E9F0FA;color:#1D4ED8':'#FDECC8;color:#7C3D06'}">${dxKind(x)}</span><br><span class="sub">${dxDate(x.taken_at)} · ${esc((x.summary||{}).line||'-')}</span></span>${IC_R}</button>`).join(''):'<p class="sub">아직 진단한 회원이 없어요.</p>'}</div></div>`;
+}
+function dxSpark(vals){
+  if(vals.length<2)return '';
+  const w=120,h=28,n=vals.length,pts=vals.map((v,i)=>(4+i*(w-8)/(n-1)).toFixed(1)+','+(h-4-(h-8)*Math.max(0,Math.min(100,v))/100).toFixed(1)).join(' ');
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${pts}" fill="none" stroke="#B45309" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+function vDx(){
+  const d=S.tr.dx,r=d.rec;
+  const back=`<button class="link" data-a="dxBack" style="display:flex;align-items:center;gap:2px;text-decoration:none">${IC_L}목록으로</button>`;
+  if(!r)return `<div class="wrap">${back}<p class="sub">불러오는 중…</p></div>`;
+  let body;
+  if(r.kind==='PT'){
+    const a=r.answers||{},R=PTW.analyze(PTW.prune(a));
+    body=`<div class="tabs" style="margin:0">${[['t','트레이너 카드'],['r','회원 리포트']].map(([k,l])=>`<button class="tab${d.t===k?' on':''}" style="background:${d.t===k?'var(--am)':'var(--tr)'}" data-a="dxTab" data-v="${k}">${l}</button>`).join('')}</div>`+(d.t==='r'?PTW.reportHTML(a,R):PTW.trainerHTML(a,R));
+  }else body=`<div class="card"><p class="sub">${esc((r.summary||{}).line||'-')}</p></div>`;
+  const hist=d.hist||[];
+  const num=(x,k)=>{const v=(x.summary||{})[k];return v==null?'-':v};
+  const hh=hist.length?`<div class="card"><p class="h">지난 진단 이력</p><div style="overflow-x:auto"><table class="ptw-t"><tr><td>날짜</td><td>구분</td><td>단계</td><td>대화</td><td>몰입</td><td>취향</td><td>혼자</td></tr>${hist.map(x=>`<tr data-a="dxOpen" data-v="${x.id}" style="cursor:pointer;${x.id===r.id?'font-weight:800;background:#FFF7E8':''}"><td>${dxDate(x.taken_at)}</td><td>${dxKind(x)}</td><td>${num(x,'est')}</td><td>${esc((x.summary||{}).talk_name||'-')}</td><td>${num(x,'T1')}</td><td>${num(x,'T2')}</td><td>${num(x,'T3')}</td></tr>`).join('')}</table></div>
+   ${hist.length>1?`<div class="row wrapx" style="gap:14px">${[['T1','몰입'],['T2','취향'],['T3','혼자 해낼 힘']].map(([k,l])=>`<div><div class="sub">${l}</div>${dxSpark(hist.map(x=>(x.summary||{})[k]).filter(v=>v!=null))}</div>`).join('')}<div><div class="sub">단계</div>${dxSpark(hist.map(x=>((x.summary||{}).est-1)*25).filter(v=>!isNaN(v)))}</div></div>`:''}</div>`:'';
+  return `<div class="wrap"><style>${PTW.CSS}</style>${back}<div class="card"><p class="h">${esc(r.name)} <span class="tag" style="background:#FDECC8;color:#7C3D06">${dxKind(r)}</span></p><p class="sub">${dxDate(r.taken_at)} · 규칙 버전 ${esc(r.rules_version)}</p></div>${body}${hh}</div>`;
 }
 function vTrOt(){
   const t=S.tr,cs=t.cases||[],c=cs.find(x=>x.id===t.openCase);
@@ -735,7 +777,11 @@ document.addEventListener('click',async e=>{
     saveLife:()=>{const t=val('lf').trim();if(t)addFb({kind:'life',data:{text:t}})},
     saveQgoal:()=>{const t=val('qg').trim();if(t)addFb({kind:'qgoal',data:{text:t}})},
     saveRetro:()=>addFb({kind:'retro',data:{good:val('r1'),learn:val('r2'),next:val('r3')}}),
-    trTab:()=>{S.tr.tab=v;S.tr.sel=null;S.tr.openCase=null;render()},
+    trTab:()=>{S.tr.tab=v;S.tr.sel=null;S.tr.openCase=null;S.tr.dx=null;render()},
+    dxF:()=>{S.tr.dxf=v;render()},
+    dxOpen:()=>openDx(+v),
+    dxBack:()=>{S.tr.dx=null;render()},
+    dxTab:()=>{S.tr.dx.t=v;render()},
     trSel:()=>loadDetail(v),
     trBack:()=>{S.tr.sel=null;render()},
     trUi:()=>{const k=b.dataset.k;S.tr.ui[k]=isNaN(+v)?v:+v;render()},
