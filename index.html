@@ -301,7 +301,7 @@ code{font-size:11px;background:var(--bg);padding:1px 4px;border-radius:4px}
 
 @media(prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
 .cf label{display:block;margin-top:8px}.cf .fi{width:100%;box-sizing:border-box}.cf input[type=checkbox]{width:auto;flex:none}
-.fnfld{display:flex;gap:6px;align-items:flex-start}.fnfld>input{flex:1;min-width:0}.fnfld .icb{flex:none;min-width:48px;min-height:48px}.fnfree{background:var(--hx)}.fnst{color:var(--gd)}.fnsv{width:20px;height:20px;vertical-align:-4px}
+.fnfld{display:flex;gap:6px;align-items:flex-start}.fnfld>input{flex:1;min-width:0}.fnfld .icb{flex:none;min-width:48px;min-height:48px}.fnfree{background:var(--hx)}.fnseg{margin:8px 0}.fnseg button{min-height:48px}.fnrows{display:flex;flex-direction:column;gap:6px;margin:10px 0}.fnr{display:flex;align-items:center;gap:6px}.fnrt{flex:1;min-width:0;min-height:48px;text-align:left;background:transparent;border:1px solid var(--ln);border-radius:12px;padding:10px 12px;color:inherit;font:inherit;word-break:break-word}.fnr .icb{flex:none;min-width:48px;min-height:48px}.fnpg input{min-height:48px;font-size:16px}#fnpv{min-height:22px;margin:6px 0 10px}.fnst{color:var(--gd)}.fnsv{width:20px;height:20px;vertical-align:-4px}
 </style>
 <link rel="stylesheet" href="ui/path-a.css">
 <link rel="stylesheet" href="ui/rune-local.css">
@@ -2310,7 +2310,7 @@ function viewAdm(){
 }
 function viewAdmEdit(){
   const c=ADM.cur;
-  return `<div data-edit='1'></div><div class='row'><button class='x' style='font-size:14px' data-act='aback'>◀ 닫기</button><span class='mu'>${ADM.date} ${c.time}–${endT(c.time)}</span></div><button class='btn ghost sm' style='margin-top:8px' data-act='alive'>${ADM.live?'상세 입력 열기 ▶':'◀ 수업 중 모드 (룬 페이지만)'}</button><div class='dual'><div class='pn fm' style='margin-top:8px;${ADM.live?'display:none':''}'><div class='row'><div class='h2'>수업 정보</div><button class='icb' data-act='atools' data-id='${c.id}' aria-label='수업 도구'>🛠</button></div><input type='text' id='an' data-af='name' placeholder='회원 이름 (검색 또는 직접 입력)' value='${esc(c.name)}' autocomplete='off' style='margin:8px 0'><div id='sug'>${sugHTML()}</div><div class='row' style='gap:8px;margin:8px 0'><input type='number' inputmode='numeric' data-af='no' placeholder='차시' value='${c.no||''}'><button class='btn ghost sm' style='white-space:nowrap' data-act='aprev'>지난 루틴 불러오기</button></div>${fnFo()}<input type='text' data-af='memo' placeholder='수업 상세 내용' value='${esc(c.memo)}' style='margin-bottom:4px'>${fnFc('memo')}${fnFo()}<input type='text' data-af='hw' placeholder='과제 내용 (선택)' value='${esc(c.hw)}' style='margin-bottom:8px'>${fnFc('hw')}${fnFo()}<input type='text' data-af='goal' placeholder='다음 수업 목표' value='${esc(c.goal)}' style='margin-bottom:8px'>${fnFc('goal')}${fnFo()}<input type='text' data-af='special' placeholder='(특이사항 · 관리자 전용, 회원에게 전송되지 않아요)' value='${esc(c.special)}' style='border-style:dashed'>${fnFc('special')}</div><div>`+viewToday()+fnFreeHTML()+`</div></div>`;
+  return `<div data-edit='1'></div><div class='row'><button class='x' style='font-size:14px' data-act='aback'>◀ 닫기</button><span class='mu'>${ADM.date} ${c.time}–${endT(c.time)}</span></div><button class='btn ghost sm' style='margin-top:8px' data-act='alive'>${ADM.live?'상세 입력 열기 ▶':'◀ 수업 중 모드 (룬 페이지만)'}</button><div class='dual'><div class='pn fm' style='margin-top:8px;${ADM.live?'display:none':''}'><div class='row'><div class='h2'>수업 정보</div><button class='icb' data-act='atools' data-id='${c.id}' aria-label='수업 도구'>🛠</button></div><input type='text' id='an' data-af='name' placeholder='회원 이름 (검색 또는 직접 입력)' value='${esc(c.name)}' autocomplete='off' style='margin:8px 0'><div id='sug'>${sugHTML()}</div><div class='row' style='gap:8px;margin:8px 0'><input type='number' inputmode='numeric' data-af='no' placeholder='차시' value='${c.no||''}'><button class='btn ghost sm' style='white-space:nowrap' data-act='aprev'>지난 루틴 불러오기</button></div>${fnFo()}<input type='text' data-af='memo' placeholder='수업 상세 내용' value='${esc(c.memo)}' style='margin-bottom:4px'>${fnFc('memo')}${fnFo()}<input type='text' data-af='hw' placeholder='과제 내용 (선택)' value='${esc(c.hw)}' style='margin-bottom:8px'>${fnFc('hw')}${fnFo()}<input type='text' data-af='goal' placeholder='다음 수업 목표' value='${esc(c.goal)}' style='margin-bottom:8px'>${fnFc('goal')}${fnFo()}<input type='text' data-af='special' placeholder='(특이사항 · 관리자 전용, 회원에게 전송되지 않아요)' value='${esc(c.special)}' style='border-style:dashed'>${fnFc('special')}</div><div>`+fnSwitchHTML()+(fnMode()==='free'?fnScreen():viewToday()+fnFreeHTML())+`</div></div>`;
 }
 
 /* ===== 프리 노트 연결(클래식 쪽): 칸↔줄 맞춤, ☆, 자유 기록 · 순수 함수는 freenote.js ===== */
@@ -2320,6 +2320,7 @@ let FNU=null;
 const fnStarSvg=on=>`<svg class="fnsv${on?' fnst':''}" viewBox="0 0 24 24" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg>`;
 /* 클래식에서 칸을 고쳤을 때만 note.rows 를 맞춘다. 열어 보기만 한 수업은 저장하지 않는다 */
 function fnSync(force){try{const c=ADM.cur,F=FNX();if(!c||!F||S.mode!=='admin'||!c.slots)return false;
+  if(c.note&&c.note.mode==='free'){fnPush();return true}
   const sl=JSON.stringify(c.slots);
   if(ADM.snapId!==c.id){ADM.snapId=c.id;ADM.snap=sl;if(!force)return false}
   if(!force&&sl===ADM.snap)return false;
@@ -2338,6 +2339,16 @@ function fnFreeHTML(){const c=ADM.cur,F=FNX();if(!c||!F||!c.note||!c.note.rows)r
   return `<div class="pn fnfree"><div class="h2">자유 기록</div>${fr.map(r=>`<button class="ex" data-act="fnrow" data-id="${esc(r.id)}"><span style="min-width:0">${esc(fnRowText(r))}</span></button>`).join('')}</div>`}
 function fnFreeBtn(isRec){if(isRec||!ADM.cur||S.mode!=='admin'||FM==='world'||!FNX())return '';return '<button class="btn ghost sm" style="margin:6px 0;min-height:48px" data-act="fnfree">목록에 없어요 · 자유 기록으로 적기</button>'}
 function fnUndoToast(msg){const e=document.createElement('div');e.className='toast';e.style.pointerEvents='auto';e.innerHTML=esc(msg)+' <button class="x" style="margin-left:8px;min-height:32px;color:inherit;text-decoration:underline" data-act="fnundo">되돌리기</button>';document.body.appendChild(e);setTimeout(()=>e.remove(),6000)}
+
+const fnMode=()=>{const c=ADM.cur;return c&&c.note&&c.note.mode==='free'?'free':'classic'};
+/* 프리 노트에서는 줄이 원본이고, 클래식 칸(slots)은 줄에서 만들어 항상 맞춰 둔다 */
+function fnPush(){const c=ADM.cur,F=FNX();if(!c||!F||!c.note)return;c.slots=F.rowsToClassic(c.note.rows).slots;ADM.snapId=c.id;ADM.snap=JSON.stringify(c.slots)}
+const fnExId=n=>{const F=FNX(),k=F.nameKey(n);return Object.keys(EX).find(i=>F.nameKey(EX[i].name)===k)||null};
+function fnSwitchHTML(){const m=fnMode(),b=(v,t)=>`<button data-act="fnmode" data-m="${v}" aria-pressed="${m===v}" class="${m===v?'on':''}">${t}</button>`;return `<div class="seg fnseg" role="group">${b('classic','클래식')}${b('free','프리')}</div>`}
+function fnScreen(){const c=ADM.cur;if(!c||!FNX())return '';const rows=(c.note&&c.note.rows)||[];
+  return `<div class="pn fnpg"><div class="h2">${esc(c.time)} · ${esc(c.name||'회원 미지정')}</div><div class="fnrows">${rows.map(r=>`<div class="fnr"><button class="fnrt" data-act="fnrow" data-id="${esc(r.id)}">${esc(fnRowText(r))}</button><button class="icb" data-act="fnrstar" data-id="${esc(r.id)}" aria-pressed="${!!r.star}" aria-label="하이라이트 표시">${fnStarSvg(!!r.star)}</button></div>`).join('')}</div><div class="fnfld"><input type="text" id="fnadd" class="fi" autocomplete="off" enterkeyhint="done" aria-label="한 줄 입력"><button class="icb" data-act="fnadd" aria-label="추가"><svg class="fnsv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div><div class="mu" id="fnpv"></div><button class="btn" data-act="admdone">저장하고 제출</button></div>`}
+document.addEventListener('input',e=>{const t=e.target;if(!t||t.id!=='fnadd')return;const F=FNX(),p=F&&F.parseLine(t.value),pv=$('#fnpv');if(pv)pv.textContent=p?F.previewLine(p):''},true);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target&&e.target.id==='fnadd'){e.preventDefault();A.fnadd()}});
 
 /* ===== 회원 이름·정보 수정 / 같은 사람 합치기 ===== */
 const memByName=(n,exceptId)=>AD().members.find(x=>x.id!==exceptId&&x.name===n);
@@ -4054,9 +4065,15 @@ const A={
   fnrow:d=>{const c=ADM.cur;if(!c||!c.note)return;const r=c.note.rows.find(x=>x.id===d.id);if(!r)return;
     spOpen(()=>`<input type="text" id="fnin" class="fi" value="${esc(fnRowEdit(r))}" autocomplete="off" style="width:100%;box-sizing:border-box;min-height:48px"><button class="btn" style="margin-top:10px" data-act="fnrowsave" data-id="${esc(r.id)}">저장</button><button class="btn ghost" style="margin-top:8px" data-act="fnrowdel" data-id="${esc(r.id)}">지우기</button>`,{t:'자유 기록 고치기'})},
   fnrowsave:d=>{const c=ADM.cur,F=FNX();if(!c||!c.note)return;const i=c.note.rows.findIndex(x=>x.id===d.id);if(i<0)return;const v=($('#fnin')||{}).value||'',p=F.parseLine(v);if(!p){toast('내용을 적어 주세요');return}
-    const old=c.note.rows[i],nr=F.toRow(p,{newId:()=>old.id,ex_id:null});nr.star=old.star;if(nr.type==='ex'){nr.feel=old.feel||null;nr.pd=old.pd==null?null:old.pd;nr.se=old.se==null?null:old.se}
+    const old=c.note.rows[i],fr=fnMode()==='free',nr=F.toRow(p,{newId:()=>old.id,ex_id:fr&&p.type==='ex'?(old.ex_id&&F.nameKey(old.name)===F.nameKey(p.name)?old.ex_id:fnExId(p.name)):null});if(fr&&old.extra&&nr.ex_id===old.ex_id)nr.extra=old.extra;nr.star=old.star;if(nr.type==='ex'){nr.feel=old.feel||null;nr.pd=old.pd==null?null:old.pd;nr.se=old.se==null?null:old.se}
     c.note.rows[i]=nr;persist();SP=null;spDraw();render()},
   fnrowdel:d=>{const c=ADM.cur;if(!c||!c.note)return;const i=c.note.rows.findIndex(x=>x.id===d.id);if(i<0)return;const old=c.note.rows.splice(i,1)[0];FNU={id:c.id,row:old,i};persist();SP=null;spDraw();render();fnUndoToast('자유 기록 줄을 지웠어요')},
+  fnmode:d=>{const c=ADM.cur,F=FNX();if(!c||!F||fnMode()===d.m)return;
+    if(d.m==='free'){fnSync(true);if(!c.note)c.note={v:2,mode:'free',rows:[]};c.note.mode='free';persist();render()}
+    else{fnPush();c.note.mode='classic';persist();render()}},
+  fnadd:()=>{const c=ADM.cur,F=FNX(),i=$('#fnadd');if(!c||!F||!i)return;const p=F.parseLine(i.value);if(!p)return;
+    if(!c.note)c.note={v:2,mode:'free',rows:[]};c.note.rows.push(F.toRow(p,{ex_id:p.type==='ex'?fnExId(p.name):null}));persist();render();const n=$('#fnadd');if(n)n.focus()},
+  fnrstar:d=>{const c=ADM.cur;if(!c||!c.note)return;const r=c.note.rows.find(x=>x.id===d.id);if(!r)return;r.star=!r.star;persist();render()},
   fnundo:()=>{const u=FNU;FNU=null;if(!u)return;const it=ADM.cur&&ADM.cur.id===u.id?ADM.cur:fi(u.id);if(!it||!it.note)return;it.note.rows.splice(Math.min(u.i,it.note.rows.length),0,u.row);persist();render();document.querySelectorAll('.toast').forEach(t=>t.remove())},
   ibadd:async d=>{const m=AD().members.find(x=>x.id===d.id);if(!m)return;const on=($('#ibd').value||'').trim(),kg=+$('#ibk').value,bf=$('#ibf').value===''?null:+$('#ibf').value,smm=$('#ibs').value===''?null:+$('#ibs').value;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(on)||!(kg>=20&&kg<=300)||(bf!=null&&!(bf>=3&&bf<=60))||(smm!=null&&!(smm>=5&&smm<=80))){toast('날짜(YYYY-MM-DD)·체중(20~300)을 확인해 주세요 (체지방 3~60, 골격근 5~80)');return}
