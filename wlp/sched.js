@@ -4,8 +4,8 @@
    서버 테이블: wlp_schedule (wlp-schema-5.sql) */
 
 const SCH_H0 = 6, SCH_H1 = 22;                       // 06시 ~ 22시 칸 (22:30 시작까지)
-const SCH_KIND = ['PT', 'OT1', 'OT2', '상담', '개인운동', '기타'];
-const SCH_KC = { PT: '#B45309', OT1: '#1D4ED8', OT2: '#1D4ED8', 상담: '#7C3AED', 개인운동: '#166534', 기타: '#57534E' };
+const SCH_KIND = ['PT', 'OT1', 'OT2', '상담', '개인운동', '식사', '청소', '기타'];
+const SCH_KC = { PT: '#B45309', OT1: '#1D4ED8', OT2: '#1D4ED8', 상담: '#7C3AED', 개인운동: '#166534', 식사: '#0E7490', 청소: '#BE185D', 기타: '#57534E' };
 const schEsc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const schToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const schNowMin = () => { const d = new Date(Date.now() + 9 * 3600e3); return d.getUTCHours() * 60 + d.getUTCMinutes() };
