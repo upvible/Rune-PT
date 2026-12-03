@@ -1,7 +1,8 @@
 // 타임세이버 화면. 계산은 lib/ 의 순수 함수에 맡기고, 여기서는 상태·화면·이벤트만 다룬다.
 import { DAY, KST, pad, ym, hm, mdw, dayStart, monthRange, esc, parseICS, instances, countAllDay, parseCSV } from './lib/core.mjs';
 import { CATS, CATN, PAID, NOISE, resolveAll, buildGroups, buildClusters, clusterPatch, clusterKeepBoth, setAlias, mergeWarning, similarTitleSets } from './lib/classify.mjs';
-import { computeAll, levelLabel, ST_NAME, nextLabel, summaryCSV, carryCSV, pureCSV, reportText, updatedListCSV, importReport, guessColumns, fillOpening } from './lib/settle.mjs';
+import { analyze } from './lib/sensors.mjs';
+import { computeAll, isOTOnly, suggestShift, levelLabel, ST_NAME, nextLabel, summaryCSV, carryCSV, pureCSV, reportText, updatedListCSV, importReport, guessColumns, fillOpening } from './lib/settle.mjs';
 import { emptyDB, emptyMonth, exportJSON, importJSON, localAdapter, serverAdapter, createPersist, isEmptyDB } from './lib/store.mjs';
 import { weekGridHTML, monthGridHTML, weekStart } from './ui/calendar.mjs';
 import { ic } from './ui/icons.mjs';
@@ -11,7 +12,7 @@ const lines = s => s.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
 let DB = emptyDB(), persist = { touch() {}, touchAll() {}, flush() {} }, server = null, sb = null, syncState = { kind: 'local' };
 const S = {
   wk: null, sel: null, raw: [], fileName: '', allDay: 0, warns: [], month: null, months: [], imp: null, nsInPT: true,
-  tab: 'axis', open: new Set(), res: [], groups: [], clusters: [], calc: [], keepSel: {}, sq: '', sSel: null, sAll: false, sv: 'list', swk: null,
+  tab: 'members', sensors: true, sim: null, calcBase: [], hideOT: false, ptOnly: false, setQ: '', open: new Set(), res: [], groups: [], clusters: [], calc: [], keepSel: {}, sq: '', sSel: null, sAll: false, sv: 'list', swk: null,
   axF: new Set(['pt', 'unk']), rvOnly: false, uncOnly: true, gf: 'all', notice: null, preview: '',
 };
 
@@ -57,10 +58,12 @@ function recompute() {
   const [rs, re] = monthRange(S.month), st = store();
   S.warns = [];
   const evs = instances(S.raw, rs, re, S.warns);
-  S.res = resolveAll(evs, DB, st, cfgObj());
+  const A = analyze(evs, DB, st, cfgObj(), S.sensors);
+  S.res = A.res; S.sim = A.sim;
   S.groups = buildGroups(S.res);
   S.clusters = buildClusters(S.res, st);
   recalc();
+  S.calcBase = S.sim ? computeAll(A.base, DB.cfg.members, st, { nsInPT: S.nsInPT, nsDefaultDed: dedDefault() }) : [];
   const names = new Set(DB.cfg.members);
   S.res.forEach(e => { if (e.member) names.add(e.member); }); Object.values(DB.alias).forEach(n => names.add(n));
   $('dl-members').innerHTML = [...names].map(n => '<option value="' + esc(n) + '">').join('');
@@ -92,7 +95,7 @@ function loadICS(text, name) {
   $('month').innerHTML = S.months.map(m => '<option value="' + m + '">' + m.replace('-', '년 ') + '월</option>').join('');
   $('month').value = S.month;
   $('droptxt').innerHTML = ic('file') + esc(name + ' · ' + raw.length + '건');
-  S.open = new Set(); S.tab = 'axis'; S.notice = null; resetWeek();
+  S.open = new Set(); S.tab = 'members'; S.sensors = true; S.notice = null; resetWeek();
   $('main').style.display = 'flex';
   render();
 }
@@ -147,13 +150,40 @@ function drawTiles() {
 }
 function drawTabs() {
   const unc = S.groups.filter(g => !g.conf).length, rv = S.calc.filter(r => r.needReview).length;
-  const T = [['axis', 'PT 점검 캘린더', counts().unk], ['search', '회원 검색', 0], ['groups', '이름·제목 분류', unc], ['dup', '중복 정리', S.clusters.length], ['members', '회원별 PT·서비스 구분', 0], ['settle', '정산·잔여', rv]];
+  const T = [['members', '회원별 PT·서비스 구분', 0], ['search', '회원 검색', 0], ['groups', '이름·제목 분류', unc], ['dup', '중복 정리', S.clusters.length], ['axis', 'PT 점검 캘린더', counts().unk], ['settle', '정산·잔여', rv]];
   $('tabs').innerHTML = T.map(([id, l, c]) => '<button type="button" data-tab="' + id + '" class="' + (S.tab === id ? 'on' : '') + '"' + (S.tab === id ? ' aria-current="page"' : '') + '>' + l + (c ? ' <span class="cnt">' + c + '</span>' : '') + '</button>').join('');
 }
 function drawView() {
-  $('view').innerHTML = { groups: viewGroups, dup: viewDup, members: viewMembers, axis: viewAxis, search: viewSearch, settle: viewSettle }[S.tab]();
+  $('view').innerHTML = simBar() + { groups: viewGroups, dup: viewDup, members: viewMembers, axis: viewAxis, search: viewSearch, settle: viewSettle }[S.tab]();
   if (S.tab === 'search') drawSearch();
-  if (S.tab === 'settle') { renderExport(); updateCells(); }
+  if (S.tab === 'settle') { renderExport(); updateCells(); applySettleFilter(); }
+}
+
+/* 센서 시뮬레이션 */
+function simBar() {
+  if (!S.sim) return '<div class="bar" style="margin-bottom:10px"><button type="button" class="sm" id="btn-sim-on">' + ic('sliders', 14) + '센서 시뮬레이션</button></div>';
+  const s = S.sim, v = s.stats, rv = s.review, chip = (c, l, n) => n ? '<span class="badge ' + c + '">' + l + ' ' + n + '</span>' : '';
+  const nrev = rv.clusters.length + rv.otCand.length + rv.unk + rv.seq.length + s.ambiguous.length;
+  let h = '<div class="card simbar" style="margin-bottom:12px"><div class="bar" style="gap:8px"><b>시뮬레이션</b><span class="badge c-pt">PT ' + v.pt0 + ' → ' + v.pt1 + '</span>'
+    + chip('c-other', '중복', v.dup) + chip('c-ot', 'OT', v.ot) + chip('c-other', '노이즈', v.noise) + chip('c-pt', '이름 연결', v.alias) + chip('c-warn', '검토', nrev)
+    + '<span class="sp"></span><button type="button" class="sm" data-simgo="1">' + ic('arrow', 14) + '정산 화면에서 보기</button><button type="button" class="sm" id="btn-sim-off">' + ic('x', 14) + '센서 끄기</button><button type="button" class="pri" id="btn-sim-ok">' + ic('check') + '패치 확정</button></div>';
+  if (nrev) {
+    h += '<details style="margin-top:8px"><summary>검토 ' + nrev + '건</summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:13px">';
+    if (rv.clusters.length) h += '<div>겹침 ' + rv.clusters.length + '묶음 <button type="button" class="sm" data-tab="dup">중복 정리 열기</button></div>';
+    rv.otCand.forEach(o => { h += '<div>OT 후보 <b>' + esc(o.member) + '</b> ' + o.n + '회 <button type="button" class="sm" data-otc="' + esc(o.member) + '">OT로</button></div>'; });
+    s.ambiguous.forEach(a => { h += '<div>이름 후보 <b>' + esc(a.name) + '</b> → ' + esc(a.cands.join(' / ')) + '</div>'; });
+    rv.seq.forEach(q => { h += '<div>회차 점검 <b>' + esc(q.member) + '</b> ' + esc(mdw(q.from) + ' ' + q.fromN + '회차 → ' + mdw(q.to) + ' ' + q.toN + '회차') + ' · 사이 수업 ' + q.actual + '건 (기대 ' + q.expect + ')</div>'; });
+    if (rv.unk) h += '<div>미분류 ' + rv.unk + '건 <button type="button" class="sm" data-tab="axis">캘린더 열기</button></div>';
+    h += '</div></details>';
+  }
+  return h + '</div>';
+}
+function confirmSim() {
+  const s = S.sim; if (!s) return;
+  Object.entries(s.vov).forEach(([id, v]) => setOv(id, v));
+  Object.entries(s.alias).forEach(([a, b]) => { if (!DB.alias[a]) setAlias(DB.alias, a, b); });
+  persist.touch('alias'); S.sensors = false;
+  note('패치를 확정했어요 · 중복 ' + s.stats.dup + ' · OT ' + s.stats.ot + ' · 노이즈 ' + s.stats.noise + ' · 이름 연결 ' + s.stats.alias); render();
 }
 
 function catSel(val, attrs, blank) {
@@ -224,8 +254,8 @@ const evRow = e => '<div class="ev ' + evCls(e) + '"><span>' + esc(mdw(e.start) 
 /* 회원별 */
 function viewMembers() {
   const [y, mo] = S.month.split('-').map(Number), len = new Date(Date.UTC(y, mo, 0)).getUTCDate();
-  const rows = S.calc.filter(r => r.list.length || r.n), aliases = Object.entries(DB.alias).filter(([a, b]) => a !== b);
-  let h = '<div class="card"><div class="twocol" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">';
+  const all = S.calc.filter(r => r.list.length || r.n), rows = all.filter(r => !S.ptOnly || !isOTOnly(r)), aliases = Object.entries(DB.alias).filter(([a, b]) => a !== b);
+  let h = '<div class="card"><div class="bar" style="margin-bottom:8px"><label><input type="checkbox" id="opt-ptonly" ' + (S.ptOnly ? 'checked' : '') + '> PT 회원만 보기</label>' + (all.length > rows.length ? '<span class="muted">OT만 ' + (all.length - rows.length) + '명 숨김</span>' : '') + '</div><div class="twocol" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">';
   rows.forEach(r => {
     const N = esc(r.name), byDay = new Map();
     r.list.forEach(e => { const d = new Date(e.start).getUTCDate(); (byDay.get(d) || byDay.set(d, []).get(d)).push(e); });
@@ -336,25 +366,33 @@ function searchWeek(SE) {
 /* 정산·잔여 */
 const inp = (r, f) => '<input type="number" step="1" data-n="' + esc(r.name) + '" data-f="' + f + '" value="' + esc(r.m[f]) + '" aria-label="' + esc(r.name + ' ' + f) + '">';
 function viewSettle() {
-  const rows = S.calc.filter(r => r.list.length || r.n || S.imp), vis = rows.filter(r => !S.rvOnly || r.needReview);
+  const rows = S.calc.filter(r => r.list.length || r.n || S.imp), vis = rows.filter(r => (!S.rvOnly || r.needReview) && (!S.hideOT || !isOTOnly(r))), hid = rows.filter(r => S.hideOT && isOTOnly(r)).length;
   let h = '<div class="card settle"><div class="bar" style="margin-bottom:8px"><h2 style="margin:0">회원별 정산</h2><span class="sp"></span>'
-    + '<label><input type="checkbox" id="opt-ns" ' + (S.nsInPT ? 'checked' : '') + '> 차감 노쇼를 PT 정산에 포함</label><label><input type="checkbox" id="opt-rv" ' + (S.rvOnly ? 'checked' : '') + '> 검토 필요만</label></div>'
-    + '<div class="scroll"><table><thead><tr><th>회원</th><th class="l">진행일</th><th>진행</th><th>PT 정산</th><th>OT</th><th>서비스</th><th>노쇼</th><th>취소</th><th>월초 정규</th><th>월초 서비스</th><th>조정 정규(±)</th><th>조정 서비스(±)</th><th>월말 정규</th><th>월말 서비스</th><th>판정</th><th>확인</th><th class="l">특이사항</th></tr></thead><tbody>';
+    + '<label><input type="checkbox" id="opt-ns" ' + (S.nsInPT ? 'checked' : '') + '> 차감 노쇼를 PT 정산에 포함</label><label><input type="checkbox" id="opt-rv" ' + (S.rvOnly ? 'checked' : '') + '> 검토 필요만</label><label><input type="checkbox" id="opt-hideot" ' + (S.hideOT ? 'checked' : '') + '> OT만 있는 회원 숨기기' + (hid ? ' (' + hid + ')' : '') + '</label><input type="search" id="setq" value="' + esc(S.setQ) + '" style="width:160px" aria-label="이름 검색" placeholder="이름 검색"></div>'
+    + '<div class="scroll"><table><thead><tr><th>회원</th>' + (S.sim ? '<th>PT 시뮬</th>' : '') + '<th class="l">진행일</th><th>진행</th><th>PT 정산</th><th>OT</th><th>서비스</th><th>PT→서비스</th><th>노쇼</th><th>취소</th><th>월초 정규</th><th>월초 서비스</th><th>조정 정규(±)</th><th>조정 서비스(±)</th><th>월말 정규</th><th>월말 서비스</th><th>판정</th><th>확인</th><th class="l">특이사항</th></tr></thead><tbody>';
   vis.forEach(r => {
     const N = esc(r.name), c = k => '<td data-c="' + k + '" data-n="' + N + '"></td>';
     const sim = r.similar.length ? ' <span class="badge c-warn">유사: ' + esc(r.similar.join(', ')) + '</span>' : '';
-    h += '<tr class="' + (r.needReview ? 'review' : '') + '"><td>' + N + sim + '</td><td class="wrap2" style="min-width:190px;font-size:13px" data-c="dates" data-n="' + N + '"></td>'
-      + c('n') + c('settle') + c('ot') + c('sv') + c('ns') + c('cancel') + '<td>' + inp(r, 'openReg') + '</td><td>' + inp(r, 'openSvc') + '</td><td>' + inp(r, 'adjReg') + '</td><td>' + inp(r, 'adjSvc') + '</td>'
+    const base = S.calcBase.find(x => x.name === r.name), sg = suggestShift(r);
+    const simTd = S.sim ? '<td data-c="simpt" data-n="' + N + '">' + (base ? simDiff(base.c.pt, r.c.pt) : '신규') + '</td>' : '';
+    h += '<tr data-row="' + N + '" class="' + (r.needReview ? 'review' : '') + '"><td>' + N + sim + '</td>' + simTd + '<td class="wrap2" style="min-width:190px;font-size:13px" data-c="dates" data-n="' + N + '"></td>'
+      + c('n') + c('settle') + c('ot') + c('sv') + '<td>' + inp(r, 'svShift') + (sg && !(+r.m.svShift) ? '<button type="button" class="sm" data-shift="' + N + '">' + sg + '회 전환</button>' : '') + '</td>' + c('ns') + c('cancel') + '<td>' + inp(r, 'openReg') + '</td><td>' + inp(r, 'openSvc') + '</td><td>' + inp(r, 'adjReg') + '</td><td>' + inp(r, 'adjSvc') + '</td>'
       + c('closeReg') + c('closeSvc') + '<td data-c="lv" data-n="' + N + '"></td><td><input type="checkbox" data-n="' + N + '" data-f="ok" ' + (r.m.ok ? 'checked' : '') + ' aria-label="' + N + ' 확인"></td>'
       + '<td><input type="text" class="memo" data-n="' + N + '" data-f="memo" value="' + esc(r.m.memo) + '" aria-label="' + N + ' 특이사항"></td></tr>';
   });
-  if (!vis.length) h += '<tr><td colspan="17" class="muted" style="text-align:center">표시할 회원이 없어요</td></tr>';
+  if (!vis.length) h += '<tr><td colspan="19" class="muted" style="text-align:center">표시할 회원이 없어요</td></tr>';
   return h + '</tbody></table></div></div><div class="card" id="export"></div>';
+}
+const simDiff = (a, b) => a === b ? String(b) : '<b style="color:var(--bad)">' + a + ' → ' + b + '</b>';
+function applySettleFilter() {
+  const q = S.setQ.replace(/님/g, '').trim();
+  document.querySelectorAll('tr[data-row]').forEach(tr => { tr.hidden = !!q && !tr.dataset.row.includes(q); });
 }
 function updateCells() {
   const map = new Map(S.calc.map(r => [r.name, r]));
   document.querySelectorAll('[data-c]').forEach(td => {
     const r = map.get(td.dataset.n); if (!r) return; const k = td.dataset.c;
+    if (k === 'simpt') { const b = S.calcBase.find(x => x.name === r.name); td.innerHTML = b ? simDiff(b.c.pt, r.c.pt) : '신규'; return; }
     if (k === 'lv') { const [t, c] = levelLabel(r); td.innerHTML = '<span class="badge ' + c + '">' + esc(t) + '</span>'; return; }
     const v = { dates: r.dates.length ? r.dates.join(', ') + ' (' + r.dayCount + '일)' : '-', n: r.n, settle: r.settle, ot: r.c.ot, sv: r.c.sv, ns: r.c.ns ? r.c.ns + (r.c.nsPT + r.c.nsSV ? ' (차감 ' + (r.c.nsPT + r.c.nsSV) + ')' : '') : 0, cancel: r.c.cancel, closeReg: r.closeReg == null ? '-' : r.closeReg, closeSvc: r.closeSvc == null ? '-' : r.closeSvc }[k];
     td.textContent = v;
@@ -400,6 +438,7 @@ async function importDB(file) {
 /* ---------- 이벤트 ---------- */
 document.addEventListener('input', ev => {
   const t = ev.target;
+  if (t.id === 'setq') { S.setQ = t.value; applySettleFilter(); return; }
   if (t.id === 'sq') { S.sq = t.value; S.sSel = null; S.swk = null; drawSearch(); return; }
   if (t.dataset.f && t.dataset.n && t.type !== 'checkbox') { const m = store().members; (m[t.dataset.n] || (m[t.dataset.n] = {}))[t.dataset.f] = t.value; touchM(); recalc(); updateCells(); }
 });
@@ -426,6 +465,8 @@ document.addEventListener('change', ev => {
   else if (t.id === 'month') { S.month = t.value; S.open = new Set(); S.notice = null; resetWeek(); render(); }
   else if (t.id === 'opt-ns') { S.nsInPT = t.checked; render(); }
   else if (t.id === 'opt-rv') { S.rvOnly = t.checked; render(); }
+  else if (t.id === 'opt-hideot') { S.hideOT = t.checked; render(); }
+  else if (t.id === 'opt-ptonly') { S.ptOnly = t.checked; render(); }
   else if (t.id === 'opt-unc') { S.uncOnly = t.checked; render(); }
   else if (t.id === 'icsfile' && t.files[0]) readFile(t.files[0]);
   else if (t.id === 'dbfile' && t.files[0]) { importDB(t.files[0]); t.value = ''; }
@@ -439,6 +480,12 @@ document.addEventListener('click', async ev => {
   else if (b.id === 'btn-exp-db') download('타임세이버기록_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.json', exportJSON(DB), 'application/json;charset=utf-8');
   else if (b.id === 'btn-imp-db') $('dbfile').click();
   else if (d.tab) { S.tab = d.tab; render(); }
+  else if (b.id === 'btn-sim-ok') confirmSim();
+  else if (b.id === 'btn-sim-off') { S.sensors = false; render(); }
+  else if (b.id === 'btn-sim-on') { S.sensors = true; render(); }
+  else if (d.simgo) { S.tab = 'settle'; render(); }
+  else if (d.otc) { const o = S.sim && S.sim.review.otCand.find(x => x.member === d.otc); if (o) { o.ids.forEach(id => setOv(id, { cat: 'ot' })); render(); } }
+  else if (d.shift) { const r = S.calc.find(x => x.name === d.shift); if (r) { const m = store().members; (m[r.name] || (m[r.name] = {})).svShift = String(suggestShift(r)); touchM(); render(); } }
   else if (d.gf) { S.gf = d.gf; drawView(); }
   else if (d.gc != null) { const g = S.groups[+d.gc]; setRule(g.key, { cat: g.cat, member: PAID(g.cat) ? g.member : null }); render(); }
   else if (b.id === 'btn-confirm-all') { S.groups.forEach(g => { if (!g.conf && g.cat !== 'unk') setRule(g.key, { cat: g.cat, member: PAID(g.cat) ? g.member : null }); }); render(); }

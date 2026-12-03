@@ -9,7 +9,7 @@
 
 ## 구조
 - `lib/core.mjs` .ics 파싱·반복 일정·CSV · `lib/classify.mjs` 이름 찾기·분류·별칭·중복 · `lib/settle.mjs` 정산·내보내기 표
-- `lib/store.mjs` 저장(브라우저/서버 어댑터, 기록 파일) · `ui/calendar.mjs` 재사용 일정 표시 · `app.mjs` 화면
+- `lib/sensors.mjs` 센서(중복·OT·노이즈·이름 연결·회차 점검)와 시뮬레이션 · `lib/store.mjs` 저장(브라우저/서버 어댑터, 기록 파일) · `ui/calendar.mjs` 재사용 일정 표시 · `app.mjs` 화면
 
 ## 반복 일정 지원 범위
 DAILY·WEEKLY(INTERVAL, BYDAY)·MONTHLY(날짜)·YEARLY, COUNT·UNTIL, 예외(EXDATE)·수정 인스턴스(RECURRENCE-ID).

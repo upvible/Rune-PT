@@ -12,11 +12,15 @@ export function computeAll(res, names, st, opt) {
   names.forEach(n => { if (n) by.set(n, []); });
   res.forEach(e => { if (!PAID(e.cat)) return; const k = e.member || '(이름 미지정)'; if (!by.has(k)) by.set(k, []); by.get(k).push(e); });
   const rows = [];
-  for (const [name, list] of by) {
+  for (const [name, list0] of by) { let list = list0;
     list.sort((a, b) => a.start - b.start);
     const m = Object.assign({ openReg: '', openSvc: '', adjReg: '', adjSvc: '', memo: '', ok: false }, st.members[name] || {});
     const c = { pt: 0, ot: 0, sv: 0, nsPT: 0, nsSV: 0, ns: 0, cancel: 0 };
     const dayMap = new Map();
+    // 도중에 서비스로 전환: 진행한 PT 중 마지막 N회를 서비스로 본다 (N은 진행한 PT 수를 넘지 못한다)
+    const donePT = list.filter(e => e.status === 'done' && e.cat === 'pt');
+    const shift = Math.max(0, Math.min(Math.floor(num(m.svShift) || 0), donePT.length));
+    if (shift) { const ids = new Set(donePT.slice(-shift).map(e => e.id)); list = list.map(e => ids.has(e.id) ? Object.assign({}, e, { cat: 'sv', shifted: true }) : e); }
     list.forEach(e => {
       const o = st.ov[e.id] || {}, s = e.status, type = e.cat;
       if (s === 'done') { c[type]++; const k = dayStart(e.start); dayMap.set(k, (dayMap.get(k) || 0) + 1); }
@@ -29,7 +33,7 @@ export function computeAll(res, names, st, opt) {
     const n = c.pt + c.ot + c.sv;
     const oR = num(m.openReg), oS = num(m.openSvc);
     rows.push({
-      name, m, c, n, list, dates: [...dayMap].map(([k, v]) => mdw(k) + (v > 1 ? '×' + v : '')), dayCount: dayMap.size,
+      name, m, c, n, list, shift, dates: [...dayMap].map(([k, v]) => mdw(k) + (v > 1 ? '×' + v : '')), dayCount: dayMap.size,
       settle: c.pt + (opt.nsInPT ? c.nsPT : 0),
       closeReg: oR == null ? null : oR - c.pt - c.nsPT + (num(m.adjReg) || 0),
       closeSvc: oS == null ? null : oS - c.sv - c.nsSV + (num(m.adjSvc) || 0),
@@ -40,6 +44,11 @@ export function computeAll(res, names, st, opt) {
   rows.sort((a, b) => (b.needReview - a.needReview) || a.name.localeCompare(b.name, 'ko'));
   return rows;
 }
+
+// OT만 있는 회원: 진행·노쇼한 PT·서비스가 하나도 없고 OT가 있다.
+export const isOTOnly = r => r.c.ot > 0 && r.c.pt + r.c.sv + r.c.ns === 0;
+// 정규가 모자라고 서비스가 남을 때 전환하면 맞는 횟수
+export const suggestShift = r => (r.closeReg != null && r.closeSvc != null && r.closeReg < 0 && r.closeSvc > 0) ? Math.min(-r.closeReg, r.closeSvc) : 0;
 
 export function levelLabel(r) {
   if (r.name === '(이름 미지정)') return ['이름 지정 필요', 'c-bad'];
