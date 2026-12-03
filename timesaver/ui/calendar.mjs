@@ -1,0 +1,61 @@
+// 일정 표시 컴포넌트(주간·월간). 정산 로직을 모르고 "일정 목록"만 받는다. 이후 일정 화면 3종에서 재사용한다.
+import { DAY, KST, WD, pad, hm, mdw, dayStart, esc } from '../lib/core.mjs';
+import { CATN, PAID } from '../lib/classify.mjs';
+
+export const HOURPX = 46;
+export const weekStart = t => dayStart(t) - new Date(t).getUTCDay() * DAY;
+
+// 겹친 일정을 옆으로 나란히 놓기 위한 칸 계산
+export function layoutDay(list) {
+  const info = new Map(); let cl = [], end = 0;
+  const flush = () => {
+    const lanes = [];
+    cl.forEach(e => { let i = lanes.findIndex(x => x <= e.start); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = e.end; info.set(e.id, { lane: i }); });
+    cl.forEach(e => { info.get(e.id).lanes = lanes.length; }); cl = []; end = 0;
+  };
+  list.forEach(e => { if (cl.length && e.start >= end) flush(); cl.push(e); end = Math.max(end, e.end); });
+  flush(); return info;
+}
+
+// opts: {wk, all(그 주 전체, 시간대 계산용), list(보여 줄 것), rs, re, sel, dayBadge(ds)=>html}
+export function weekGridHTML(o) {
+  const { wk, all, list: L, rs, re, sel } = o;
+  let h0 = 6, h1 = 22;
+  all.forEach(e => { h0 = Math.min(h0, new Date(e.start).getUTCHours()); const eh = Math.ceil((Math.min(e.end, dayStart(e.start) + DAY) - dayStart(e.start)) / 36e5); h1 = Math.max(h1, eh); });
+  h1 = Math.min(24, h1);
+  let grid = '<div class="wk" style="--hp:' + HOURPX + 'px"><div class="wk-h"></div>';
+  const todayK = dayStart(Date.now() + KST);
+  for (let d = 0; d < 7; d++) {
+    const ds = wk + d * DAY, dt = new Date(ds), inM = ds >= rs && ds < re;
+    grid += '<div class="wk-h' + (ds === todayK ? ' today' : '') + (inM ? '' : ' out') + '">' + WD[dt.getUTCDay()] + ' <b>' + (dt.getUTCMonth() + 1) + '/' + dt.getUTCDate() + '</b>' + (o.dayBadge ? o.dayBadge(ds) : '') + '</div>';
+  }
+  let gut = '<div class="wk-g" style="height:' + (h1 - h0) * HOURPX + 'px">';
+  for (let h = h0; h < h1; h++) gut += '<span style="top:' + (h - h0) * HOURPX + 'px">' + pad(h) + '</span>';
+  grid += gut + '</div>';
+  for (let d = 0; d < 7; d++) {
+    const ds = wk + d * DAY, list = L.filter(e => dayStart(e.start) === ds).sort((a, b) => a.start - b.start), lay = layoutDay(list);
+    let col = '<div class="wk-c" style="height:' + (h1 - h0) * HOURPX + 'px">';
+    list.forEach(e => {
+      const i = lay.get(e.id), top = ((e.start - ds) / 6e4 - h0 * 60) * HOURPX / 60, hgt = Math.max(20, ((Math.min(e.end, ds + DAY) - e.start) / 6e4) * HOURPX / 60 - 2);
+      const cls = 'blk k-' + (e.cat || 'pt') + (e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '') + (sel === e.id ? ' sel' : '') + (e.conf === false ? ' unc' : '');
+      col += '<button class="' + cls + '" data-sel="' + esc(e.id) + '" title="' + esc(hm(e.start) + ' ' + (e.title || '') + ' · ' + (CATN[e.cat] || '') + (e.member ? ' · ' + e.member : '')) + '" style="top:' + top + 'px;height:' + hgt + 'px;left:' + (i.lane / i.lanes * 100) + '%;width:calc(' + (100 / i.lanes) + '% - 2px)">'
+        + '<b>' + esc(hm(e.start)) + '</b> ' + esc(e.title || '(제목 없음)') + (e.member && PAID(e.cat) ? '<br><i>' + esc(e.member) + '</i>' : '') + '</button>';
+    });
+    grid += col + '</div>';
+  }
+  return grid + '</div>';
+}
+
+// opts: {rs, re, list, sel}
+export function monthGridHTML(o) {
+  const { rs, re, list: SE, sel } = o, first = weekStart(rs), last = weekStart(re - 1) + 7 * DAY;
+  let g = '<div class="mgrid">' + WD.map(w => '<div class="mh">' + w + '</div>').join('');
+  for (let d = first; d < last; d += DAY) {
+    const dt = new Date(d), inM = d >= rs && d < re, L = SE.filter(e => dayStart(e.start) === d);
+    g += '<div class="mcell' + (inM ? '' : ' out') + '"><b>' + dt.getUTCDate() + '</b>'
+      + L.slice(0, 3).map(e => '<button class="mchip k-' + e.cat + (e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '') + (sel === e.id ? ' sel' : '') + '" data-sel="' + esc(e.id) + '" title="' + esc(e.title) + '">' + esc(hm(e.start) + ' ' + (e.member || e.title || '')) + '</button>').join('')
+      + (L.length > 3 ? '<span class="more">+' + (L.length - 3) + '</span>' : '') + '</div>';
+  }
+  return g + '</div>';
+}
+export { mdw };

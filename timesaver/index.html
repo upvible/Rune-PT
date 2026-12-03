@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>타임세이버</title>
+<link rel="stylesheet" href="./ui/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <h1>타임세이버</h1>
+    <span class="sp"></span>
+    <span class="stat" id="stat"></span>
+    <button id="btn-cfg" type="button"></button>
+    <button id="btn-exp-db" type="button"></button>
+    <button id="btn-imp-db" type="button"></button>
+    <input id="dbfile" type="file" accept=".json,application/json" hidden>
+  </header>
+  <dialog id="cfgdlg"></dialog>
+  <section class="card">
+    <div class="bar">
+      <label class="drop" id="drop" for="icsfile"><input id="icsfile" type="file" accept=".ics,text/calendar" hidden><span id="droptxt"></span></label>
+      <label class="v">정산 월<select id="month" disabled></select></label>
+    </div>
+    <div id="msg" style="display:flex;flex-direction:column;gap:6px;margin-top:8px"></div>
+  </section>
+  <section id="main" style="display:none;flex-direction:column;gap:14px">
+    <div class="tiles" id="tiles"></div>
+    <nav class="tabs" id="tabs" aria-label="작업 단계"></nav>
+    <div id="view"></div>
+  </section>
+  <datalist id="dl-members"></datalist>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" onerror="window.__sbFail=1"></script>
+<script src="../wlp/config.js" onerror="window.__cfgFail=1"></script>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>
