@@ -49,8 +49,9 @@ function lsDemoHist() {
   const f = n => { const r = WLP_LIST().find(e => e.name.indexOf(n) >= 0); return r ? { id: r.id, name: r.name } : null };
   const bp = f('벤치프레스'), sq = f('스쿼트'), rw = f('랫풀다운');
   const mk = (a, w, r, k) => a && { id: a.id, name: a.name, feel: '좋아요', pd: 6, se: 6, sets: [{ t: 'W', w: w * .6, r: 10, done: true }].concat([0, 1, 2].map(() => ({ t: 'M', w: w + (k || 0), r, done: true }))) };
-  return [{ id: 1, kind: 'PT', status: '완료', seq: 11, day: schAdd(schToday(), -3), start_min: 360, slots: [mk(bp, 40, 10), mk(sq, 50, 8), mk(rw, 35, 12)].filter(Boolean) },
-    { id: 2, kind: 'PT', status: '완료', seq: 10, day: schAdd(schToday(), -6), start_min: 360, slots: [mk(bp, 37.5, 10), mk(sq, 45, 8)].filter(Boolean) }];
+  const dm = [mk(bp, 40, 10), mk(sq, 50, 8), mk(rw, 35, 12)].filter(Boolean); if (dm[1]) dm[1].sets[2].vas = 5;
+  return [{ id: 1, kind: 'PT', status: '완료', seq: 11, goal: '벤치 42.5kg으로 올려 보기', hw: '매일 스쿼트 10개', special: '오른쪽 어깨 뻐근함', stars: [{ field: 'goal' }], hw_check: null, day: schAdd(schToday(), -3), start_min: 360, slots: dm, note: { v: 2, mode: 'classic', rows: WLP_FREE.slotsToRows(dm).concat([{ id: 'r_sh1', type: 'ex', name: '셔틀런', ex_id: null, raw: null, sets: [{ t: 'M', load: null, qty: { v: 4, u: '왕복' }, done: true, rpe: null, vas: null, ghost: false }], feel: '좋아요', pd: null, se: null }]) } },
+    { id: 2, kind: 'PT', status: '완료', seq: 10, day: schAdd(schToday(), -6), start_min: 360, slots: [mk(bp, 37.5, 10), mk(sq, 45, 8)].filter(Boolean), note: { v: 2, mode: 'classic', rows: WLP_FREE.slotsToRows([mk(bp, 37.5, 10), mk(sq, 45, 8)].filter(Boolean)).concat([{ id: 'r_sh2', type: 'ex', name: '셔틀런', ex_id: null, raw: null, sets: [{ t: 'M', load: null, qty: { v: 5, u: '왕복' }, done: true, rpe: null, vas: null, ghost: false }], feel: null, pd: null, se: null }]) } }];
 }
 async function lsLoadPeople() {
   const o = LS();
@@ -62,7 +63,7 @@ async function lsLoadPeople() {
 async function lsLoadHist(pid, sid) {
   if (!pid) return [];
   if (DEMO || !sb) return lsDemoHist();
-  const r = await sb.from('wlp_lessons').select('id,schedule_id,kind,status,seq,day,start_min,slots').eq('person_id', pid).order('day', { ascending: false }).order('start_min', { ascending: false }).limit(40);
+  const r = await sb.from('wlp_lessons').select('*').eq('person_id', pid).order('day', { ascending: false }).order('start_min', { ascending: false }).limit(40);
   if (r.error) throw r.error;
   return (r.data || []).filter(x => x.schedule_id !== sid);
 }
@@ -104,7 +105,8 @@ async function lsOpen(id) {
       memo: (les && les.memo) || it.memo || '', hw: (les && les.hw) || '', goal: (les && les.goal) || '', special: (les && les.special) || '',
       slots: Array.from({ length: 6 }, (_, i) => (les && les.slots && les.slots[i]) || null), seq: les ? les.seq : null, cur: null, otAck: !!(les && les.seq && les.seq > 4), prs: {}
     };
-    if (les) o.L.slots.forEach(x => { if (x) x.sets.forEach(s => { const p = o.prev[x.id]; }) });
+    frLoad(o.L, les, person);
+    hlLoad();
   } catch (e) { toast('수업일지를 열지 못했어요: ' + String((e && e.message) || e).slice(0, 60)); S.ls = { sid: null }; }
   if (S.ls && S.ls.sid === id) S.ls.loading = false;
   lsR();
@@ -120,7 +122,7 @@ async function lsPersonSave(p, patch) {
   const r = await sb.from('wlp_people').update(Object.assign({}, patch, { updated_at: new Date().toISOString() })).eq('id', p.id); if (r.error) toast('회원 정보를 저장하지 못했어요');
 }
 function lsBack() {
-  lsFlush(); const o = LS(); o.sid = null; o.L = null; o.pick = null; SC_().open = null; SC_().add = null; lsR(); window.scrollTo(0, 0);
+  lsFlush(); const o = LS(); o.sid = null; o.L = null; o.pick = null; o.fr = null; o.frText = ''; SC_().open = null; SC_().add = null; lsR(); window.scrollTo(0, 0);
 }
 
 /* ---------- 자동 저장 (끊기면 기기에 쌓아 두었다가 연결되면 저장) ---------- */
@@ -129,8 +131,10 @@ const lsQ = () => { try { return JSON.parse(localStorage.getItem(LSQ_KEY) || '{}
 const lsQSet = q => { try { localStorage.setItem(LSQ_KEY, JSON.stringify(q)) } catch (e) { } };
 function lsPayload() {
   const L = S.ls.L;
+  const note = frNote(L);   // 클래식 화면에서 고친 것을 줄에 합친 뒤 보내요
   return { schedule_id: L.sid, person_id: L.person && L.person.id, kind: L.kind, status: L.status, memo: L.memo, hw: L.hw, goal: L.goal, special: L.special, link_src: L.link_src,
-    slots: L.slots.map(x => x ? { id: x.id, name: x.name, feel: x.feel || null, pd: x.pd, se: x.se, sets: x.sets.map(s => ({ t: s.t, w: s.w, r: s.r, done: !!s.done, rpe: s.rpe == null ? null : s.rpe, vas: s.vas == null ? null : s.vas })) } : null) };
+    note, stars: L.stars || [], hw_check: L.hw_check || null,
+    slots: WLP_FREE.rowsToSlots(note.rows) };   // (SQL 9b 를 아직 안 돌렸을 때를 위한 예전 방식 — 클래식 칸만)
 }
 function lsState(st) {
   const o = LS(); o.state = st; const el = document.getElementById('lsState');
@@ -144,6 +148,7 @@ function lsSave(now) {
 }
 async function lsFlush() {
   clearTimeout(_lsT); const o = LS(); if (!o.L || !o.L.person) return;
+  frCommit();
   const p = lsPayload();
   if (DEMO || !sb) { (S.demoLessons = S.demoLessons || {})[p.schedule_id] = Object.assign({ id: 1 }, p); lsState('saved'); o.L.demoSaved = true; return }
   const q = lsQ(); q[p.schedule_id] = p; lsQSet(q);
@@ -155,7 +160,7 @@ async function lsSend(p) {
   const q = lsQ(); if (JSON.stringify(q[p.schedule_id]) === JSON.stringify(p)) delete q[p.schedule_id]; lsQSet(q);
   const o = LS(), d = r.data || {};
   if (o.L && o.L.sid === p.schedule_id) {
-    o.L.seq = d.seq; const prs = {}; (d.prs || []).forEach(x => (x.pr || []).forEach(k => { prs[x.slot_no + '.' + k.set_no] = k }));
+    o.L.seq = d.seq; const prs = {}; (d.prs || []).forEach(x => (x.pr || []).forEach(k => { prs[x.slot_no + '.' + k.set_no] = k; if (x.row_id) prs['r:' + x.row_id + '.' + k.set_no] = k }));
     const had = JSON.stringify(o.L.prs); o.L.prs = prs; if (JSON.stringify(prs) !== had && !(S._lsInputAt && Date.now() - S._lsInputAt < 4000)) lsR();
   }
   return d;
@@ -196,17 +201,19 @@ function vLesson() {
   else if (o.band && o.band.t === 'pick' || !p) band = lsPickBand();
   if (!p) return `<div class="wrap">${head}${band}${o.tour ? lsTour() : ''}</div>`;
   const ot5 = info.over && !L.otAck ? `<div class="card" style="background:#FEE2E2;border-color:#F5C2C2"><p class="h">OT 4회를 다 썼어요. 개인(PT) 회원으로 바꿀까요?</p><div class="row"><button class="btn" style="flex:1;min-height:48px" data-a="lsToPt">바꾸기</button><button class="btn ghost" style="flex:1;min-height:48px" data-a="lsOtKeep">그래도 기록하기</button></div></div>` : '';
-  const pain = L.slots.some(x => x && lsMaxVas(x) >= 4) ? `<div class="cue" style="background:#FEE2E2;color:#B91C1C;font-weight:800">통증 4 이상이 있어요. 통증 부위를 먼저 확인해요.</div>` : '';
-  const hasPrev = (o.hist || []).some(h => (h.slots || []).some(Boolean));
-  const body = L.slots.map((x, i) => vLsSlot(x, i)).join('');
-  const sheet = o.pick ? lsPickSheet() : '';
-  return `<div class="wrap" style="gap:10px">${head}${band}${ot5}${pain}
-  ${hasPrev && !L.slots.some(Boolean) ? `<button class="btn" style="min-height:52px;font-size:16px" data-a="lsCopyPrev">지난 수업 그대로</button>` : ''}
+  const pain = (L.mode === 'free' ? L.rows.some(r => r.type === 'ex' && frMaxVas(r) >= 4) : L.slots.some(x => x && lsMaxVas(x) >= 4)) ? `<div class="cue" style="background:#FEE2E2;color:#B91C1C;font-weight:800">통증 4 이상이 있어요. 통증 부위를 먼저 확인해요.</div>` : '';
+  const hasPrev = (o.hist || []).some(h => WLP_FREE.rowsOf(h).length);
+  const free = L.mode === 'free';
+  if (!free) frSync(L);
+  const body = free ? vFreeNote() : L.slots.map((x, i) => vLsSlot(x, i)).join('') + frClassicFree();
+  const sheet = (o.pick ? lsPickSheet() : '') + (o.fr ? frSheet() : '');
+  return `<div class="wrap" style="gap:10px">${head}${frSwitch(L)}${vHighlight()}${band}${ot5}${pain}
+  ${!free && hasPrev && !L.slots.some(Boolean) && !L.rows.length ? `<button class="btn" style="min-height:52px;font-size:16px" data-a="lsCopyPrev">지난 수업 그대로</button>` : ''}
   ${body}
-  <div class="card"><label class="l">메모</label><textarea data-ls="memo" placeholder="말로 써도 돼요 (키보드의 마이크)" style="font-size:15px">${lsEsc(L.memo)}</textarea>
-  <label class="l">과제</label><textarea data-ls="hw" style="font-size:15px">${lsEsc(L.hw)}</textarea>
-  <label class="l">다음 목표</label><textarea data-ls="goal" style="font-size:15px">${lsEsc(L.goal)}</textarea>
-  <label class="l">특이사항</label><textarea data-ls="special" style="font-size:15px">${lsEsc(L.special)}</textarea></div>
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><label class="l">메모</label>${hlFieldStar('memo')}</div><textarea data-ls="memo" placeholder="말로 써도 돼요 (키보드의 마이크)" style="font-size:15px">${lsEsc(L.memo)}</textarea>
+  <div class="row" style="justify-content:space-between;align-items:center"><label class="l">과제</label>${hlFieldStar('hw')}</div><textarea data-ls="hw" style="font-size:15px">${lsEsc(L.hw)}</textarea>
+  <div class="row" style="justify-content:space-between;align-items:center"><label class="l">다음 목표</label>${hlFieldStar('goal')}</div><textarea data-ls="goal" style="font-size:15px">${lsEsc(L.goal)}</textarea>
+  <div class="row" style="justify-content:space-between;align-items:center"><label class="l">특이사항</label>${hlFieldStar('special')}</div><textarea data-ls="special" style="font-size:15px">${lsEsc(L.special)}</textarea></div>
   <button class="btn" style="min-height:56px;font-size:17px;background:var(--ok)" data-a="lsDone">${L.status === '완료' ? '수업 완료됨 ✓ (다시 저장)' : '수업 완료'}</button>
   <button class="link" style="align-self:center;font-size:12px" data-a="lsTour">사용법 다시 보기</button>${sheet}${o.tour ? lsTour() : ''}
   ${S.tr && S.tr.win ? winPop(S.tr.win) : ''}</div>`;
@@ -217,10 +224,10 @@ function vLsSlot(x, i) {
   const ex = WLP_EX[x.id] || {}, col = WLP_PC[ex.part] || '#888', open = L.cur === i;
   const sum = x.sets.filter(s => s.done).map(s => (s.w != null ? s.w : '') + '×' + (s.r != null ? s.r : '')).join('  ') || '아직 기록 전';
   const hd = `<div class="row" style="justify-content:space-between;min-height:48px"><button style="flex:1;text-align:left;background:none;border:0;padding:0;min-height:48px" data-a="lsOpenEx" data-v="${i}"><b style="font-size:16px"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:${col};margin-right:6px"></span>${lsEsc(x.name || ex.name)}</b>${open ? '' : `<br><span class="sub" style="font-size:12px">${lsEsc(sum)}${x.feel ? ' · ' + x.feel : ''}</span>`}</button>
-    <button class="link" style="min-width:48px;min-height:48px;text-decoration:none;font-size:18px" data-a="lsDelEx" data-v="${i}" aria-label="운동 지우기">✕</button></div>`;
+    ${x.rid ? `<button class="frib${frStarred(L, x.rid) ? ' on' : ''}" data-a="hlStarSlot" data-v="${i}" aria-label="별표">${frIc('star', frStarred(L, x.rid))}</button>` : ''}<button class="link" style="min-width:48px;min-height:48px;text-decoration:none;font-size:18px" data-a="lsDelEx" data-v="${i}" aria-label="운동 지우기">✕</button></div>`;
   if (!open) return `<div class="card" style="padding:8px 14px;gap:0">${hd}</div>`;
   const rows = x.sets.map((s, j) => {
-    const pr = L.prs[(i + 1) + '.' + (j + 1)], xo = L.sx === i + '.' + j, tcls = s.t === 'W' ? 'W' : s.t === 'F' ? 'SL' : 'M';
+    const pr = (x.rid && L.prs['r:' + x.rid + '.' + (j + 1)]) || L.prs[(i + 1) + '.' + (j + 1)], xo = L.sx === i + '.' + j, tcls = s.t === 'W' ? 'W' : s.t === 'F' ? 'SL' : 'M';
     return `<div class="lsr"><button class="tb ${tcls}" style="min-height:48px;font-size:12px" data-a="lsT" data-v="${i}.${j}">${LS_TLAB[s.t] || '본'}</button>
       <input class="sin lsn" data-ls="w" data-i="${i}" data-j="${j}" type="text" inputmode="decimal" placeholder="${s.pw != null ? s.pw : 'kg'}" value="${s.w != null ? s.w : ''}" aria-label="무게">
       <input class="sin lsn" data-ls="r" data-i="${i}" data-j="${j}" type="text" inputmode="numeric" placeholder="${s.pr != null ? s.pr : '회'}" value="${s.r != null ? s.r : ''}" aria-label="횟수">
@@ -310,8 +317,11 @@ const LS_A = {
     L.slots[i] = lsFresh({ id: e.id, name: e.name, sets: lsSetsFrom(o.prev[e.id]) }); L.cur = i; o.pick = null; lsSave(true); lsR();
   },
   lsCopyPrev: () => {
-    const o = LS(), L = o.L, h = (o.hist || []).find(x => (x.slots || []).some(Boolean)); if (!h) return;
-    h.slots.filter(Boolean).slice(0, 6).forEach((x, i) => { L.slots[i] = lsFresh({ id: x.id, name: x.name, sets: lsSetsFrom(x.sets) }) }); L.cur = 0; lsSave(true); lsR();
+    const o = LS(), L = o.L, h = (o.hist || []).find(x => WLP_FREE.rowsOf(x).length); if (!h) return;
+    frSync(L);   // 지난 수업의 줄을 그대로 가져오되 세트는 회색(아직 안 함)으로 — 같으면 눌러서 확인만 해요
+    const rows = WLP_FREE.rowsOf(h).map(r => r.type === 'text' ? { id: WLP_FREE.newId(), type: 'text', text: r.text } : Object.assign(JSON.parse(JSON.stringify(r)), { id: WLP_FREE.newId(), feel: null, pd: null, se: null,
+      sets: (r.sets || []).map(s => Object.assign({}, s, { done: false, ghost: true, rpe: null, vas: null })) }));
+    L.rows = L.rows.concat(rows).slice(0, 40); frRebuild(L); if (L.mode !== 'free') L.cur = 0; lsSave(true); lsR();
   },
   lsOpenEx: (b, v) => { const L = LS().L; L.cur = L.cur === +v ? null : +v; L.sx = null; lsR() },
   lsDelEx: (b, v) => {
@@ -338,7 +348,7 @@ const LS_A = {
   lsToPt: async () => { const o = LS(), L = o.L; L.kind = 'PT'; L.otAck = true; await lsPersonSave(L.person, { kind: 'PT' }); if (/OT/.test(o.item.kind) && typeof schWrite === 'function') { await schWrite({ id: o.item.id, kind: 'PT', ot_id: null, status: o.item.status }, o.item) } lsSave(true); lsR(); toast('개인(PT) 회원으로 바꿨어요') },
   lsOtKeep: () => { const o = LS(), L = o.L; L.otAck = true; if (!/OT 4회 초과/.test(L.special)) L.special = (L.special ? L.special + '\n' : '') + '[OT 4회 초과 기록]'; lsSave(true); lsR() },
   lsDone: async () => {
-    const o = LS(), L = o.L; if (!L.slots.some(x => x && lsAnyDone(x)) && !confirm('기록된 세트가 없어요. 그래도 수업 완료로 할까요?')) return;
+    const o = LS(), L = o.L; if (!frAnyDone(L) && !confirm('기록된 세트가 없어요. 그래도 수업 완료로 할까요?')) return;
     L.status = '완료'; o.item.status = '완료'; lsSave(true);
     if (o.item.ot_id && /OT/.test(o.item.kind) && typeof schOtDone === 'function') schOtDone(o.item);
     if (!DEMO && sb) { try { await lsFlush() } catch (e) { } }
@@ -352,7 +362,7 @@ async function lsAfterLink(p) {
   const o = LS(), L = o.L; L.person = p; L.link_src = 'manual'; o.band = null;
   if (!/OT/.test(o.item.kind)) L.kind = p.kind || 'PT';
   try { o.hist = await lsLoadHist(p.id, L.sid); o.prev = lsPrevMap(o.hist) } catch (e) { o.hist = []; o.prev = {} }
-  lsSave(true); lsR();
+  lsSave(true); hlLoad(); lsR();
 }
 
 /* ---------- 스타일 ---------- */

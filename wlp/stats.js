@@ -71,6 +71,7 @@ function vStats(scope, staffList) {
   return head + `<div class="stg">${k(stNum(d.lessons), '완료한 수업')}${k(stNum(d.people), '수업한 회원')}${k(stNum(sch.noshow), '노쇼', sch.noshow > 0)}${k(stNum(sch.cancel), '취소')}
     ${k(stNum(d.per_person), '회원 1명당 수업')}${k(stNum(d.ot_to_pt), 'OT 후 개인(PT) 전환')}${k(stNum(d.pr_count), '기록 돌파 (PR)')}${k(stPct(d.pain_ratio), '통증 4 이상 세트', d.pain_ratio > 10)}${k(stPct(d.flow_ratio), '몰입 비율')}</div>
   <div class="card" style="display:flex;flex-direction:column;gap:6px"><p class="h" style="margin:0;font-size:14px;font-weight:800">운동 느낌</p><div class="stg" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['좋아요', '좋아요'], ['무난해요', '무난해요'], ['꺼려져요', '꺼려져요']].map(q => `<div class="stk"><b>${stPct(fp(q[0]))}</b><span>${q[1]} (${f[q[0]] || 0})</span></div>`).join('')}</div></div>
+  ${d.by_note ? `<div class="card" style="display:flex;flex-direction:column;gap:6px"><p class="h" style="margin:0;font-size:14px;font-weight:800">노트·별표·과제</p><div class="stg">${k(stNum(d.by_note.classic), '클래식 노트 수업')}${k(stNum(d.by_note.free), '프리 노트 수업')}${k(stPct(d.star_ratio), '☆ 찍은 수업')}${d.hw_check ? k((d.hw_check.done || 0) + ' / ' + ((d.hw_check.done || 0) + (d.hw_check.fail || 0)), '과제 했어요') : ''}</div></div>` : ''}
   ${stages.length ? `<div class="card"><p class="h" style="margin:0 0 4px;font-size:14px;font-weight:800">판정 여정별</p><table class="stt"><tr><th>여정</th><th>수업</th><th>회원</th></tr>${stages.map(g => `<tr><td>${stEsc(stJNM[g] || g)}</td><td>${d.by_stage[g].lessons}</td><td>${d.by_stage[g].people}</td></tr>`).join('')}</table></div>` : ''}
   <button class="btn" style="min-height:52px;font-size:15px" data-a="stCsv">${o.csvBusy ? '만드는 중…' : '엑셀로 내보내기 (CSV)'}</button>
   <p class="sub" style="font-size:11px">완료한 수업만 셈해요. 노쇼·취소는 스케줄 기준이에요. 숫자는 반올림했어요.</p>`;
@@ -85,14 +86,15 @@ const ST_A = {
   stCsv: async () => {
     const o = STS(), r = stRange(); if (o.csvBusy) return; o.csvBusy = true; render();
     try {
-      let rows;
+      let rows, wide = false;
       if (DEMO || !sb) rows = WLP_CALC.csvRowsFrom({ lessons: stDemoLessons(), from: r.from, to: r.to, nameOf: id => stDemoNames[id] });
       else {
         const staff = o.scope === 'me' ? (S.uid || (typeof schMe === 'function' ? schMe() : null)) : (o.staff || null);
-        const q = await sb.rpc('wlp_stats_rows', { p_from: r.from, p_to: r.to, p_staff: staff }); if (q.error) throw q.error;
-        rows = (q.data || []).map(x => [x.day, x.start_min != null ? String(Math.floor(x.start_min / 60)).padStart(2, '0') + ':' + String(x.start_min % 60).padStart(2, '0') : '', x.person, x.kind, x.seq, x.status, x.ex_name, x.feel, x.pd, x.se, x.zone, x.sets_done, x.volume, x.top_w, x.top_r, x.e1rm, x.avg_rpe, x.max_vas, x.pr]);
+        let q = await sb.rpc('wlp_stats_rows2', { p_from: r.from, p_to: r.to, p_staff: staff }); wide = !q.error;
+        if (q.error) q = await sb.rpc('wlp_stats_rows', { p_from: r.from, p_to: r.to, p_staff: staff }); if (q.error) throw q.error;
+        rows = (q.data || []).map(x => [x.day, x.start_min != null ? String(Math.floor(x.start_min / 60)).padStart(2, '0') + ':' + String(x.start_min % 60).padStart(2, '0') : '', x.person, x.kind, x.seq, x.status, x.ex_name, x.feel, x.pd, x.se, x.zone, x.sets_done, x.volume, x.top_w, x.top_r, x.e1rm, x.avg_rpe, x.max_vas, x.pr].concat(wide ? [x.qty_unit, x.total_qty, x.top_qty, x.load_unit, x.top_load, x.load_text] : []));
       }
-      const blob = new Blob([WLP_CALC.toCsv(rows)], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
+      const blob = new Blob([WLP_CALC.toCsv(rows, wide)], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = 'WLP-수업통계-' + r.from + '~' + r.to + '.csv'; document.body.appendChild(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 1500);
       if (typeof toast === 'function') toast(rows.length + '줄을 내보냈어요');
