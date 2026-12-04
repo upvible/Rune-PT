@@ -2,6 +2,8 @@
 import { DAY, KST, pad, ym, hm, mdw, dayStart, monthRange, esc, parseICS, instances, countAllDay, parseCSV } from './lib/core.mjs';
 import { CATS, CATN, PAID, NOISE, resolveAll, buildGroups, buildClusters, clusterPatch, clusterKeepBoth, setAlias, mergeWarning, similarTitleSets } from './lib/classify.mjs';
 import { analyze } from './lib/sensors.mjs';
+import { readXlsx } from './lib/xlsx.mjs';
+import { BUCKETS, ALERT_TEXT, pickSheet, findHeader, guessCols, parseMembers, forecast, addMonths, fmt1, renewCSV, snapshot } from './lib/renew.mjs';
 import { computeAll, isOTOnly, suggestShift, levelLabel, ST_NAME, nextLabel, summaryCSV, carryCSV, pureCSV, reportText, updatedListCSV, importReport, guessColumns, fillOpening } from './lib/settle.mjs';
 import { emptyDB, emptyMonth, exportJSON, importJSON, localAdapter, serverAdapter, createPersist, isEmptyDB } from './lib/store.mjs';
 import { weekGridHTML, monthGridHTML, weekStart } from './ui/calendar.mjs';
@@ -435,9 +437,63 @@ async function importDB(file) {
   note('기록을 가져왔어요'); if (S.month) render();
 }
 
+/* ---------- 재등록 예상 ---------- */
+const R = { open: false, src: 'file', sheets: null, si: 0, cols: null, fname: '', base: addMonths(ym(Date.now() + KST), -1), q: '', fc: [] };
+function renewHist() { const h = {}; Object.entries(DB.months).forEach(([m, v]) => { if (v && v.used) h[m] = v.used; }); return h; }
+function renewBuild() {
+  let list = [];
+  if (R.src === 'calc') list = S.calc.filter(r => r.n || r.list.length).map(r => ({ name: r.name, reg: r.closeReg, svc: r.closeSvc, used: r.settle + r.c.sv + r.c.nsSV, memo: r.m.memo || '' }));
+  else if (R.sheets) { const rows = R.sheets[R.si].rows; if (findHeader(rows) >= 0 && R.cols) list = parseMembers(rows, R.cols); }
+  R.fc = forecast(list, R.base, renewHist());
+}
+const rnSel = (id, label, cols, cur, none) => { const h = R.sheets[R.si].rows[findHeader(R.sheets[R.si].rows)] || []; return '<label class="v">' + label + '<select id="' + id + '">' + (none ? '<option value="-1">자동</option>' : '') + h.map((v, i) => v === '' ? '' : '<option value="' + i + '"' + (i === cur ? ' selected' : '') + '>' + esc(v) + '</option>').join('') + '</select></label>'; };
+function drawRenew() {
+  const box = $('renew'); box.hidden = !R.open; if (!R.open) return;
+  renewBuild();
+  let h = '<div class="bar" style="margin-bottom:10px;gap:8px"><h2 style="margin:0">재등록 예상</h2><span class="sp"></span>'
+    + '<label class="drop" style="padding:6px 12px" for="rn-file"><input id="rn-file" type="file" accept=".xlsx,.csv,text/csv" hidden><span>' + ic('file') + esc(R.src === 'file' && R.fname ? R.fname : '정산표 불러오기') + '</span></label>'
+    + (S.calc.length ? '<button type="button" class="sm' + (R.src === 'calc' ? ' pri' : '') + '" id="btn-rn-calc">정산 결과로 보기</button>' : '')
+    + '<label class="v">기준 월<input type="month" id="rn-month" value="' + R.base + '"></label>'
+    + '<input type="search" id="rn-q" value="' + esc(R.q) + '" style="width:150px" aria-label="이름 검색" placeholder="이름 검색">'
+    + '<button type="button" class="sm" id="btn-rn-save"' + (R.fc.length ? '' : ' disabled') + '>' + ic('drive', 14) + '소진 기록 저장</button>'
+    + '<button type="button" class="sm" id="btn-rn-csv"' + (R.fc.length ? '' : ' disabled') + '>' + ic('download', 14) + 'CSV</button></div>';
+  if (R.src === 'file' && R.sheets) {
+    h += '<details style="margin-bottom:10px"><summary>' + ic('sliders', 14) + '열 선택</summary><div class="bar" style="gap:8px;margin-top:8px">'
+      + (R.sheets.length > 1 ? '<label class="v">시트<select id="rn-sheet">' + R.sheets.map((sh, i) => '<option value="' + i + '"' + (i === R.si ? ' selected' : '') + '>' + esc(sh.name) + '</option>').join('') + '</select></label>' : '')
+      + rnSel('rn-c-name', '회원', 0, R.cols.name) + rnSel('rn-c-reg', '정규 잔여', 0, R.cols.reg) + rnSel('rn-c-svc', '서비스 잔여', 0, R.cols.svc, 1) + rnSel('rn-c-used', '월 소진', 0, R.cols.used, 1) + '</div></details>';
+  }
+  if (!R.fc.length) { box.innerHTML = h + '<span class="muted">회원이 없어요</span>'; return; }
+  const alerts = R.fc.filter(r => r.alert).length;
+  h += '<div class="bar" style="gap:6px;margin-bottom:8px">' + BUCKETS.map(([k, l]) => { const n = R.fc.filter(r => r.bucket === k).length; return n ? '<span class="badge ' + (k === 'now' ? 'c-bad' : k === 'm1' ? 'c-warn' : k === 'm2' ? 'c-ot' : 'c-other') + '">' + l + ' ' + n + '</span>' : ''; }).join('')
+    + (alerts ? '<span class="badge c-warn">' + ic('alert', 12) + ' 중간점검 ' + alerts + '</span>' : '') + '</div>';
+  BUCKETS.forEach(([k, l]) => {
+    const L = R.fc.filter(r => r.bucket === k); if (!L.length) return;
+    h += '<h3 style="margin:12px 0 6px">' + l + ' <span class="cnt2 ok">' + L.length + '</span></h3><div class="scroll"><table><thead><tr><th>회원</th><th>정규</th><th>서비스</th><th>수업권</th><th>월 소진</th><th>남은 개월</th><th class="l">알림</th></tr></thead><tbody>'
+      + L.map(r => '<tr data-rn="' + esc(r.name) + '"><td>' + esc(r.name) + '</td><td>' + (r.reg ?? '-') + (r.calc ? '*' : '') + '</td><td>' + (r.svc ?? '-') + '</td><td><b>' + (r.remain ?? '-') + '</b></td><td>' + fmt1(r.avg) + (r.months > 1 ? ' <span class="muted">(' + r.months + '개월)</span>' : '') + '</td><td>' + fmt1(r.monthsLeft) + '</td><td class="l">' + (r.alert ? '<span class="badge c-warn">' + ic('alert', 12) + ' ' + ALERT_TEXT + '</span>' : '') + '</td></tr>').join('')
+      + '</tbody></table></div>';
+  });
+  box.innerHTML = h; applyRenewFilter();
+}
+function applyRenewFilter() { const q = R.q.replace(/님/g, '').trim(); document.querySelectorAll('tr[data-rn]').forEach(tr => { tr.hidden = !!q && !tr.dataset.rn.includes(q); }); }
+function rnPickSheet(i) { R.si = i; const rows = R.sheets[i].rows, h = findHeader(rows); R.cols = h >= 0 ? guessCols(rows[h]) : { name: -1, reg: -1, svc: -1, used: -1, memo: -1 }; }
+async function loadRenewFile(f) {
+  try {
+    let sheets;
+    if (/\.csv$/i.test(f.name)) sheets = [{ name: f.name, rows: parseCSV(await f.text()) }];
+    else sheets = (await readXlsx(await f.arrayBuffer())).sheets;
+    const i = pickSheet(sheets); if (i == null) { note('회원 열이 있는 표를 찾지 못했어요', 1); return; }
+    R.sheets = sheets; R.fname = f.name; R.src = 'file'; rnPickSheet(i); note(''); drawRenew();
+  } catch (e) { note('파일을 읽지 못했어요', 1); }
+}
+function saveRenew() {
+  const mo = DB.months[R.base] || (DB.months[R.base] = emptyMonth()); Object.assign(mo, snapshot(R.fc));
+  persist.touch('m:' + R.base); note(R.base.replace('-', '년 ') + '월 소진 기록을 저장했어요');
+}
+
 /* ---------- 이벤트 ---------- */
 document.addEventListener('input', ev => {
   const t = ev.target;
+  if (t.id === 'rn-q') { R.q = t.value; applyRenewFilter(); return; }
   if (t.id === 'setq') { S.setQ = t.value; applySettleFilter(); return; }
   if (t.id === 'sq') { S.sq = t.value; S.sSel = null; S.swk = null; drawSearch(); return; }
   if (t.dataset.f && t.dataset.n && t.type !== 'checkbox') { const m = store().members; (m[t.dataset.n] || (m[t.dataset.n] = {}))[t.dataset.f] = t.value; touchM(); recalc(); updateCells(); }
@@ -449,6 +505,10 @@ document.addEventListener('change', ev => {
     if (k === 'nsDefaultDed') DB.cfg.nsDefaultDed = t.checked; else DB.cfg[k] = lines(t.value).map(x => (k === 'noshow' || k === 'cancel' || k === 'exclude') ? x.toLowerCase() : x);
     persist.touch('cfg'); if (S.month) render(); return;
   }
+  if (t.id === 'rn-file' && t.files[0]) { loadRenewFile(t.files[0]); t.value = ''; return; }
+  if (t.id === 'rn-month') { if (t.value) { R.base = t.value; drawRenew(); } return; }
+  if (t.id === 'rn-sheet') { rnPickSheet(+t.value); drawRenew(); return; }
+  if (/^rn-c-/.test(t.id)) { R.cols[t.id.slice(5)] = +t.value; drawRenew(); return; }
   if (t.id === 'sall') { S.sAll = t.checked; S.sSel = null; drawSearch(); return; }
   if (t.dataset.sname != null) { if (S.sSel) { S.sSel.has(t.dataset.sname) ? S.sSel.delete(t.dataset.sname) : S.sSel.add(t.dataset.sname); } drawSearch(); return; }
   if (t.dataset.g != null && t.dataset.k) {
@@ -480,6 +540,10 @@ document.addEventListener('click', async ev => {
   else if (b.id === 'btn-exp-db') download('타임세이버기록_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.json', exportJSON(DB), 'application/json;charset=utf-8');
   else if (b.id === 'btn-imp-db') $('dbfile').click();
   else if (d.tab) { S.tab = d.tab; render(); }
+  else if (b.id === 'btn-renew') { R.open = !R.open; if (R.open && !R.sheets && S.calc.length) { R.src = 'calc'; R.base = S.month; } drawRenew(); }
+  else if (b.id === 'btn-rn-calc') { R.src = 'calc'; if (S.month) R.base = S.month; drawRenew(); }
+  else if (b.id === 'btn-rn-save') saveRenew();
+  else if (b.id === 'btn-rn-csv') saveCSV('재등록예상_' + R.base + '.csv', renewCSV(R.fc));
   else if (b.id === 'btn-sim-ok') confirmSim();
   else if (b.id === 'btn-sim-off') { S.sensors = false; render(); }
   else if (b.id === 'btn-sim-on') { S.sensors = true; render(); }
@@ -560,6 +624,7 @@ document.addEventListener('keydown', ev => {
 
 /* ---------- 시작 ---------- */
 $('btn-cfg').innerHTML = ic('sliders') + '설정';
+$('btn-renew').innerHTML = ic('calendar') + '재등록 예상';
 $('btn-exp-db').innerHTML = ic('download') + '기록 내보내기';
 $('btn-imp-db').innerHTML = ic('upload') + '기록 가져오기';
 $('droptxt').innerHTML = ic('upload') + '.ics 파일 선택 또는 끌어놓기';

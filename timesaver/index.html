@@ -13,12 +13,14 @@
     <h1>타임세이버</h1>
     <span class="sp"></span>
     <span class="stat" id="stat"></span>
+    <button id="btn-renew" type="button"></button>
     <button id="btn-cfg" type="button"></button>
     <button id="btn-exp-db" type="button"></button>
     <button id="btn-imp-db" type="button"></button>
     <input id="dbfile" type="file" accept=".json,application/json" hidden>
   </header>
   <dialog id="cfgdlg"></dialog>
+  <section class="card" id="renew" hidden></section>
   <section class="card">
     <div class="bar">
       <label class="drop" id="drop" for="icsfile"><input id="icsfile" type="file" accept=".ics,text/calendar" hidden><span id="droptxt"></span></label>
