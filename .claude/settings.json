@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$CLAUDE_PROJECT_DIR/scripts/cycle.sh\" ] && \"$CLAUDE_PROJECT_DIR/scripts/cycle.sh\" brief || true"
+          }
+        ]
+      }
+    ]
+  }
+}
