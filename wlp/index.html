@@ -27,6 +27,8 @@
 <script src="./import.js"></script>
 <script src="./ptwizard-config.js"></script>
 <script src="./ptwizard-core.js"></script>
+<script src="./reot-config.js"></script>
+<script src="./reot-core.js"></script>
 <style>
 button,a,input,select{touch-action:manipulation}
 :root{--dk:#1C1712;--dk2:#25201A;--dk3:#3A2F23;--ln:#4A3F34;--dt:#F5EFE6;--dm:#B9AE9F;--dm2:#8F8476;--am:#F0B85C;
@@ -581,7 +583,8 @@ function vTrainer(){
   const t=S.tr;
   const head=`<div class="tbar"><div class="row" style="justify-content:space-between"><b style="font-size:15px">WLP 관리 · ${esc(S.staffName||'')} ${esc(S.title||'')}</b><span class="row" style="gap:12px"><button class="link" style="color:#E8E1D6" data-a="toMap">여정 지도 ▸</button><button class="link" style="color:#B9AE9F" data-a="logout">로그아웃</button></span></div>
   <div class="tabs"><button class="tab${t.tab==='ot'?' on':''}" data-a="trTab" data-v="ot">OT 배정${S.newCases?' '+S.newCases:''}</button><button class="tab${t.tab==='members'?' on':''}" data-a="trTab" data-v="members">회원</button><button class="tab${t.tab==='sched'?' on':''}" data-a="trTab" data-v="sched">스케줄</button><button class="tab${t.tab==='codes'?' on':''}" data-a="trTab" data-v="codes">OT/PT 마법사</button></div></div>`;
-  const links=`<div class="row"><a class="btn" style="flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none;background:var(--ok)" href="./pre.html">OT 마법사 · 가입 코드</a><a class="btn ghost" style="flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none" href="./ptwizard.html">피티 마법사</a></div>${S.role==='center'||!LEGACY?'<a class="btn ghost" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="./center.html">센터 화면</a>':''}`;
+  const wb='flex:1 1 220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;text-align:center;line-height:1.35;padding:10px 12px;min-height:88px',gd='font-size:13px;font-weight:400;opacity:.8',tg='font-size:13px;font-weight:700';
+  const links=`<div class="row" style="flex-wrap:wrap"><a class="btn" style="${wb};background:var(--ok)" href="./pre.html"><span>OT 마법사 · 가입 코드</span><span style="${gd}">회원의 운동이 처음이라면?</span><span style="${tg}">[센터 신규 회원은 여기로]</span></a><a class="btn ghost" style="${wb}" href="./ptwizard.html"><span>피티 마법사</span><span style="${gd}">피티 회원의 운동을 점검하려면?</span></a></div><div class="row"><a class="btn ghost" style="${wb}" href="./reot.html"><span>리오티 마법사</span><span style="${gd}">운동은 계속 혼자 했지만 점검하려면?</span><span style="${tg}">[센터 재등록 회원은 여기로]</span></a></div>${S.role==='center'||!LEGACY?'<a class="btn ghost" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="./center.html">센터 화면</a>':''}`;
   if(t.err)return head+`<div class="wrap"><div class="card"><p class="sub">${esc(t.err)}</p></div>${links}</div>`;
   if(!t.list)return head+`<div class="wrap"><p class="sub">불러오는 중…</p></div>`;
   if(t.tab==='codes')return head+(t.dx?vDx():vDxList(links));
@@ -600,12 +603,13 @@ function vTrainer(){
 }
 const IC_R='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';
 const IC_L='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
-const dxKind=x=>x.kind==='OT'?'OT':'PT '+x.round+'회';
+const dxKind=x=>x.kind==='OT'?'OT':x.kind==='RE'?'리오티'+(x.round>1?' '+x.round+'회':''):'PT '+x.round+'회';
+const dxTagCss=x=>x.kind==='OT'?'#E9F0FA;color:#1D4ED8':x.kind==='RE'?'#E7F3EE;color:#1F6F5C':'#FDECC8;color:#7C3D06';
 function vDxList(links){
-  const t=S.tr,all=t.dxl||[],f=t.dxf||'전체',list=all.filter(x=>f==='전체'||x.kind===f);
+  const t=S.tr,all=t.dxl||[],f=t.dxf||'전체',list=all.filter(x=>f==='전체'||(f==='리오티'?x.kind==='RE':f==='실기 대기'?(x.kind==='RE'&&x.status==='A'):x.kind===f));
   return `<div class="wrap">${links}<div class="card"><p class="h">내가 진단한 회원</p>
-  <div class="row wrapx">${['전체','OT','PT'].map(k=>`<button class="chip${f===k?' on':''}" data-a="dxF" data-v="${k}">${k}</button>`).join('')}</div>
-  ${t.dxErr?`<p class="sub">${esc(t.dxErr)}</p>`:list.length?list.map(x=>`<button class="mrow" data-a="dxOpen" data-v="${x.id}"><span><b>${esc(x.name)}</b> <span class="tag" style="background:${x.kind==='OT'?'#E9F0FA;color:#1D4ED8':'#FDECC8;color:#7C3D06'}">${dxKind(x)}</span><br><span class="sub">${dxDate(x.taken_at)} · ${esc((x.summary||{}).line||'-')}</span></span>${IC_R}</button>`).join(''):'<p class="sub">아직 진단한 회원이 없어요.</p>'}</div></div>`;
+  <div class="row wrapx">${['전체','OT','PT','리오티','실기 대기'].map(k=>`<button class="chip${f===k?' on':''}" data-a="dxF" data-v="${k}">${k}</button>`).join('')}</div>
+  ${t.dxErr?`<p class="sub">${esc(t.dxErr)}</p>`:list.length?list.map(x=>`<button class="mrow" data-a="dxOpen" data-v="${x.id}"><span><b>${esc(x.name)}</b> <span class="tag" style="background:${dxTagCss(x)}">${dxKind(x)}</span>${x.kind==='RE'&&x.status==='A'?' <span class="tag" style="background:#FDECEC;color:#B91C1C">실기 대기</span>':''}<br><span class="sub">${dxDate(x.taken_at)} · ${esc((x.summary||{}).line||'-')}</span></span>${IC_R}</button>`).join(''):'<p class="sub">아직 진단한 회원이 없어요.</p>'}</div></div>`;
 }
 function dxSpark(vals){
   if(vals.length<2)return '';
@@ -620,12 +624,15 @@ function vDx(){
   if(r.kind==='PT'){
     const a=r.answers||{},R=PTW.analyze(PTW.prune(a));
     body=`<div class="tabs" style="margin:0">${[['t','트레이너 카드'],['r','회원 리포트']].map(([k,l])=>`<button class="tab${d.t===k?' on':''}" style="background:${d.t===k?'var(--am)':'var(--tr)'}" data-a="dxTab" data-v="${k}">${l}</button>`).join('')}</div>`+(d.t==='r'?PTW.reportHTML(a,R):PTW.trainerHTML(a,R));
+  }else if(r.kind==='RE'){
+    const a=REOT.prune(r.answers||{}),R=REOT.analyze(a),m=d.t==='m';
+    body=`<style>${REOT.CSS}</style><p class="sub">${esc(REOT.statusLine(R))}</p>${r.status==='A'?`<div class="card"><p class="h">실기 대기</p><p class="sub">파트 A만 끝난 기록이에요.</p></div>`:''}<div class="tabs" style="margin:0">${[['t','트레이너 카드'],['m','회원과 함께 보기']].map(([k,l])=>`<button class="tab${(m?'m':'t')===k?' on':''}" style="background:${(m?'m':'t')===k?'var(--am)':'var(--tr)'}" data-a="dxTab" data-v="${k}">${l}</button>`).join('')}</div>`+(m?`<button class="btn ghost" style="width:100%" data-a="dxHide">${d.hide?'트레이너 메모 보이기':'트레이너 메모 숨기기'}</button>`+REOT.memberHTML(a,R,d.hide):REOT.trainerHTML(a,R))+(R.hasB?'':`<a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:10px" href="./reot.html?resume=${r.id}">실기 하기</a>`);
   }else body=`<div class="card"><p class="sub">${esc((r.summary||{}).line||'-')}</p></div>`;
   const hist=d.hist||[];
   const num=(x,k)=>{const v=(x.summary||{})[k];return v==null?'-':v};
   const hh=hist.length?`<div class="card"><p class="h">지난 진단 이력</p><div style="overflow-x:auto"><table class="ptw-t"><tr><td>날짜</td><td>구분</td><td>단계</td><td>대화</td><td>몰입</td><td>취향</td><td>혼자</td></tr>${hist.map(x=>`<tr data-a="dxOpen" data-v="${x.id}" style="cursor:pointer;${x.id===r.id?'font-weight:800;background:#FFF7E8':''}"><td>${dxDate(x.taken_at)}</td><td>${dxKind(x)}</td><td>${num(x,'est')}</td><td>${esc((x.summary||{}).talk_name||'-')}</td><td>${num(x,'T1')}</td><td>${num(x,'T2')}</td><td>${num(x,'T3')}</td></tr>`).join('')}</table></div>
    ${hist.length>1?`<div class="row wrapx" style="gap:14px">${[['T1','몰입'],['T2','취향'],['T3','혼자 해낼 힘']].map(([k,l])=>`<div><div class="sub">${l}</div>${dxSpark(hist.map(x=>(x.summary||{})[k]).filter(v=>v!=null))}</div>`).join('')}<div><div class="sub">단계</div>${dxSpark(hist.map(x=>((x.summary||{}).est-1)*25).filter(v=>!isNaN(v)))}</div></div>`:''}</div>`:'';
-  return `<div class="wrap"><style>${PTW.CSS}</style>${back}<div class="card"><p class="h">${esc(r.name)} <span class="tag" style="background:#FDECC8;color:#7C3D06">${dxKind(r)}</span></p><p class="sub">${dxDate(r.taken_at)} · 규칙 버전 ${esc(r.rules_version)}</p></div>${body}${hh}</div>`;
+  return `<div class="wrap"><style>${PTW.CSS}</style>${back}<div class="card"><p class="h">${esc(r.name)} <span class="tag" style="background:${dxTagCss(r)}">${dxKind(r)}</span></p><p class="sub">${dxDate(r.taken_at)} · 규칙 버전 ${esc(r.rules_version)}</p></div>${body}${hh}</div>`;
 }
 function vTrOt(){
   const t=S.tr,cs=t.cases||[],c=cs.find(x=>x.id===t.openCase);
@@ -787,6 +794,10 @@ document.addEventListener('click',async e=>{
     dxOpen:()=>openDx(+v),
     dxBack:()=>{S.tr.dx=null;render()},
     dxTab:()=>{S.tr.dx.t=v;render()},
+    dxHide:()=>{S.tr.dx.hide=!S.tr.dx.hide;render()},
+    addnote:async()=>{const d=S.tr.dx,r=d&&d.rec,t=val('rt-note').trim();if(!r||!t)return;
+      if(!DEMO){const x=await sb.rpc('wlp_re_add_note',{p_id:r.id,p_text:t});if(x.error){toast(sbErr(x.error));return}}
+      r.answers=Object.assign({},r.answers,{later:((r.answers||{}).later||[]).concat([{t,at:new Date().toISOString(),by:S.staffName||''}])});render()},
     trSel:()=>loadDetail(v),
     trBack:()=>{S.tr.sel=null;render()},
     trUi:()=>{const k=b.dataset.k;S.tr.ui[k]=isNaN(+v)?v:+v;render()},
