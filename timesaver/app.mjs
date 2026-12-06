@@ -379,14 +379,14 @@ function viewSettle() {
     + '<label><input type="checkbox" id="opt-ns" ' + (S.nsInPT ? 'checked' : '') + '> 차감 노쇼를 PT 정산에 포함</label><label><input type="checkbox" id="opt-rv" ' + (S.rvOnly ? 'checked' : '') + '> 검토 필요만</label><label><input type="checkbox" id="opt-hideot" ' + (S.hideOT ? 'checked' : '') + '> OT만 있는 회원 숨기기' + (hid ? ' (' + hid + ')' : '') + '</label><input type="search" id="setq" value="' + esc(S.setQ) + '" style="width:160px" aria-label="이름 검색" placeholder="이름 검색"></div>'
     + '<div class="scroll"><table><thead><tr><th>회원</th>' + (S.sim ? '<th>PT 시뮬</th>' : '') + '<th class="l">진행일</th><th>진행</th><th>PT 정산</th><th>OT</th><th>서비스</th><th>PT→서비스</th><th>노쇼</th><th>취소</th><th>월초 정규</th><th>월초 서비스</th><th>조정 정규(±)</th><th>조정 서비스(±)</th><th>월말 정규</th><th>월말 서비스</th><th>판정</th><th>확인</th><th class="l">특이사항</th></tr></thead><tbody>';
   vis.forEach(r => {
-    const N = esc(r.name), c = k => '<td data-c="' + k + '" data-n="' + N + '"></td>';
+    const N = esc(r.name), LB = { n: '진행', settle: 'PT 정산', ot: 'OT', sv: '서비스', ns: '노쇼', cancel: '취소', closeReg: '월말 정규', closeSvc: '월말 서비스' }, c = k => '<td data-c="' + k + '" data-n="' + N + '" data-l="' + LB[k] + '"></td>';
     const sim = r.similar.length ? ' <span class="badge c-warn">유사: ' + esc(r.similar.join(', ')) + '</span>' : '';
     const base = S.calcBase.find(x => x.name === r.name), sg = suggestShift(r);
-    const simTd = S.sim ? '<td data-c="simpt" data-n="' + N + '">' + (base ? simDiff(base.c.pt, r.c.pt) : '신규') + '</td>' : '';
-    h += '<tr data-row="' + N + '" class="' + (r.needReview ? 'review' : '') + '"><td>' + N + sim + '</td>' + simTd + '<td class="wrap2" style="min-width:190px;font-size:13px" data-c="dates" data-n="' + N + '"></td>'
-      + c('n') + c('settle') + c('ot') + c('sv') + '<td>' + inp(r, 'svShift') + (sg && !(+r.m.svShift) ? '<button type="button" class="sm" data-shift="' + N + '">' + sg + '회 전환</button>' : '') + '</td>' + c('ns') + c('cancel') + '<td>' + inp(r, 'openReg') + '</td><td>' + inp(r, 'openSvc') + '</td><td>' + inp(r, 'adjReg') + '</td><td>' + inp(r, 'adjSvc') + '</td>'
-      + c('closeReg') + c('closeSvc') + '<td data-c="lv" data-n="' + N + '"></td><td><input type="checkbox" data-n="' + N + '" data-f="ok" ' + (r.m.ok ? 'checked' : '') + ' aria-label="' + N + ' 확인"></td>'
-      + '<td><input type="text" class="memo" data-n="' + N + '" data-f="memo" value="' + esc(r.m.memo) + '" aria-label="' + N + ' 특이사항"></td></tr>';
+    const simTd = S.sim ? '<td data-c="simpt" data-n="' + N + '" data-l="PT 시뮬">' + (base ? simDiff(base.c.pt, r.c.pt) : '신규') + '</td>' : '';
+    h += '<tr data-row="' + N + '" class="' + (r.needReview ? 'review' : '') + '"><td>' + N + sim + '</td>' + simTd + '<td class="wrap2" style="min-width:190px;font-size:13px" data-c="dates" data-n="' + N + '" data-l="진행일"></td>'
+      + c('n') + c('settle') + c('ot') + c('sv') + '<td data-l="PT→서비스">' + inp(r, 'svShift') + (sg && !(+r.m.svShift) ? '<button type="button" class="sm" data-shift="' + N + '">' + sg + '회 전환</button>' : '') + '</td>' + c('ns') + c('cancel') + '<td data-l="월초 정규">' + inp(r, 'openReg') + '</td><td data-l="월초 서비스">' + inp(r, 'openSvc') + '</td><td data-l="조정 정규">' + inp(r, 'adjReg') + '</td><td data-l="조정 서비스">' + inp(r, 'adjSvc') + '</td>'
+      + c('closeReg') + c('closeSvc') + '<td data-c="lv" data-n="' + N + '" data-l="판정"></td><td data-l="확인"><input type="checkbox" data-n="' + N + '" data-f="ok" ' + (r.m.ok ? 'checked' : '') + ' aria-label="' + N + ' 확인"></td>'
+      + '<td data-l="특이사항"><input type="text" class="memo" data-n="' + N + '" data-f="memo" value="' + esc(r.m.memo) + '" aria-label="' + N + ' 특이사항"></td></tr>';
   });
   if (!vis.length) h += '<tr><td colspan="19" class="muted" style="text-align:center">표시할 회원이 없어요</td></tr>';
   return h + '</tbody></table></div></div><div class="card" id="export"></div>';

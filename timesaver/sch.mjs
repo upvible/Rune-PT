@@ -1,12 +1,14 @@
 // 스케줄러 화면: 월간·주간·일별 전환, 일정 수정, 룬PT·WLP 가져오기, 다른 선생님의 일일 스케줄(시간 블록만).
 // 저장은 lib/cellstore.mjs(브라우저/서버 어댑터)에 맡긴다. 이 파일은 화면과 이벤트만 다룬다.
-import { DAY, KST, WD, esc } from './lib/core.mjs';
-import { weekGridHTML, monthGridHTML, weekStart } from './ui/calendar.mjs';
+import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
+import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart } from './ui/calendar.mjs';
 import { KINDS, STATUSES, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
 
 const today = () => dayOf(Date.now() + KST);
+const mobile = () => typeof matchMedia === 'function' && matchMedia('(max-width:640px)').matches;
+const kindName = k => (KINDS.find(x => x[0] === k) || [k, k])[1];
 const SUB_TXT = { done: '제출됨', due: '곧 제출', wait: '입력 중 · 3시간 뒤 자동 제출' };
 const label = (mode, day) => {
   const d = new Date(dayMs(day));
@@ -43,6 +45,11 @@ export function createScheduler(ctx) {
     const base = dayMs(SC.day), V = own().map(view);
     if (SC.mode === 'month') {
       const d = new Date(base), rs = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), re = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
+      if (mobile()) {
+        const list = V.filter(e => e.start >= rs - 7 * DAY && e.start < re + 7 * DAY), ds = dayMs(SC.day), L = V.filter(e => e.start >= ds && e.start < ds + DAY).sort((a, b) => a.start - b.start);
+        return '<div class="scroll" style="padding:1px">' + monthDotsHTML({ rs, re, list, day: SC.day }) + '</div><div class="dlist"><div class="bar" style="margin:10px 2px 6px"><b>' + label('day', SC.day) + '</b><span class="muted">' + L.length + '건</span></div>'
+          + (L.length ? L.map(e => '<button type="button" class="li k-' + e.cat + (SC.sel === e.id ? ' sel' : '') + '" data-sel="' + esc(e.id) + '"><b>' + hm(e.start) + '–' + hm(e.end) + '</b><span>' + esc(e.title) + '</span><small>' + esc(kindName(e.cat)) + '</small></button>').join('') : '<span class="muted" style="margin:0 2px">일정이 없어요</span>') + '</div>';
+      }
       return '<div class="scroll" style="padding:1px">' + monthGridHTML({ rs, re, list: V.filter(e => e.start >= rs - 7 * DAY && e.start < re + 7 * DAY), sel: SC.sel }) + '</div>';
     }
     if (SC.mode === 'day') { const L = V.filter(e => e.start >= base && e.start < base + DAY); return '<div class="scroll">' + weekGridHTML({ wk: base, all: L, list: L, rs: base, re: base + DAY, sel: SC.sel, days: 1 }) + '</div>'; }
@@ -54,7 +61,7 @@ export function createScheduler(ctx) {
     const f = SC.form; if (!f) return '';
     const e = f.ev, ro = readOnly() ? ' disabled' : '', n = e.note || {};
     const sub = f.isNew ? '' : '<span class="sub ' + submitState(e, Date.now()) + '">' + SUB_TXT[submitState(e, Date.now())] + (e.rev > 1 ? ' · 수정 ' + (e.rev - 1) + '회' : '') + '</span>';
-    return '<div class="card" style="background:var(--bg)"><div class="bar" style="margin-bottom:8px"><b>' + (f.isNew ? '새 일정' : '일정') + '</b><span class="sp"></span>' + sub + '</div><div class="form">'
+    return '<button type="button" class="scrim" data-sch="close" aria-label="닫기"></button><div class="card sheet" style="background:var(--bg)"><div class="bar" style="margin-bottom:8px"><b>' + (f.isNew ? '새 일정' : '일정') + '</b><span class="sp"></span>' + sub + '</div><div class="form">'
       + '<label class="v">날짜<input type="date" id="sf-day" value="' + esc(e.day) + '"' + ro + '></label>'
       + '<label class="v">종류<select id="sf-kind"' + ro + '>' + opt(KINDS, e.kind) + '</select></label>'
       + '<label class="v">시작<input type="time" id="sf-start" value="' + hmOf(e.startMin) + '"' + ro + '></label>'
@@ -100,18 +107,19 @@ export function createScheduler(ctx) {
     const box = $('sch'); box.hidden = !SC.open; if (!SC.open) return;
     if (!SC.loaded) { box.innerHTML = '<span class="muted">불러오는 중</span>'; return; }
     const now = Date.now(), cnt = { done: 0, due: 0, wait: 0 }; own().forEach(e => cnt[submitState(e, now)]++);
-    let h = '<div class="bar" style="gap:8px;margin-bottom:10px"><h2 style="margin:0">스케줄러</h2>'
+    const ro = readOnly(), owner = SC.center && Object.keys(SC.staff).length ? '<label class="v own" style="flex-direction:row;align-items:center;gap:6px">선생님<select id="sch-owner"><option value="">내 셀</option>' + Object.entries(SC.staff).filter(([id]) => id !== (getSb() || {}).uid).map(([id, n]) => '<option value="' + id + '"' + (SC.viewOwner === id ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' : '';
+    const bBusy = cls => '<button type="button" class="' + cls + (SC.busyOn ? ' pri' : '') + '" data-sch="busy">' + ic('calendar', 14) + '선생님 스케줄</button>', bSettle = '<button type="button" class="pri" data-sch="settle">' + ic('check') + '정산에 사용</button>';
+    let h = '<div class="sch-top"><h2 style="margin:0">스케줄러</h2>'
       + '<div class="seg" role="group" aria-label="보기">' + [['month', '월'], ['week', '주'], ['day', '일']].map(([m, l]) => '<button type="button" data-sch="mode" data-m="' + m + '" class="' + (SC.mode === m ? 'on' : '') + '">' + l + '</button>').join('') + '</div>'
-      + '<button type="button" class="sm" data-sch="prev" aria-label="이전">‹</button><b style="min-width:110px;text-align:center">' + label(SC.mode, SC.day) + '</b><button type="button" class="sm" data-sch="next" aria-label="다음">›</button><button type="button" class="sm" data-sch="today">오늘</button>'
-      + (SC.center && Object.keys(SC.staff).length ? '<label class="v" style="flex-direction:row;align-items:center;gap:6px">선생님<select id="sch-owner"><option value="">내 셀</option>' + Object.entries(SC.staff).filter(([id]) => id !== (getSb() || {}).uid).map(([id, n]) => '<option value="' + id + '"' + (SC.viewOwner === id ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' : '')
-      + '<span class="sp"></span>'
-      + (readOnly() ? '' : '<button type="button" class="sm" data-sch="new">' + ic('upload', 14) + '새 일정</button><button type="button" class="sm" data-sch="imp">' + ic('download', 14) + '가져오기</button>')
-      + '<button type="button" class="sm' + (SC.busyOn ? ' pri' : '') + '" data-sch="busy">' + ic('calendar', 14) + '선생님 스케줄</button>'
-      + '<button type="button" class="pri" data-sch="settle">' + ic('check') + '정산에 사용</button></div>'
+      + '<div class="sch-nav"><button type="button" class="sm" data-sch="prev" aria-label="이전">‹</button><b class="lbl">' + label(SC.mode, SC.day) + '</b><button type="button" class="sm" data-sch="next" aria-label="다음">›</button><button type="button" class="sm" data-sch="today">오늘</button></div>'
+      + owner + '<span class="sp"></span>'
+      + '<div class="dsk">' + (ro ? '' : '<button type="button" class="sm" data-sch="new">' + ic('plus', 14) + '새 일정</button><button type="button" class="sm" data-sch="imp">' + ic('download', 14) + '가져오기</button>') + bBusy('sm') + bSettle + '</div>'
+      + '<details class="menu mob"><summary aria-label="더 보기">' + ic('more', 18) + '</summary><div class="menu-p">' + (ro ? '' : '<button type="button" data-sch="imp">' + ic('download', 14) + '가져오기</button>') + bBusy('') + bSettle + '</div></details></div>'
       + '<div class="bar" style="gap:6px;margin-bottom:8px"><span class="badge c-pt">일정 ' + own().length + '</span><span class="badge c-warn">입력 중 ' + (cnt.wait + cnt.due) + '</span><span class="badge c-sv">제출됨 ' + cnt.done + '</span>'
       + '<span class="muted">' + (SC.store.kind === 'server' ? '공통 셀(서버)' : '이 기기에만 저장') + '</span></div>'
       + (SC.err ? '<div class="msg warn" style="margin-bottom:8px">' + ic('alert') + '<span>' + esc(SC.err) + '</span></div>' : '')
-      + '<div class="wk-wrap"><div>' + calendar() + suggestHTML() + '</div><div class="wk-p">' + importHTML() + formHTML() + busyHTML() + '</div></div>';
+      + '<div class="wk-wrap"><div>' + calendar() + suggestHTML() + '</div><div class="wk-p">' + importHTML() + formHTML() + busyHTML() + '</div></div>'
+      + (!ro && !SC.form ? '<button type="button" class="fab" data-sch="new" aria-label="새 일정">' + ic('plus', 24) + '</button>' : '');
     box.innerHTML = h;
   }
 
@@ -171,7 +179,7 @@ export function createScheduler(ctx) {
     else if (a === 'prev') { step(-1); draw(); if (SC.busyOn) { await loadBusy(); draw(); } }
     else if (a === 'next') { step(1); draw(); if (SC.busyOn) { await loadBusy(); draw(); } }
     else if (a === 'today') { SC.day = today(); draw(); if (SC.busyOn) { await loadBusy(); draw(); } }
-    else if (a === 'new') { openForm(newEvent({ day: SC.mode === 'month' ? today() : SC.day, startMin: 540 }), true); draw(); }
+    else if (a === 'new') { openForm(newEvent({ day: SC.mode === 'month' && !mobile() ? today() : SC.day, startMin: 540 }), true); draw(); }
     else if (a === 'save') await save();
     else if (a === 'del') { const f = SC.form; if (f && window.confirm('이 일정을 지울까요?')) { try { await SC.store.remove(f.ev.id); await reload(); SC.form = null; SC.sel = null; note('지웠어요'); } catch (e) { note('지우지 못했어요', 1); } draw(); } }
     else if (a === 'close') { SC.form = null; SC.sel = null; draw(); }
@@ -188,7 +196,7 @@ export function createScheduler(ctx) {
     }
     return true;
   }
-  async function dayClick(el) { const day = el.dataset.day; if (!day) return false; SC.day = day; SC.mode = 'day'; draw(); if (SC.busyOn) { await loadBusy(); draw(); } return true; }
+  async function dayClick(el) { const day = el.dataset.day; if (!day) return false; SC.day = day; if (!(SC.mode === 'month' && mobile())) SC.mode = 'day'; SC.form = null; SC.sel = null; draw(); if (SC.busyOn) { await loadBusy(); draw(); } return true; }
   async function change(t) {
     if (t.id === 'sch-owner') {
       SC.viewOwner = t.value || null; SC.form = null; SC.sel = null;
@@ -197,6 +205,7 @@ export function createScheduler(ctx) {
     }
     return false;
   }
+  if (typeof matchMedia === 'function') { let was = mobile(); matchMedia('(max-width:640px)').addEventListener('change', () => { if (was !== mobile()) { was = mobile(); draw(); } }); }
   async function openPanel() { SC.open = !SC.open; if (SC.open && !SC.loaded) { draw(); await ensure(); } draw(); }
   return { SC, draw, click, dayClick, change, openPanel, ensure, events: own };
 }
