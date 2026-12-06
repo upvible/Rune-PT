@@ -61,17 +61,18 @@ export function createScheduler(ctx) {
     const f = SC.form; if (!f) return '';
     const e = f.ev, ro = readOnly() ? ' disabled' : '', n = e.note || {};
     const sub = f.isNew ? '' : '<span class="sub ' + submitState(e, Date.now()) + '">' + SUB_TXT[submitState(e, Date.now())] + (e.rev > 1 ? ' · 수정 ' + (e.rev - 1) + '회' : '') + '</span>';
-    return '<button type="button" class="scrim" data-sch="close" aria-label="닫기"></button><div class="card sheet" style="background:var(--bg)"><div class="bar" style="margin-bottom:8px"><b>' + (f.isNew ? '새 일정' : '일정') + '</b><span class="sp"></span>' + sub + '</div><div class="form">'
+    return '<button type="button" class="scrim" data-sch="close" aria-label="닫기"></button><div class="card sheet" style="background:var(--bg)"><div class="bar" style="margin-bottom:8px"><b>' + (f.isNew ? '새 일정' : esc(e.title || e.member || '일정')) + '</b><span class="sp"></span>' + sub + '</div><div class="form">'
+      + '<label class="v full">1. 수업 내용<textarea id="sf-memo" rows="4"' + ro + '>' + esc(n.memo || '') + '</textarea></label>'
+      + '<label class="v full">2. 과제<textarea id="sf-task" rows="3"' + ro + '>' + esc(n.task || '') + '</textarea></label>'
+      + '<label class="v full">3. 다음 도전<textarea id="sf-next" rows="3"' + ro + '>' + esc(n.next || '') + '</textarea></label></div>'
+      + '<details class="info"' + (f.isNew ? ' open' : '') + '><summary>일정 정보 · ' + esc(e.day.slice(5).replace('-', '/') + ' ' + hmOf(e.startMin) + '–' + hmOf(e.endMin === 1440 ? 1439 : e.endMin) + ' ' + kindName(e.kind)) + '</summary><div class="form" style="margin-top:8px">'
       + '<label class="v">날짜<input type="date" id="sf-day" value="' + esc(e.day) + '"' + ro + '></label>'
       + '<label class="v">종류<select id="sf-kind"' + ro + '>' + opt(KINDS, e.kind) + '</select></label>'
       + '<label class="v">시작<input type="time" id="sf-start" value="' + hmOf(e.startMin) + '"' + ro + '></label>'
       + '<label class="v">종료<input type="time" id="sf-end" value="' + hmOf(e.endMin === 1440 ? 1439 : e.endMin) + '"' + ro + '></label>'
       + '<label class="v">회원<input type="text" id="sf-member" list="dl-members" value="' + esc(e.member) + '"' + ro + '></label>'
       + '<label class="v">상태<select id="sf-status"' + ro + '>' + opt(STATUSES, e.status) + '</select></label>'
-      + '<label class="v full">제목<input type="text" id="sf-title" value="' + esc(e.title) + '"' + ro + '></label>'
-      + '<label class="v full">수업 내용<textarea id="sf-memo" rows="3"' + ro + '>' + esc(n.memo || '') + '</textarea></label>'
-      + '<label class="v">과제<textarea id="sf-task" rows="2"' + ro + '>' + esc(n.task || '') + '</textarea></label>'
-      + '<label class="v">다음 도전<textarea id="sf-next" rows="2"' + ro + '>' + esc(n.next || '') + '</textarea></label></div>'
+      + '<label class="v full">제목<input type="text" id="sf-title" value="' + esc(e.title) + '"' + ro + '></label></div></details>'
       + '<div class="bar" style="margin-top:10px;gap:8px">' + (readOnly() ? '' : '<button type="button" class="pri" data-sch="save">' + ic('check') + '저장</button>' + (f.isNew ? '' : '<button type="button" class="sm" data-sch="del">삭제</button>'))
       + '<button type="button" class="sm" data-sch="close">' + ic('x', 14) + '닫기</button></div></div>';
   }
