@@ -28,6 +28,7 @@ function schDemo(day) {
 }
 async function schLoad(all) {
   const sc = SC_();
+  if (!all && (sc.mode === 'week' || sc.mode === 'month')) { sc.rkey = null; render(); return }
   if (DEMO || !sb) { const d = schDemo(sc.day); sc.staff = d.staff; sc.items = all ? d.items : d.items.filter(x => x.staff_id === 'demo-tr'); sc.loaded = sc.day; render(); return }
   const q = sb.from('wlp_schedule').select('*').eq('day', sc.day).order('start_min');
   const [r, s] = await Promise.all([all ? q : q.eq('staff_id', schMe()), sb.rpc('wlp_sched_staff')]);
@@ -43,9 +44,54 @@ setInterval(() => { if (typeof S !== 'undefined' && S.sc && schOn()) { if (S.sc.
 function schOn() { return (S.scr === 'trainer' && S.tr && S.tr.tab === 'sched') || (S.tab === 'sched') }
 function schAll() { return S.tab === 'sched' }
 
+/* ---------- 선생님: 주·월 보기 (타임세이버에서 넣은 일정도 DB가 WLP 표로 복사해 주므로 여기서 같이 보여요) ---------- */
+const schDow = day => new Date(day + 'T00:00:00Z').getUTCDay();
+function schSpan(day, mode) {
+  if (mode === 'month') { const d = new Date(day + 'T00:00:00Z'), a = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)), b = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)); return [a.toISOString().slice(0, 10), b.toISOString().slice(0, 10)] }
+  const a = schAdd(day, -schDow(day)); return [a, schAdd(a, 6)];
+}
+function schModeBar() {
+  const sc = SC_(), m = sc.mode || 'day';
+  return `<div class="row" style="gap:6px">${[['day', '일'], ['week', '주'], ['month', '월']].map(([k, l]) => `<button class="chip${m === k ? ' on' : ''}" data-a="schMode" data-v="${k}">${l}</button>`).join('')}</div>`;
+}
+async function schLoadRange() {
+  const sc = SC_(), [a, b] = schSpan(sc.day, sc.mode), key = sc.mode + '|' + a;
+  if (DEMO || !sb) { let it = []; for (let d = a; d <= b; d = schAdd(d, 1)) it = it.concat(schDemo(d).items.filter(x => x.staff_id === 'demo-tr')); sc.ritems = it; sc.rkey = key; render(); return }
+  const r = await sb.from('wlp_schedule').select('*').eq('staff_id', schMe()).gte('day', a).lte('day', b).order('day').order('start_min').limit(1500);
+  if (r.error) { schToast(schErr(r.error)); return }
+  sc.ritems = r.data || []; sc.rkey = key; render();
+}
+function schRangeLater() { const sc = SC_(); if (sc.rloading) return; sc.rloading = true; setTimeout(() => schLoadRange().finally(() => { sc.rloading = false }), 0) }
+function vTrRange() {
+  const sc = SC_(), [a, b] = schSpan(sc.day, sc.mode), key = sc.mode + '|' + a, today = schToday();
+  if (sc.rkey !== key) { schRangeLater(); return `<div class="wrap" data-swipe="sch">${schModeBar()}<p class="sub">불러오는 중…</p></div>` }
+  const its = sc.ritems || [], isPT = x => ['PT', 'OT1', 'OT2'].includes(x.kind), done = k => its.filter(x => x.status === '완료' && (k === 'PT' ? x.kind === 'PT' : /OT/.test(x.kind))).length;
+  const inside = a <= today && today <= b, d0 = new Date(sc.day + 'T00:00:00Z');
+  const label = sc.mode === 'month' ? d0.getUTCFullYear() + '년 ' + (d0.getUTCMonth() + 1) + '월' : schLabel(a).replace(/ \(.\)/, '') + ' ~ ' + schLabel(b).replace(/ \(.\)/, '');
+  const head = `${schModeBar()}<div class="row" style="justify-content:space-between"><button class="btn ghost sm" data-a="schNav" data-v="-1">◀</button><div style="text-align:center"><b style="font-size:16px">${label}</b>${inside ? '<br><span class="sub">' + (sc.mode === 'month' ? '이번 달' : '이번 주') + '</span>' : '<br><button class="link" data-a="schToday">오늘로</button>'}</div><button class="btn ghost sm" data-a="schNav" data-v="1">▶</button></div>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${[['PT 완료', done('PT')], ['OT 완료', done('OT')]].map(k => `<div class="card" style="padding:8px;align-items:center;gap:0"><b style="font-size:20px">${k[1]}</b><span class="sub">${k[0]}</span></div>`).join('')}</div>`;
+  let body = '';
+  if (sc.mode === 'week') {
+    for (let d = a; d <= b; d = schAdd(d, 1)) {
+      const L = its.filter(x => x.day === d).sort((p, q) => p.start_min - q.start_min), live = L.filter(x => x.status !== '취소').length;
+      body += `<div class="card" style="padding:8px 10px;gap:4px${d === today ? ';border-color:var(--ac)' : ''}"><button class="link" data-a="schGoDay" data-v="${d}" style="text-align:left"><b>${schLabel(d)}</b> <span class="sub">${live ? live + '건' : '일정 없음'}</span></button>
+      ${L.map(x => `<div class="schi ${x.status}" style="display:flex;align-items:center;min-height:30px"><b style="color:${SCH_KC[x.kind]}">${x.kind}</b>&nbsp;${schHM(x.start_min)} ${schEsc(x.member_name || '')}</div>`).join('')}</div>`;
+    }
+  } else {
+    const lead = schDow(a), cells = [];
+    for (let i = 0; i < lead; i++) cells.push('<span></span>');
+    for (let d = a; d <= b; d = schAdd(d, 1)) {
+      const L = its.filter(x => x.day === d && x.status !== '취소'), pt = L.filter(isPT).length;
+      cells.push(`<button class="schd${d === today ? ' now' : ''}${d === sc.day ? ' sel' : ''}" data-a="schGoDay" data-v="${d}"><b>${+d.slice(8)}</b><span>${L.length ? L.length : ''}</span></button>`);
+    }
+    body = `<div class="schm">${'일월화수목금토'.split('').map(w => `<span class="sub" style="text-align:center">${w}</span>`).join('')}${cells.join('')}</div><p class="sub" style="text-align:center">날짜를 누르면 그날 스케줄로 가요</p>`;
+  }
+  return `<div class="wrap" data-swipe="sch" style="gap:10px">${head}${body}</div>`;
+}
+
 /* ---------- 선생님: 내 하루 ---------- */
 function vTrSched() {
-  const sc = SC_(); if (sc.loaded !== sc.day) { schLater(false); return '<div class="wrap"><p class="sub">불러오는 중…</p></div>' }
+  const sc = SC_(); if (sc.mode === 'week' || sc.mode === 'month') return vTrRange(); if (sc.loaded !== sc.day) { schLater(false); return '<div class="wrap"><p class="sub">불러오는 중…</p></div>' }
   sc.wasToday = sc.day === schToday();
   const me = sc.staff.find(s => s.user_id === schMe()) || {}, its = sc.items.filter(x => x.staff_id === schMe()), today = sc.day === schToday(), now = schNowMin();
   const cnt = k => its.filter(x => x.status === k).length, live = its.filter(x => x.status !== '취소');
@@ -59,7 +105,7 @@ function vTrSched() {
   let sheet = '';
   if (sc.add) sheet = schSheet(sc.add);
   else if (sc.open) { const x = its.find(i => i.id === sc.open); if (x) sheet = schSheet(x) }
-  return `<div class="wrap" style="gap:10px">
+  return `<div class="wrap" data-swipe="sch" style="gap:10px">${schModeBar()}
   <div class="row" style="justify-content:space-between"><button class="btn ghost sm" data-a="schDay" data-v="-1">◀</button><div style="text-align:center"><b style="font-size:16px">${schLabel(sc.day)}</b>${today ? '<br><span class="sub">오늘</span>' : `<br><button class="link" data-a="schToday">오늘로</button>`}</div><button class="btn ghost sm" data-a="schDay" data-v="1">▶</button></div>
   <div class="row" style="gap:6px;flex-wrap:wrap"><span class="sub" style="flex:1">${me.shift_from != null ? '근무 ' + schHM(me.shift_from) + '~' + schHM(me.shift_to) + (me.break_at != null ? ' · 휴게 ' + schHM(me.break_at) : '') : '근무시간 미설정'}</span><button class="link" data-a="schShiftMe">근무시간</button><input type="date" data-ch="schDate" value="${sc.day}" style="width:auto;min-height:34px"></div>
   ${sc.shiftEdit ? schShiftForm(me, false) : ''}
@@ -138,6 +184,14 @@ function vCenterSched() {
 const SCH_A = {
   schDay: (b, v) => schGo(schAdd(SC_().day, +v), schAll()),
   schToday: () => schGo(schToday(), schAll()),
+  schMode: (b, v) => { const sc = SC_(); sc.mode = v; sc.open = null; sc.add = null; sc.form = null; if (v === 'day') { sc.loaded = null } sc.rkey = null; render() },
+  schGoDay: (b, v) => { const sc = SC_(); sc.mode = 'day'; sc.loaded = null; schGo(v, false) },
+  schNav: (b, v) => {
+    const sc = SC_(), n = +v; sc.rkey = null;
+    if (sc.mode === 'month') { const d = new Date(sc.day + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n, 1); schGo(d.toISOString().slice(0, 10), false) }
+    else if (sc.mode === 'week') schGo(schAdd(sc.day, 7 * n), false);
+    else schGo(schAdd(sc.day, n), false)
+  },
   schRefresh: () => schLoad(true),
   schKf: (b, v) => { SC_().kf = v; render() },
   schShowAll: () => { SC_().showAll = !SC_().showAll; render() },
@@ -195,3 +249,13 @@ async function schOtDone(x) {
   if (!r.error) schToast('OT 현황도 ' + st + '로 바꿨어요');
 }
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.ch === 'schDate' && e.target.value) schGo(e.target.value, schAll()) });
+
+// 좌우로 밀면 이전·다음 (일: 하루, 주: 한 주, 월: 한 달)
+(function () {
+  let sx = null;
+  document.addEventListener('touchstart', e => { const t = e.target.closest && e.target.closest('[data-swipe="sch"]'); if (!t || e.touches.length !== 1 || e.target.closest('input,textarea,select')) { sx = null; return } sx = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (!sx) return; const t = e.changedTouches[0], dx = t.clientX - sx.x, dy = t.clientY - sx.y, ok = Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy) && Date.now() - sx.t < 700; sx = null;
+    const sc = typeof S !== 'undefined' && S.sc; if (!ok || !sc || sc.add || sc.open) return; SCH_A.schNav(null, dx < 0 ? 1 : -1);
+  }, { passive: true });
+})();
