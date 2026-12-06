@@ -40,6 +40,19 @@ export function createScheduler(ctx) {
   }
   async function reload() { SC.events = await SC.store.all(); }
 
+  // 보고 있는 기간(월·주·일)의 완료된 PT·OT 수
+  function summary() {
+    const base = dayMs(SC.day), t = dayMs(today());
+    let from, to, label;
+    if (SC.mode === 'month') { const d = new Date(base); from = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); to = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); label = t >= from && t < to ? '이번 달' : (d.getUTCMonth() + 1) + '월'; }
+    else if (SC.mode === 'week') { from = weekStart(base); to = from + 7 * DAY; label = t >= from && t < to ? '이번 주' : label0(from) + ' 주'; }
+    else { from = base; to = base + DAY; label = base === t ? '오늘' : label0(base); }
+    let pt = 0, ot = 0;
+    own().forEach(e => { const b = dayMs(e.day); if (b < from || b >= to || e.status !== 'done') return; if (e.kind === 'pt') pt++; else if (e.kind === 'ot') ot++; });
+    return { label, pt, ot };
+  }
+  const label0 = ms => { const d = new Date(ms); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
+
   /* ---------- 그리기 ---------- */
   function calendar() {
     const base = dayMs(SC.day), V = own().map(view);
@@ -106,7 +119,7 @@ export function createScheduler(ctx) {
   function draw() {
     const box = $('sch'); box.hidden = !SC.open; if (!SC.open) return;
     if (!SC.loaded) { box.innerHTML = '<span class="muted">불러오는 중</span>'; return; }
-    const now = Date.now(), cnt = { done: 0, due: 0, wait: 0 }; own().forEach(e => cnt[submitState(e, now)]++);
+    const sum = summary();
     const ro = readOnly(), owner = SC.center && Object.keys(SC.staff).length ? '<label class="v own" style="flex-direction:row;align-items:center;gap:6px">선생님<select id="sch-owner"><option value="">내 셀</option>' + Object.entries(SC.staff).filter(([id]) => id !== (getSb() || {}).uid).map(([id, n]) => '<option value="' + id + '"' + (SC.viewOwner === id ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' : '';
     const bBusy = cls => '<button type="button" class="' + cls + (SC.busyOn ? ' pri' : '') + '" data-sch="busy">' + ic('calendar', 14) + '선생님 스케줄</button>', bSettle = '<button type="button" class="pri" data-sch="settle">' + ic('check') + '정산에 사용</button>';
     let h = '<div class="sch-top"><h2 style="margin:0">스케줄러</h2>'
@@ -115,7 +128,7 @@ export function createScheduler(ctx) {
       + owner + '<span class="sp"></span>'
       + '<div class="dsk">' + (ro ? '' : '<button type="button" class="sm" data-sch="new">' + ic('plus', 14) + '새 일정</button><button type="button" class="sm" data-sch="imp">' + ic('download', 14) + '가져오기</button>') + bBusy('sm') + bSettle + '</div>'
       + '<details class="menu mob"><summary aria-label="더 보기">' + ic('more', 18) + '</summary><div class="menu-p">' + (ro ? '' : '<button type="button" data-sch="imp">' + ic('download', 14) + '가져오기</button>') + bBusy('') + bSettle + '</div></details></div>'
-      + '<div class="bar" style="gap:6px;margin-bottom:8px"><span class="badge c-pt">일정 ' + own().length + '</span><span class="badge c-warn">입력 중 ' + (cnt.wait + cnt.due) + '</span><span class="badge c-sv">제출됨 ' + cnt.done + '</span>'
+      + '<div class="bar" style="gap:6px;margin-bottom:8px"><b>' + sum.label + '</b><span class="badge c-pt">PT 완료 ' + sum.pt + '</span><span class="badge c-ot">OT 완료 ' + sum.ot + '</span>'
       + '<span class="muted">' + (SC.store.kind === 'server' ? '공통 셀(서버)' : '이 기기에만 저장') + '</span></div>'
       + (SC.err ? '<div class="msg warn" style="margin-bottom:8px">' + ic('alert') + '<span>' + esc(SC.err) + '</span></div>' : '')
       + '<div class="wk-wrap"><div>' + calendar() + suggestHTML() + '</div><div class="wk-p">' + importHTML() + formHTML() + busyHTML() + '</div></div>'
@@ -206,6 +219,16 @@ export function createScheduler(ctx) {
     return false;
   }
   if (typeof matchMedia === 'function') { let was = mobile(); matchMedia('(max-width:640px)').addEventListener('change', () => { if (was !== mobile()) { was = mobile(); draw(); } }); }
+  // 좌우로 밀면 다음·이전 기간(월·주·일)으로 넘어간다
+  const box0 = $('sch');
+  if (box0 && box0.addEventListener) {
+    let tx = null;
+    box0.addEventListener('touchstart', e => { if (e.touches.length !== 1 || e.target.closest('.sheet,input,textarea,select,.menu')) { tx = null; return; } const t = e.touches[0]; tx = { x: t.clientX, y: t.clientY, t: Date.now() }; }, { passive: true });
+    box0.addEventListener('touchend', async e => {
+      if (!tx) return; const t = e.changedTouches[0], dx = t.clientX - tx.x, dy = t.clientY - tx.y, ok = Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy) && Date.now() - tx.t < 700; tx = null;
+      if (!ok || SC.form) return; step(dx < 0 ? 1 : -1); SC.sel = null; draw(); if (SC.busyOn) { await loadBusy(); draw(); }
+    }, { passive: true });
+  }
   async function openPanel() { SC.open = !SC.open; if (SC.open && !SC.loaded) { draw(); await ensure(); } draw(); }
   return { SC, draw, click, dayClick, change, openPanel, ensure, events: own };
 }
