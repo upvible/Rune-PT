@@ -37,7 +37,7 @@ export function weekGridHTML(o) {
     let col = '<div class="wk-c" style="height:' + (h1 - h0) * HOURPX + 'px">';
     list.forEach(e => {
       const i = lay.get(e.id), top = ((e.start - ds) / 6e4 - h0 * 60) * HOURPX / 60, hgt = Math.max(20, ((Math.min(e.end, ds + DAY) - e.start) / 6e4) * HOURPX / 60 - 2);
-      const cls = 'blk k-' + (e.cat || 'pt') + (e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '') + (sel === e.id ? ' sel' : '') + (e.conf === false ? ' unc' : '');
+      const cls = 'blk k-' + (e.cat || 'pt') + (e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '') + (sel === e.id ? ' sel' : '') + (e.conf === false ? ' unc' : '') + (i.lanes > 1 ? ' nar' : '');
       col += '<button class="' + cls + '" data-sel="' + esc(e.id) + '" title="' + esc(hm(e.start) + ' ' + (e.title || '') + ' · ' + (CATN[e.cat] || '') + (e.member ? ' · ' + e.member : '')) + '" style="top:' + top + 'px;height:' + hgt + 'px;left:' + (i.lane / i.lanes * 100) + '%;width:calc(' + (100 / i.lanes) + '% - 2px)">'
         + '<b>' + esc(hm(e.start)) + '</b> ' + esc(e.title || '(제목 없음)') + (e.member && PAID(e.cat) ? '<br><i>' + esc(e.member) + '</i>' : '') + '</button>';
     });
@@ -55,6 +55,18 @@ export function monthGridHTML(o) {
     g += '<div class="mcell' + (inM ? '' : ' out') + '" data-day="' + dt.toISOString().slice(0, 10) + '"><b>' + dt.getUTCDate() + '</b>'
       + L.slice(0, 3).map(e => '<button class="mchip k-' + e.cat + (e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '') + (sel === e.id ? ' sel' : '') + '" data-sel="' + esc(e.id) + '" title="' + esc(e.title) + '">' + esc(hm(e.start) + ' ' + (e.member || e.title || '')) + '</button>').join('')
       + (L.length > 3 ? '<span class="more">+' + (L.length - 3) + '</span>' : '') + '</div>';
+  }
+  return g + '</div>';
+}
+// 휴대폰용 월 보기: 날짜 숫자 + 일정 종류별 점. 날짜를 누르면 그날 목록이 아래에 나온다. opts: {rs, re, list, day(선택한 날 YYYY-MM-DD)}
+export function monthDotsHTML(o) {
+  const { rs, re, list: SE, day } = o, first = weekStart(rs), last = weekStart(re - 1) + 7 * DAY, todayK = dayStart(Date.now() + KST);
+  let g = '<div class="mdots">' + WD.map(w => '<div class="mh">' + w + '</div>').join('');
+  for (let d = first; d < last; d += DAY) {
+    const dt = new Date(d), ds = dt.toISOString().slice(0, 10), inM = d >= rs && d < re, L = SE.filter(e => dayStart(e.start) === d), kinds = [];
+    L.forEach(e => { const k = e.cat || 'pt'; if (!kinds.includes(k) && kinds.length < 3) kinds.push(k); });
+    g += '<div class="mdc' + (inM ? '' : ' out') + (d === todayK ? ' today' : '') + (ds === day ? ' sel' : '') + '" data-day="' + ds + '"><span class="n">' + dt.getUTCDate() + '</span><span class="dots">'
+      + kinds.map(k => '<i class="k-' + k + '"></i>').join('') + '</span>' + (L.length ? '<span class="cn">' + L.length + '</span>' : '') + '</div>';
   }
   return g + '</div>';
 }
