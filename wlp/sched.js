@@ -44,6 +44,23 @@ setInterval(() => { if (typeof S !== 'undefined' && S.sc && schOn()) { if (S.sc.
 function schOn() { return (S.scr === 'trainer' && S.tr && S.tr.tab === 'sched') || (S.tab === 'sched') }
 function schAll() { return S.tab === 'sched' }
 
+/* ---------- 타임세이버 전용 링크 (schema-4.sql) ---------- */
+const schLinkUrl = t => new URL('../timesaver/', window.location.href).href + '?k=' + t;
+function schLinkCard() {
+  const sc = SC_(), ts = sc.ts || (sc.ts = { token: undefined });
+  if (ts.token === undefined) return `<button class="btn ghost" data-a="tsLinkShow">내 타임세이버 링크</button>`;
+  if (!ts.token) return `<div class="card" style="gap:8px"><p class="h">내 타임세이버 링크</p><button class="btn" data-a="tsLinkNew">링크 만들기</button></div>`;
+  return `<div class="card" style="gap:8px"><p class="h">내 타임세이버 링크</p><input id="tsLinkUrl" type="text" readonly value="${schEsc(schLinkUrl(ts.token))}" style="font-size:12px">
+    <div class="row" style="gap:6px"><button class="btn" style="flex:2" data-a="tsLinkCopy">복사</button><button class="btn ghost" style="flex:1" data-a="tsLinkNew">다시 만들기</button><button class="btn ghost" style="flex:1;color:#B91C1C" data-a="tsLinkOff">끄기</button></div></div>`;
+}
+async function schLinkCall(fn, args) {
+  if (DEMO || !sb) return { data: fn === 'ts_link_revoke' ? null : 'DEMO' + 'K'.repeat(20) };
+  const r = await sb.rpc(fn, args); if (r.error) { schToast(schErr(r.error)); return null } return r;
+}
+async function schCopyText(t) {
+  try { await navigator.clipboard.writeText(t); schToast('링크를 복사했어요'); return true } catch (e) { return false }
+}
+
 /* ---------- 선생님: 주·월 보기 (타임세이버에서 넣은 일정도 DB가 WLP 표로 복사해 주므로 여기서 같이 보여요) ---------- */
 const schDow = day => new Date(day + 'T00:00:00Z').getUTCDay();
 function schSpan(day, mode) {
@@ -86,7 +103,7 @@ function vTrRange() {
     }
     body = `<div class="schm">${'일월화수목금토'.split('').map(w => `<span class="sub" style="text-align:center">${w}</span>`).join('')}${cells.join('')}</div><p class="sub" style="text-align:center">날짜를 누르면 그날 스케줄로 가요</p>`;
   }
-  return `<div class="wrap" data-swipe="sch" style="gap:10px">${head}${body}</div>`;
+  return `<div class="wrap" data-swipe="sch" style="gap:10px">${head}${body}${schLinkCard()}</div>`;
 }
 
 /* ---------- 선생님: 내 하루 ---------- */
@@ -112,7 +129,7 @@ function vTrSched() {
   <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${[['수업', live.length], ['완료', cnt('완료')], ['노쇼', cnt('노쇼')], ['취소', cnt('취소')]].map(k => `<div class="card" style="padding:8px;align-items:center;gap:0"><b style="font-size:18px">${k[1]}</b><span class="sub">${k[0]}</span></div>`).join('')}</div>
   ${sheet}
   <div class="card" style="padding:6px 8px;gap:0">${rows.join('')}</div>
-  <button class="btn ghost" data-a="schCopy">지난주 ${'일월화수목금토'[new Date(sc.day + 'T00:00:00Z').getUTCDay()]}요일 PT 불러오기</button></div>`;
+  <button class="btn ghost" data-a="schCopy">지난주 ${'일월화수목금토'[new Date(sc.day + 'T00:00:00Z').getUTCDay()]}요일 PT 불러오기</button>${schLinkCard()}</div>`;
 }
 function schSheet(x) {
   const isNew = !x.id, sc = SC_(), m0 = Math.floor(x.start_min / 60) * 60;
@@ -141,7 +158,7 @@ function schShiftForm(s, center) {
   return `<div class="card" style="gap:6px;padding:10px"><p class="h" style="font-size:13px">${schEsc(s.name || '')} 근무시간</p><div class="row" style="gap:4px;flex-wrap:wrap;align-items:center">
     <select id="shF" style="width:auto">${opt(s.shift_from == null ? 360 : s.shift_from, 360, 1380, 30)}</select>~<select id="shT" style="width:auto">${opt(s.shift_to == null ? 900 : s.shift_to, 420, 1440, 30)}</select>
     휴게 <select id="shB" style="width:auto">${opt(s.break_at, 360, 1380, 60, true)}</select>${center ? ` 순서 <input id="shO" type="number" value="${s.sched_order || ''}" style="width:60px;min-height:34px">` : ''}
-    <button class="btn sm" data-a="schShiftSave" data-v="${s.user_id}">저장</button></div></div>`;
+    <button class="btn sm" data-a="schShiftSave" data-v="${s.user_id}">저장</button>${center ? `<button class="btn ghost sm" data-a="tsLinkOf" data-v="${s.user_id}">타임세이버 링크 복사</button>` : ''}</div></div>`;
 }
 
 /* ---------- 센터: 한 장 ---------- */
@@ -184,6 +201,18 @@ function vCenterSched() {
 const SCH_A = {
   schDay: (b, v) => schGo(schAdd(SC_().day, +v), schAll()),
   schToday: () => schGo(schToday(), schAll()),
+  tsLinkShow: async () => { const r = await schLinkCall('ts_link_get', {}); if (!r) return; SC_().ts = { token: r.data || null }; render() },
+  tsLinkNew: async () => {
+    const ts = SC_().ts || {}; if (ts.token && !confirm('다시 만들면 옛 링크는 바로 안 열려요. 만들까요?')) return;
+    const r = await schLinkCall('ts_link_issue', {}); if (!r) return; SC_().ts = { token: r.data }; render(); schToast('새 링크를 만들었어요')
+  },
+  tsLinkOff: async () => { if (!confirm('링크를 끄면 타임세이버가 이 링크로 열리지 않아요. 끌까요?')) return; const r = await schLinkCall('ts_link_revoke', {}); if (!r) return; SC_().ts = { token: null }; render(); schToast('링크를 껐어요') },
+  tsLinkCopy: async () => { const t = (SC_().ts || {}).token; if (!t) return; if (!await schCopyText(schLinkUrl(t))) { const el = document.getElementById('tsLinkUrl'); if (el) { el.focus(); el.select() } schToast('링크를 길게 눌러 복사해 주세요') } },
+  tsLinkOf: async (b, v) => {                       // 센터 관리자: 선생님 링크를 만들거나 가져와 복사
+    let r = await schLinkCall('ts_link_get', { p_staff: v }); if (!r) return;
+    if (!r.data) { r = await schLinkCall('ts_link_issue', { p_staff: v }); if (!r) return }
+    if (!await schCopyText(schLinkUrl(r.data))) schToast('링크: ' + schLinkUrl(r.data))
+  },
   schMode: (b, v) => { const sc = SC_(); sc.mode = v; sc.open = null; sc.add = null; sc.form = null; if (v === 'day') { sc.loaded = null } sc.rkey = null; render() },
   schGoDay: (b, v) => { const sc = SC_(); sc.mode = 'day'; sc.loaded = null; schGo(v, false) },
   schNav: (b, v) => {
