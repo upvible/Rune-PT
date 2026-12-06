@@ -92,7 +92,7 @@ tr.unc td{background:var(--warn-soft)}
 .cluster .d{color:var(--muted);font-size:12px;white-space:normal}
 .wk-wrap{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:12px;align-items:start}
 .wk-p{position:sticky;top:8px}
-.wk{display:grid;grid-template-columns:44px repeat(7,minmax(96px,1fr));min-width:760px;background:var(--surface)}
+.wk{display:grid;grid-template-columns:44px repeat(var(--n,7),minmax(96px,1fr));min-width:760px;background:var(--surface)}
 .wk-h{position:sticky;top:0;z-index:3;background:var(--bg);padding:6px 4px;text-align:center;border-bottom:1px solid var(--line);font-size:13px}
 .wk-h.today{color:var(--pt)}.wk-h.out{opacity:.5}
 .wk-g{position:relative;border-right:1px solid var(--line)}
@@ -135,3 +135,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 @media (prefers-reduced-motion:no-preference){button{transition:background-color .12s}}
 .simbar{border-color:var(--accent)}
 tr[hidden]{display:none}
+
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:var(--surface);min-height:32px;padding:2px 14px}
+.seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.busy{display:grid;grid-template-columns:96px 1fr;gap:6px;align-items:center;font-size:12px}
+.busy .strip2{position:relative;height:18px;background:var(--line);border-radius:4px}
+.busy .strip2 i{position:absolute;top:0;bottom:0;background:var(--pt);opacity:.75;border-radius:3px}
+.sub{font-size:12px}.sub.done{color:var(--sv)}.sub.due{color:var(--ot)}.sub.wait{color:var(--muted)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.form .full{grid-column:1/-1}

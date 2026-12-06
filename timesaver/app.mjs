@@ -3,6 +3,8 @@ import { DAY, KST, pad, ym, hm, mdw, dayStart, monthRange, esc, parseICS, instan
 import { CATS, CATN, PAID, NOISE, resolveAll, buildGroups, buildClusters, clusterPatch, clusterKeepBoth, setAlias, mergeWarning, similarTitleSets } from './lib/classify.mjs';
 import { analyze } from './lib/sensors.mjs';
 import { readXlsx } from './lib/xlsx.mjs';
+import { createScheduler } from './sch.mjs';
+import { toTS, cellOv } from './lib/cell.mjs';
 import { BUCKETS, ALERT_TEXT, pickSheet, findHeader, guessCols, parseMembers, forecast, addMonths, fmt1, renewCSV, snapshot } from './lib/renew.mjs';
 import { computeAll, isOTOnly, suggestShift, levelLabel, ST_NAME, nextLabel, summaryCSV, carryCSV, pureCSV, reportText, updatedListCSV, importReport, guessColumns, fillOpening } from './lib/settle.mjs';
 import { emptyDB, emptyMonth, exportJSON, importJSON, localAdapter, serverAdapter, createPersist, isEmptyDB } from './lib/store.mjs';
@@ -11,10 +13,11 @@ import { ic } from './ui/icons.mjs';
 
 const $ = id => document.getElementById(id);
 const lines = s => s.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+let sbUid = null;
 let DB = emptyDB(), persist = { touch() {}, touchAll() {}, flush() {} }, server = null, sb = null, syncState = { kind: 'local' };
 const S = {
   wk: null, sel: null, raw: [], fileName: '', allDay: 0, warns: [], month: null, months: [], imp: null, nsInPT: true,
-  tab: 'members', sensors: true, sim: null, calcBase: [], hideOT: false, ptOnly: false, setQ: '', open: new Set(), res: [], groups: [], clusters: [], calc: [], keepSel: {}, sq: '', sSel: null, sAll: false, sv: 'list', swk: null,
+  src: 'ics', cellEv: [], cellOv: {}, tab: 'members', sensors: true, sim: null, calcBase: [], hideOT: false, ptOnly: false, setQ: '', open: new Set(), res: [], groups: [], clusters: [], calc: [], keepSel: {}, sq: '', sSel: null, sAll: false, sv: 'list', swk: null,
   axF: new Set(['pt', 'unk']), rvOnly: false, uncOnly: true, gf: 'all', notice: null, preview: '',
 };
 
@@ -40,6 +43,7 @@ async function initStorage() {
       sb = window.supabase.createClient(cfg.SB_URL, cfg.SB_KEY);
       const { data } = await sb.auth.getSession();
       if (data && data.session) {
+        sbUid = data.session.user.id;
         const sv = serverAdapter(sb, data.session.user.id), r = await sv.load();
         server = sv; kind = 'server';
         if (r.count === 0 && !isEmptyDB(localDB)) DB = localDB; else DB = r.DB;
@@ -54,16 +58,18 @@ async function initStorage() {
 }
 
 /* ---------- 상태 계산 ---------- */
+const mergeOv = (base, mine) => { const o = Object.assign({}, base); Object.keys(mine || {}).forEach(id => { o[id] = Object.assign({}, base[id], mine[id]); }); return o; };
 function recalc() { S.calc = computeAll(S.res, DB.cfg.members, store(), { nsInPT: S.nsInPT, nsDefaultDed: dedDefault() }); }
 function recompute() {
   if (!S.month) return;
   const [rs, re] = monthRange(S.month), st = store();
   S.warns = [];
-  const evs = instances(S.raw, rs, re, S.warns);
-  const A = analyze(evs, DB, st, cfgObj(), S.sensors);
+  const evs = S.src === 'cell' ? S.cellEv.filter(e => e.start >= rs && e.start < re) : instances(S.raw, rs, re, S.warns);
+  const stV = S.src === 'cell' ? Object.assign({}, st, { ov: mergeOv(S.cellOv, st.ov) }) : st;
+  const A = analyze(evs, DB, stV, cfgObj(), S.sensors);
   S.res = A.res; S.sim = A.sim;
   S.groups = buildGroups(S.res);
-  S.clusters = buildClusters(S.res, st);
+  S.clusters = buildClusters(S.res, stV);
   recalc();
   S.calcBase = S.sim ? computeAll(A.base, DB.cfg.members, st, { nsInPT: S.nsInPT, nsDefaultDed: dedDefault() }) : [];
   const names = new Set(DB.cfg.members);
@@ -90,7 +96,7 @@ function loadICS(text, name) {
   if (hasRec) mx = Math.max(mx, nowK);
   const ms = []; let [y, mo] = ym(mn).split('-').map(Number); const [y2, mo2] = ym(mx).split('-').map(Number);
   while (y < y2 || (y === y2 && mo <= mo2)) { ms.push(y + '-' + pad(mo)); mo++; if (mo > 12) { mo = 1; y++; } }
-  S.raw = raw; S.fileName = name; S.allDay = countAllDay(raw); S.months = ms.slice(-24);
+  S.src = 'ics'; S.raw = raw; S.fileName = name; S.allDay = countAllDay(raw); S.months = ms.slice(-24);
   const nd = new Date(nowK), prev = ym(Date.UTC(nd.getUTCFullYear(), nd.getUTCMonth() - 1, 1));
   S.month = S.months.includes(prev) ? prev : S.months[S.months.length - 1];
   $('month').disabled = false;
@@ -437,6 +443,21 @@ async function importDB(file) {
   note('기록을 가져왔어요'); if (S.month) render();
 }
 
+/* ---------- 스케줄러 ---------- */
+function useForSettle(list) {
+  if (!list.length) { note('스케줄러에 일정이 없어요', 1); return; }
+  S.src = 'cell'; S.cellEv = list.map(toTS); S.cellOv = cellOv(list); S.raw = []; S.allDay = 0; S.warns = [];
+  const days = list.map(e => e.day).sort(), ms = []; let [y, mo] = days[0].slice(0, 7).split('-').map(Number); const [y2, mo2] = days[days.length - 1].slice(0, 7).split('-').map(Number);
+  while (y < y2 || (y === y2 && mo <= mo2)) { ms.push(y + '-' + pad(mo)); mo++; if (mo > 12) { mo = 1; y++; } }
+  S.months = ms.slice(-24); const nd = new Date(Date.now() + KST), prev = ym(Date.UTC(nd.getUTCFullYear(), nd.getUTCMonth() - 1, 1));
+  S.month = S.months.includes(prev) ? prev : S.months[S.months.length - 1]; S.fileName = '스케줄러';
+  $('month').disabled = false; $('month').innerHTML = S.months.map(m => '<option value="' + m + '">' + m.replace('-', '년 ') + '월</option>').join(''); $('month').value = S.month;
+  $('droptxt').innerHTML = ic('calendar') + esc('스케줄러 · ' + list.length + '건');
+  S.open = new Set(); S.tab = 'members'; S.sensors = true; S.notice = null; resetWeek(); $('main').style.display = 'flex';
+  SCHD.SC.open = false; SCHD.draw(); render(); window.scrollTo(0, 0);
+}
+const SCHD = createScheduler({ $, getSb: () => (sb && sbUid) ? { sb, uid: sbUid } : null, note, mergeNames, getDB: () => DB, touch: k => persist.touch(k), useForSettle });
+
 /* ---------- 재등록 예상 ---------- */
 const R = { open: false, src: 'file', sheets: null, si: 0, cols: null, fname: '', base: addMonths(ym(Date.now() + KST), -1), q: '', fc: [] };
 function renewHist() { const h = {}; Object.entries(DB.months).forEach(([m, v]) => { if (v && v.used) h[m] = v.used; }); return h; }
@@ -500,6 +521,7 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('change', ev => {
   const t = ev.target;
+  if (t.id === 'sch-owner') { SCHD.change(t); return; }
   if (t.dataset.cfg) {
     const k = t.dataset.cfg;
     if (k === 'nsDefaultDed') DB.cfg.nsDefaultDed = t.checked; else DB.cfg[k] = lines(t.value).map(x => (k === 'noshow' || k === 'cancel' || k === 'exclude') ? x.toLowerCase() : x);
@@ -534,8 +556,12 @@ document.addEventListener('change', ev => {
   else if (t.id === 'c-name' || t.id === 'c-reg' || t.id === 'c-svc') { S.imp.nameCol = +$('c-name').value; S.imp.regCol = +$('c-reg').value; S.imp.svcCol = +$('c-svc').value; renderExport(); }
 });
 document.addEventListener('click', async ev => {
+  const dd = ev.target.closest('#sch [data-day]');
+  if (dd && !ev.target.closest('button')) { SCHD.dayClick(dd); return; }
   const b = ev.target.closest('button'); if (!b) return;
+  if (b.closest('#sch')) { await SCHD.click(b); return; }
   const d = b.dataset;
+  if (b.id === 'btn-sch') { SCHD.openPanel(); return; }
   if (b.id === 'btn-cfg') openCfg();
   else if (b.id === 'btn-exp-db') download('타임세이버기록_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.json', exportJSON(DB), 'application/json;charset=utf-8');
   else if (b.id === 'btn-imp-db') $('dbfile').click();
@@ -624,6 +650,7 @@ document.addEventListener('keydown', ev => {
 
 /* ---------- 시작 ---------- */
 $('btn-cfg').innerHTML = ic('sliders') + '설정';
+$('btn-sch').innerHTML = ic('calendar') + '스케줄러';
 $('btn-renew').innerHTML = ic('calendar') + '재등록 예상';
 $('btn-exp-db').innerHTML = ic('download') + '기록 내보내기';
 $('btn-imp-db').innerHTML = ic('upload') + '기록 가져오기';
