@@ -17,3 +17,7 @@ DAILY·WEEKLY(INTERVAL, BYDAY)·MONTHLY(날짜)·YEARLY, COUNT·UNTIL, 예외(EX
 
 ## 개인정보
 .ics·CSV는 브라우저에서만 읽고 서버로 올리지 않는다. 저장되는 것은 규칙·별칭·월별 잔여·조정·메모·일정별 수정이다. 실제 파일은 커밋하지 않는다(.gitignore).
+
+## 스케줄러 (2단계)
+
+월·주·일 보기, 룬PT·워라플 가져오기, 선생님 스케줄(시간대만), "정산에 사용"으로 정산을 스케줄러 기준으로 전환. 서버 저장은 `schema-2.sql`을 Supabase SQL Editor에서 한 번 실행한 뒤 쓴다(`wlp-schema` 1~12 이후). 자세한 결정은 `DECISIONS.md` I.

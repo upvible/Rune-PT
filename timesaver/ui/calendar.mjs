@@ -19,20 +19,20 @@ export function layoutDay(list) {
 
 // opts: {wk, all(그 주 전체, 시간대 계산용), list(보여 줄 것), rs, re, sel, dayBadge(ds)=>html}
 export function weekGridHTML(o) {
-  const { wk, all, list: L, rs, re, sel } = o;
+  const { wk, all, list: L, rs, re, sel } = o, N = o.days || 7;
   let h0 = 6, h1 = 22;
   all.forEach(e => { h0 = Math.min(h0, new Date(e.start).getUTCHours()); const eh = Math.ceil((Math.min(e.end, dayStart(e.start) + DAY) - dayStart(e.start)) / 36e5); h1 = Math.max(h1, eh); });
   h1 = Math.min(24, h1);
-  let grid = '<div class="wk" style="--hp:' + HOURPX + 'px"><div class="wk-h"></div>';
+  let grid = '<div class="wk" style="--hp:' + HOURPX + 'px;--n:' + N + (N < 7 ? ';min-width:0' : '') + '"><div class="wk-h"></div>';
   const todayK = dayStart(Date.now() + KST);
-  for (let d = 0; d < 7; d++) {
+  for (let d = 0; d < N; d++) {
     const ds = wk + d * DAY, dt = new Date(ds), inM = ds >= rs && ds < re;
-    grid += '<div class="wk-h' + (ds === todayK ? ' today' : '') + (inM ? '' : ' out') + '">' + WD[dt.getUTCDay()] + ' <b>' + (dt.getUTCMonth() + 1) + '/' + dt.getUTCDate() + '</b>' + (o.dayBadge ? o.dayBadge(ds) : '') + '</div>';
+    grid += '<div class="wk-h' + (ds === todayK ? ' today' : '') + (inM ? '' : ' out') + '" data-day="' + dt.toISOString().slice(0, 10) + '">' + WD[dt.getUTCDay()] + ' <b>' + (dt.getUTCMonth() + 1) + '/' + dt.getUTCDate() + '</b>' + (o.dayBadge ? o.dayBadge(ds) : '') + '</div>';
   }
   let gut = '<div class="wk-g" style="height:' + (h1 - h0) * HOURPX + 'px">';
   for (let h = h0; h < h1; h++) gut += '<span style="top:' + (h - h0) * HOURPX + 'px">' + pad(h) + '</span>';
   grid += gut + '</div>';
-  for (let d = 0; d < 7; d++) {
+  for (let d = 0; d < N; d++) {
     const ds = wk + d * DAY, list = L.filter(e => dayStart(e.start) === ds).sort((a, b) => a.start - b.start), lay = layoutDay(list);
     let col = '<div class="wk-c" style="height:' + (h1 - h0) * HOURPX + 'px">';
     list.forEach(e => {
@@ -52,7 +52,7 @@ export function monthGridHTML(o) {
   let g = '<div class="mgrid">' + WD.map(w => '<div class="mh">' + w + '</div>').join('');
   for (let d = first; d < last; d += DAY) {
     const dt = new Date(d), inM = d >= rs && d < re, L = SE.filter(e => dayStart(e.start) === d);
-    g += '<div class="mcell' + (inM ? '' : ' out') + '"><b>' + dt.getUTCDate() + '</b>'
+    g += '<div class="mcell' + (inM ? '' : ' out') + '" data-day="' + dt.toISOString().slice(0, 10) + '"><b>' + dt.getUTCDate() + '</b>'
       + L.slice(0, 3).map(e => '<button class="mchip k-' + e.cat + (e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '') + (sel === e.id ? ' sel' : '') + '" data-sel="' + esc(e.id) + '" title="' + esc(e.title) + '">' + esc(hm(e.start) + ' ' + (e.member || e.title || '')) + '</button>').join('')
       + (L.length > 3 ? '<span class="more">+' + (L.length - 3) + '</span>' : '') + '</div>';
   }
