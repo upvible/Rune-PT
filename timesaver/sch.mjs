@@ -3,7 +3,7 @@
 import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
 import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart } from './ui/calendar.mjs';
 import { KINDS, STATUSES, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
-import { cellLocal, cellServer, readRune, readWlp } from './lib/cellstore.mjs';
+import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
 
 const today = () => dayOf(Date.now() + KST);
@@ -20,15 +20,19 @@ const label = (mode, day) => {
 const view = e => { const b = dayMs(e.day); return { id: e.id, title: e.title || e.member || '(제목 없음)', start: b + e.startMin * 6e4, end: b + e.endMin * 6e4, cat: e.kind, member: e.member, status: e.status === 'planned' || e.status === 'done' ? 'done' : e.status, conf: true }; };
 
 export function createScheduler(ctx) {
-  const { $, getSb, note, mergeNames, getDB, touch, useForSettle } = ctx;
+  const { $, getSb, getLink, note, mergeNames, getDB, touch, useForSettle } = ctx;
   const SC = { open: false, mode: 'week', day: today(), events: [], loaded: false, store: null, err: '', sel: null, form: null, imp: null, busyOn: false, busy: [], staff: {}, center: false, viewOwner: null, busyDay: null };
   const readOnly = () => !!SC.viewOwner;
   const own = () => SC.events;
 
   async function ensure() {
     if (SC.loaded) return;
-    const s = getSb(); let store = null;
-    if (s) {
+    const s = getSb(), lk = getLink && getLink(); let store = null;
+    if (lk) {
+      try { const l = cellLink(lk.sb, lk.token); await l.autoSubmit(); SC.events = await l.all(); store = l; }
+      catch (e) { SC.err = '링크가 올바르지 않거나 꺼졌어요 · 센터에서 새 링크를 받아 주세요'; store = null; }
+    }
+    if (!store && s) {
       try {
         const srv = cellServer(s.sb, s.uid); await srv.autoSubmit(); SC.events = await srv.all(); store = srv;
         try { const c = await s.sb.rpc('wlp_is_center'); SC.center = !c.error && c.data === true; } catch (e) { /* 센터 권한 확인 실패는 무시 */ }
@@ -81,7 +85,7 @@ export function createScheduler(ctx) {
     rows.forEach(b => (by[b.owner_id] || (by[b.owner_id] = [])).push(b));
     const H0 = 360, H1 = 1380, pct = m => Math.max(0, Math.min(100, (m - H0) / (H1 - H0) * 100));
     const ids = Object.keys(SC.staff).length ? Object.keys(SC.staff) : Object.keys(by);
-    const line = id => '<div class="busy"><span>' + esc(SC.staff[id] || '선생님') + '</span><div class="strip2">' + (by[id] || []).map(b => '<i title="' + hmOf(b.start_min) + '–' + hmOf(b.end_min) + '" style="left:' + pct(b.start_min) + '%;width:' + Math.max(1.5, pct(b.end_min) - pct(b.start_min)) + '%"></i>').join('') + '</div></div>';
+    const line = id => '<div class="busy"><span>' + esc(SC.staff[id] || '선생님 ' + (ids.indexOf(id) + 1)) + '</span><div class="strip2">' + (by[id] || []).map(b => '<i title="' + hmOf(b.start_min) + '–' + hmOf(b.end_min) + '" style="left:' + pct(b.start_min) + '%;width:' + Math.max(1.5, pct(b.end_min) - pct(b.start_min)) + '%"></i>').join('') + '</div></div>';
     return '<div class="card" style="background:var(--bg);margin-top:10px"><div class="bar" style="margin-bottom:8px"><b>선생님 일일 스케줄</b><span class="sp"></span><span class="muted">06–23시 · 수업 중인 시간</span></div><div style="display:flex;flex-direction:column;gap:6px">'
       + (ids.length ? ids.map(line).join('') : '<span class="muted">불러온 스케줄이 없어요</span>') + '</div></div>';
   }
@@ -107,16 +111,16 @@ export function createScheduler(ctx) {
     const box = $('sch'); box.hidden = !SC.open; if (!SC.open) return;
     if (!SC.loaded) { box.innerHTML = '<span class="muted">불러오는 중</span>'; return; }
     const now = Date.now(), cnt = { done: 0, due: 0, wait: 0 }; own().forEach(e => cnt[submitState(e, now)]++);
-    const ro = readOnly(), owner = SC.center && Object.keys(SC.staff).length ? '<label class="v own" style="flex-direction:row;align-items:center;gap:6px">선생님<select id="sch-owner"><option value="">내 셀</option>' + Object.entries(SC.staff).filter(([id]) => id !== (getSb() || {}).uid).map(([id, n]) => '<option value="' + id + '"' + (SC.viewOwner === id ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' : '';
+    const ro = readOnly(), canImp = !!getSb(), owner = SC.center && Object.keys(SC.staff).length ? '<label class="v own" style="flex-direction:row;align-items:center;gap:6px">선생님<select id="sch-owner"><option value="">내 셀</option>' + Object.entries(SC.staff).filter(([id]) => id !== (getSb() || {}).uid).map(([id, n]) => '<option value="' + id + '"' + (SC.viewOwner === id ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' : '';
     const bBusy = cls => '<button type="button" class="' + cls + (SC.busyOn ? ' pri' : '') + '" data-sch="busy">' + ic('calendar', 14) + '선생님 스케줄</button>', bSettle = '<button type="button" class="pri" data-sch="settle">' + ic('check') + '정산에 사용</button>';
     let h = '<div class="sch-top"><h2 style="margin:0">스케줄러</h2>'
       + '<div class="seg" role="group" aria-label="보기">' + [['month', '월'], ['week', '주'], ['day', '일']].map(([m, l]) => '<button type="button" data-sch="mode" data-m="' + m + '" class="' + (SC.mode === m ? 'on' : '') + '">' + l + '</button>').join('') + '</div>'
       + '<div class="sch-nav"><button type="button" class="sm" data-sch="prev" aria-label="이전">‹</button><b class="lbl">' + label(SC.mode, SC.day) + '</b><button type="button" class="sm" data-sch="next" aria-label="다음">›</button><button type="button" class="sm" data-sch="today">오늘</button></div>'
       + owner + '<span class="sp"></span>'
-      + '<div class="dsk">' + (ro ? '' : '<button type="button" class="sm" data-sch="new">' + ic('plus', 14) + '새 일정</button><button type="button" class="sm" data-sch="imp">' + ic('download', 14) + '가져오기</button>') + bBusy('sm') + bSettle + '</div>'
-      + '<details class="menu mob"><summary aria-label="더 보기">' + ic('more', 18) + '</summary><div class="menu-p">' + (ro ? '' : '<button type="button" data-sch="imp">' + ic('download', 14) + '가져오기</button>') + bBusy('') + bSettle + '</div></details></div>'
+      + '<div class="dsk">' + (ro ? '' : '<button type="button" class="sm" data-sch="new">' + ic('plus', 14) + '새 일정</button>' + (canImp ? '<button type="button" class="sm" data-sch="imp">' + ic('download', 14) + '가져오기</button>' : '')) + bBusy('sm') + bSettle + '</div>'
+      + '<details class="menu mob"><summary aria-label="더 보기">' + ic('more', 18) + '</summary><div class="menu-p">' + (ro || !canImp ? '' : '<button type="button" data-sch="imp">' + ic('download', 14) + '가져오기</button>') + bBusy('') + bSettle + '</div></details></div>'
       + '<div class="bar" style="gap:6px;margin-bottom:8px"><span class="badge c-pt">일정 ' + own().length + '</span><span class="badge c-warn">입력 중 ' + (cnt.wait + cnt.due) + '</span><span class="badge c-sv">제출됨 ' + cnt.done + '</span>'
-      + '<span class="muted">' + (SC.store.kind === 'server' ? '공통 셀(서버)' : '이 기기에만 저장') + '</span></div>'
+      + '<span class="muted">' + (SC.store.kind === 'link' ? '내 링크로 연결됨' : SC.store.kind === 'server' ? '공통 셀(서버)' : '이 기기에만 저장') + '</span></div>'
       + (SC.err ? '<div class="msg warn" style="margin-bottom:8px">' + ic('alert') + '<span>' + esc(SC.err) + '</span></div>' : '')
       + '<div class="wk-wrap"><div>' + calendar() + suggestHTML() + '</div><div class="wk-p">' + importHTML() + formHTML() + busyHTML() + '</div></div>'
       + (!ro && !SC.form ? '<button type="button" class="fab" data-sch="new" aria-label="새 일정">' + ic('plus', 24) + '</button>' : '');
@@ -129,7 +133,7 @@ export function createScheduler(ctx) {
     if (SC.mode === 'month') { d.setUTCMonth(d.getUTCMonth() + n, 1); SC.day = dayOf(d.getTime()); } else SC.day = addDays(SC.day, n * (SC.mode === 'week' ? 7 : 1));
   };
   const openForm = (ev, isNew) => { SC.form = { ev: JSON.parse(JSON.stringify(ev)), isNew: !!isNew }; SC.sel = isNew ? null : ev.id; };
-  async function loadBusy() { try { const d = new Date(dayMs(SC.day)); SC.busy = SC.store.kind === 'server' ? await SC.store.busy(SC.day, SC.day) : []; } catch (e) { SC.busy = []; SC.err = '다른 선생님 스케줄을 불러오지 못했어요'; } }
+  async function loadBusy() { try { const d = new Date(dayMs(SC.day)); SC.busy = SC.store.kind !== 'local' ? await SC.store.busy(SC.day, SC.day) : []; } catch (e) { SC.busy = []; SC.err = '다른 선생님 스케줄을 불러오지 못했어요'; } }
   function readForm() {
     const f = SC.form, g = id => { const el = document.getElementById(id); return el ? el.value : ''; };
     const st = parseHM(g('sf-start')), en = parseHM(g('sf-end'));

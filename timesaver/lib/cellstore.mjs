@@ -61,6 +61,31 @@ export function cellServer(sb, uid) {
     listOf: (owner, from, to) => list(from, to, owner),
   };
 }
+// 링크 저장: 로그인 없이 선생님 전용 열쇠(링크)로 자기 셀만 읽고 쓴다. 함수는 schema-4.sql. 서버가 열쇠로 본인 행인지 확인한다.
+export function cellLink(sb, token) {
+  const page = 500;
+  const list = async (from, to) => {
+    let all = [], start = 0;
+    for (; ;) {
+      const r = await sb.rpc('ts_cell_list', { p_token: token, p_from: from || null, p_to: to || null }).range(start, start + page - 1);
+      if (r.error) throw r.error;
+      all = all.concat(r.data || []); if (!r.data || r.data.length < page) break; start += page;
+    }
+    return all.map(fromRow);
+  };
+  return {
+    kind: 'link',
+    list, all: () => list(null, null),
+    async upsert(events) {
+      const rows = events.map(toRow);
+      for (let i = 0; i < rows.length; i += page) { const r = await sb.rpc('ts_cell_upsert', { p_token: token, p_rows: rows.slice(i, i + page) }); if (r.error) throw r.error; }
+      return rows.length;
+    },
+    async remove(id) { const r = await sb.rpc('ts_cell_remove', { p_token: token, p_id: id }); if (r.error) throw r.error; },
+    async autoSubmit() { const r = await sb.rpc('ts_cell_auto_submit', { p_token: token }); if (r.error) throw r.error; return r.data || 0; },
+    async busy(from, to) { const r = await sb.rpc('ts_cell_busy', { p_token: token, p_from: from, p_to: to }); if (r.error) throw r.error; return r.data || []; },
+  };
+}
 export { keySet };
 
 // 원천(룬PT·WLP) 읽기. 읽기만 한다 — 원본은 절대 바꾸지 않는다.
