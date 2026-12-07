@@ -13,7 +13,7 @@ import { ic } from './ui/icons.mjs';
 
 const $ = id => document.getElementById(id);
 const lines = s => s.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
-let sbUid = null;
+let sbUid = null, linkToken = null;
 let DB = emptyDB(), persist = { touch() {}, touchAll() {}, flush() {} }, server = null, sb = null, syncState = { kind: 'local' };
 const S = {
   wk: null, sel: null, raw: [], fileName: '', allDay: 0, warns: [], month: null, months: [], imp: null, nsInPT: true,
@@ -38,6 +38,7 @@ async function initStorage() {
   const localDB = await local.load();
   DB = localDB; let kind = 'local';
   const cfg = window.WLP_CFG;
+  try { const q = new URLSearchParams(window.location.search).get('k'); if (q) window.localStorage.setItem('ts_link', q); linkToken = q || window.localStorage.getItem('ts_link'); } catch (e) { /* 저장 공간을 못 쓰면 링크 없이 진행 */ }
   if (window.supabase && cfg && cfg.SB_URL && !cfg.DEMO) {
     try {
       sb = window.supabase.createClient(cfg.SB_URL, cfg.SB_KEY);
@@ -456,7 +457,7 @@ function useForSettle(list) {
   S.open = new Set(); S.tab = 'members'; S.sensors = true; S.notice = null; resetWeek(); $('main').style.display = 'flex';
   SCHD.SC.open = false; SCHD.draw(); render(); window.scrollTo(0, 0);
 }
-const SCHD = createScheduler({ $, getSb: () => (sb && sbUid) ? { sb, uid: sbUid } : null, note, mergeNames, getDB: () => DB, touch: k => persist.touch(k), useForSettle });
+const SCHD = createScheduler({ $, getSb: () => (sb && sbUid) ? { sb, uid: sbUid } : null, getLink: () => (sb && linkToken) ? { sb, token: linkToken } : null, note, mergeNames, getDB: () => DB, touch: k => persist.touch(k), useForSettle });
 
 /* ---------- 재등록 예상 ---------- */
 const R = { open: false, src: 'file', sheets: null, si: 0, cols: null, fname: '', base: addMonths(ym(Date.now() + KST), -1), q: '', fc: [] };
@@ -655,5 +656,5 @@ $('btn-renew').innerHTML = ic('calendar') + '재등록 예상';
 $('btn-exp-db').innerHTML = ic('download') + '기록 내보내기';
 $('btn-imp-db').innerHTML = ic('upload') + '기록 가져오기';
 $('droptxt').innerHTML = ic('upload') + '.ics 파일 선택 또는 끌어놓기';
-initStorage().catch(() => { syncState = { kind: 'error' }; drawStat(); });
+initStorage().catch(() => { syncState = { kind: 'error' }; drawStat(); }).finally(() => SCHD.openPanel());   // 메인 화면은 스케줄러부터
 window.__ts = { S, get DB() { return DB; } };
