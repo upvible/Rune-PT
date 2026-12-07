@@ -17,6 +17,7 @@
 <script src="./ex.js"></script>
 <script src="./match.js"></script>
 <script src="./calc.js"></script>
+<script src="./ot-time.js"></script>
 <script src="./freenote.js"></script>
 <script src="./lesson.js"></script>
 <script src="./freeui.js"></script>
@@ -238,9 +239,10 @@ function demoData(){
   S.fb=[{id:1,kind:'number',entered_by:'member',session_date:d(4),data:{metric:'플랭크',guess:20,actual:25},created_at:d(4)}];
 }
 function demoTrainer(){
+  const NY0=+today().slice(0,4),NM0=+today().slice(5,7);
   S.tr.list=[{member_id:'m1',name:'회원 A',stage:3,approved:[],last_feedback:today()},{member_id:'m2',name:'회원 B',stage:1,approved:[],last_feedback:null},{member_id:'m3',name:'회원 C',stage:4,approved:[5],last_feedback:null}];
   S.tr.others=[];S.tr.dxl=demoDx().map(x=>({id:x.id,person_id:x.person_id,name:x.name,kind:x.kind,round:x.round,taken_at:x.taken_at,summary:x.summary,rules_version:x.rules_version}));
-  S.tr.cases=[{id:11,name:'장OO',phone:'01020001008',status:'응답 대기',assigned_at:new Date(Date.now()-3*3600e3).toISOString(),result:{k:'001',start:3},answers:{days:['화','금'],slots:['점심'],dir:['운동 습관 만들기'],hard:['시간이 없어요']},med_memo:'허리 디스크 진단(2023)',reply:null},{id:12,name:'서OO',phone:'01020001004',status:'연락 중',assigned_at:new Date(Date.now()-20*3600e3).toISOString(),result:{k:'010',start:2},answers:{days:['화','목'],slots:['오전'],dir:['통증·불편 줄이기']},med_memo:'',reply:'연락 중 · 부재중, 문자 남김'}];
+  S.tr.cases=[{id:11,name:'장OO',phone:'01020001008',status:'응답 대기',assigned_at:new Date(Date.now()-3*3600e3).toISOString(),result:{k:'001',start:3},answers:{days:['화','금'],slots:['점심'],dir:['운동 습관 만들기'],hard:['시간이 없어요']},med_memo:'허리 디스크 진단(2023)',reply:null,is_new:true},{id:12,name:'서OO',phone:'01020001004',status:'연락 중',assigned_at:new Date(Date.now()-20*3600e3).toISOString(),result:{k:'010',start:2},answers:{days:['화','목'],slots:['오전'],dir:['통증·불편 줄이기']},med_memo:'',reply:'연락 중 · 부재중, 문자 남김'},{id:13,name:'오OO',phone:'01020001012',status:'응답 대기',assigned_at:new Date(Date.now()-2*3600e3).toISOString(),from_sheet:true,pref_time:'주말 오전 10~11시 가능, 화요일은 어려움',note:'',reg_y:NY0,reg_m:NM0,result:{},answers:{},is_changed:true},{id:14,name:'한OO',phone:'01020001013',status:'응답 대기',assigned_at:new Date(Date.now()-5*3600e3).toISOString(),from_sheet:true,pref_time:'',note:'',reg_y:NY0,reg_m:NM0,result:{},answers:{}},{id:15,name:'유OO',phone:'01020001014',status:'연락 중',assigned_at:new Date(Date.now()-9*3600e3).toISOString(),result:{k:'001',start:3},answers:{days:['월','토'],slots:['오전','점심','저녁']},med_memo:'',reply:null},{id:16,name:'백OO',phone:'01020001015',status:'응답 대기',assigned_at:new Date(Date.now()-30*3600e3).toISOString(),from_sheet:true,pref_time:'오후 8:00',note:'',reg_y:NM0===1?NY0-1:NY0,reg_m:NM0===1?12:NM0-1,result:{},answers:{},is_new:true}];
   S.tr.invites=[{code:'WLP-7K2Q',kind:'member',name:'회원 B',start_stage:2,expires_at:new Date(Date.now()+6*864e5).toISOString(),used_at:null,canceled_at:null}];
 }
 function demoDx(){
@@ -547,12 +549,17 @@ function home5(){
 }
 
 /* ===== 화면: 트레이너 (M) ===== */
+async function mergeFlags(cs){            // wlp_ot_flags(): NEW·바뀜·특이사항 표시를 건별로 합쳐요 (함수가 아직 없으면 조용히 건너뜀)
+  try{const r=await sb.rpc('wlp_ot_flags');if(r.error||!Array.isArray(r.data))return cs;
+    const m={};r.data.forEach(f=>{m[f.case_id]=f});
+    cs.forEach(x=>{const f=m[x.id];if(f){x.is_new=!!f.is_new;x.is_changed=!!f.is_changed;x.unread_notes=f.unread_notes||0;x.note_count=f.note_count||0;x.last_note=f.last_note||null}})}catch(e){}
+  return cs}
 async function loadTrainer(){
   if(DEMO){if(!S.tr.list)demoTrainer();render();return}
   const [a,c,k]=await Promise.all([sb.rpc('wlp_trainer_members'),sb.rpc('wlp_dx_list',{p_kind:null,p_limit:200}),sb.rpc('wlp_cases')]);
   if(a.error){S.tr.err=sbErr(a.error);render();return}
   S.tr.err='';S.tr.list=a.data||[];S.tr.others=[];S.tr.dxl=c.error?[]:(c.data||[]);S.tr.dxErr=c.error?(/function|does not exist|schema cache|relation/i.test(c.error.message||'')?'서버에 wlp-schema-10 파일을 먼저 실행해 주세요':(c.error.message||'서버 오류')):'';
-  S.tr.cases=k.error?[]:(k.data||[]).filter(x=>x.trainer_id===S.uid);S.newCases=S.tr.cases.filter(x=>x.status==='응답 대기').length;render();
+  S.tr.cases=k.error?[]:(k.data||[]).filter(x=>x.trainer_id===S.uid);await mergeFlags(S.tr.cases);S.newCases=S.tr.cases.filter(x=>x.status==='응답 대기').length;render();
 }
 const dxDate=t=>new Date(new Date(t).getTime()+9*3600e3).toISOString().slice(0,10);
 async function openDx(id){
@@ -627,6 +634,14 @@ function vDx(){
    ${hist.length>1?`<div class="row wrapx" style="gap:14px">${[['T1','몰입'],['T2','취향'],['T3','혼자 해낼 힘']].map(([k,l])=>`<div><div class="sub">${l}</div>${dxSpark(hist.map(x=>(x.summary||{})[k]).filter(v=>v!=null))}</div>`).join('')}<div><div class="sub">단계</div>${dxSpark(hist.map(x=>((x.summary||{}).est-1)*25).filter(v=>!isNaN(v)))}</div></div>`:''}</div>`:'';
   return `<div class="wrap"><style>${PTW.CSS}</style>${back}<div class="card"><p class="h">${esc(r.name)} <span class="tag" style="background:#FDECC8;color:#7C3D06">${dxKind(r)}</span></p><p class="sub">${dxDate(r.taken_at)} · 규칙 버전 ${esc(r.rules_version)}</p></div>${body}${hh}</div>`;
 }
+function wishChips(c){const w=WLP_OTTIME.summarize(c);
+  if(w.none)return `<span class="tag" style="background:#F3F4F6;color:#6B6155">희망 시간 없음</span>`;
+  return w.chips.map(x=>`<span class="tag" style="background:#E8F1EC;color:#14513F">${esc(x)}</span>`).join(' ')+(w.more?` <span class="tag" style="background:#F3F4F6;color:#6B6155">+${w.more}</span>`:'')+(w.text&&!(w.chips.length===1&&w.chips[0]===w.text)?`<br><span class="sub" style="color:var(--tx)">${esc(w.text)}</span>`:'')}
+function wishCard(c){const w=WLP_OTTIME.summarize(c),t=WLP_OTTIME.tableOf(c);
+  const on=(l,y)=>`<span class="chip${y?' on':''}" style="min-height:36px;min-width:36px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;${y?'':'opacity:.45'}">${l}</span>`;
+  const body=t.hasSurvey?`<div class="row wrapx" style="gap:4px">${t.days.map(x=>on(x.d,x.on)).join('')}</div><div class="row wrapx" style="gap:4px">${t.slots.map(x=>on(x.s,x.on)).join('')}</div>`:'';
+  const tx=c.pref_time?`<p style="margin:0;font-size:15px">${esc(c.pref_time)}</p>`:'';
+  return `<div class="card" style="gap:8px"><p class="h">희망 운동 시간</p>${w.none?`<span class="tag" style="background:#F3F4F6;color:#6B6155;align-self:flex-start">희망 시간 없음</span>`:body+tx}</div>`}
 function vTrOt(){
   const t=S.tr,cs=t.cases||[],c=cs.find(x=>x.id===t.openCase);
   const SC={'응답 대기':'background:#E9F0FA;color:#1D4ED8','연락 중':'background:#FDECC8;color:#7C3D06','조율 완료':'background:#1F6F5C;color:#fff'};
@@ -636,17 +651,21 @@ function vTrOt(){
   if(!c){
     const yms=[...new Set(cs.map(x=>(x.reg_y||NY)*100+(x.reg_m||NM)).concat([NY*100+NM]))].sort((a,b)=>b-a),cur=t.ym.y*100+t.ym.m;
     const mon=cs.filter(x=>(x.reg_y||NY)*100+(x.reg_m||NM)===cur),F={'전체':()=>true,'할 일':x=>['응답 대기','연락 중','조율 완료'].includes(x.status),'OT 완료':x=>['OT1 완료','OT2 완료','PT 등록'].includes(x.status),'PT 등록':x=>x.status==='PT 등록'};
-    const shown=mon.filter(F[t.of]);
+    const nNew=cs.filter(x=>x.is_new).length,nChg=cs.filter(x=>x.is_changed&&!x.is_new).length,fl=t.flag;
+    const rank=x=>x.is_new?0:x.is_changed?1:['응답 대기','연락 중','조율 완료'].includes(x.status)?2:3;
+    const shown=(fl?cs.filter(x=>fl==='new'?x.is_new:x.is_changed&&!x.is_new):mon.filter(F[t.of])).map((x,i)=>[x,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(a=>a[0]);
     return `<div class="wrap">${S.newCases?`<div class="card warm"><p class="h">새 OT 배정 ${S.newCases}건</p><p class="sub">회원 정보 확인 후 스케줄을 조율해 주세요.</p></div>`:''}
-    <div class="row" style="gap:6px;overflow-x:auto;padding-bottom:2px">${yms.map(v=>{const y=Math.floor(v/100),m=v%100,n=cs.filter(x=>(x.reg_y||NY)*100+(x.reg_m||NM)===v).length;return `<button class="chip${v===cur?' on':''}" style="flex:none" data-a="trYm" data-v="${v}">${y!==NY?String(y).slice(2)+'년 ':''}${m}월${n?' '+n:''}</button>`}).join('')}</div>
+    ${nNew||nChg?`<div class="row" style="gap:8px"><button class="chip${fl==='new'?' on':''}" style="flex:1;min-height:48px" data-a="trFlag" data-v="new"><b style="color:${fl==='new'?'#fff':'#B91C1C'}">새 회원 ${nNew}</b></button><button class="chip${fl==='chg'?' on':''}" style="flex:1;min-height:48px" data-a="trFlag" data-v="chg"><b style="color:${fl==='chg'?'#fff':'#B45309'}">정보 바뀜 ${nChg}</b></button></div>`:''}
+    <div class="row" style="gap:6px;overflow-x:auto;padding-bottom:2px">${yms.map(v=>{const y=Math.floor(v/100),m=v%100,n=cs.filter(x=>(x.reg_y||NY)*100+(x.reg_m||NM)===v).length,fg=cs.filter(x=>(x.reg_y||NY)*100+(x.reg_m||NM)===v&&(x.is_new||x.is_changed)).length;return `<button class="chip${v===cur?' on':''}" style="flex:none" data-a="trYm" data-v="${v}">${y!==NY?String(y).slice(2)+'년 ':''}${m}월${n?' '+n:''}${fg?` <span style="color:#B91C1C">●${fg}</span>`:''}</button>`}).join('')}</div>
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${Object.keys(F).map(k=>`<button class="st${t.of===k?' on':''}" data-a="trOf" data-v="${k}"><b>${mon.filter(F[k]).length}</b>${k}</button>`).join('')}</div>
     ${shown.length?shown.map(x=>{const tp=OTA.T8[(x.result||{}).k]||{},late=x.status==='응답 대기'&&hrs(x.assigned_at)>=24;
-      return `<button class="mrow" data-a="openCase" data-v="${x.id}"><span><b>${esc(x.name)}</b>${x.judged_stage?` <span class="tag" style="background:${['','#57534E','#7C3AED','#1D4ED8','#B45309','#1F6F5C'][x.judged_stage]};color:#fff">lv${x.judged_stage} ${['','거부','호기심','첫 몰입','일상','열정'][x.judged_stage]}</span>`:''}<br><span class="sub">${esc(tp.start||'')} · 희망 ${esc(((x.answers||{}).days||[]).join('·'))} ${esc(((x.answers||{}).slots||[]).join('·'))}</span><br><span class="sub" style="${late?'color:#B91C1C;font-weight:800':''}">${late?hrs(x.assigned_at)+'시간째 응답 대기':['OT1 완료','OT2 완료','PT 등록'].includes(x.status)?'OT1 '+esc(x.ot1_at||x.first_ot_at||'—')+' · OT2 '+esc(x.ot2_at||'—')+(x.pt_at?' · PT '+esc(x.pt_at):''):esc(x.reply||(x.from_sheet?(x.pref_time||'')+(x.note?' · '+x.note:''):'새 배정'))}</span></span><span class="tag" style="${SC[x.status]||''}">${x.status}</span></button>`}).join(''):'<div class="card"><p class="sub">이 달에 배정된 OT가 없어요.</p></div>'}</div>`;
+      return `<button class="mrow" data-a="openCase" data-v="${x.id}"><span><b>${esc(x.name)}</b>${x.is_new?' <span class="tag" style="background:#B91C1C;color:#fff">NEW</span>':x.is_changed?' <span class="tag" style="background:#FDECC8;color:#7C3D06">바뀜</span>':''}${x.judged_stage?` <span class="tag" style="background:${['','#57534E','#7C3AED','#1D4ED8','#B45309','#1F6F5C'][x.judged_stage]};color:#fff">lv${x.judged_stage} ${['','거부','호기심','첫 몰입','일상','열정'][x.judged_stage]}</span>`:''}<br><span class="sub">${esc(tp.start||'')}</span> ${wishChips(x)}<br><span class="sub" style="${late?'color:#B91C1C;font-weight:800':''}">${late?hrs(x.assigned_at)+'시간째 응답 대기':['OT1 완료','OT2 완료','PT 등록'].includes(x.status)?'OT1 '+esc(x.ot1_at||x.first_ot_at||'—')+' · OT2 '+esc(x.ot2_at||'—')+(x.pt_at?' · PT '+esc(x.pt_at):''):esc(x.reply||(x.from_sheet?(x.note||'시트에서 온 회원'):'새 배정'))}</span></span><span class="tag" style="${SC[x.status]||''}">${x.status}</span></button>`}).join(''):'<div class="card"><p class="sub">이 달에 배정된 OT가 없어요.</p></div>'}</div>`;
   }
   const tp=OTA.T8[(c.result||{}).k]||{},a=c.answers||{},opt=(list)=>list.map(l=>`<button class="chip${t.ropt===l?' on':''}" data-a="ropt" data-v="${esc(l)}">${esc(l)}</button>`).join('');
   const ready=t.rk==='contact'||((t.rk==='done'||t.rk==='back')&&t.ropt);
   return `<div class="wrap"><button class="link" style="align-self:flex-start" data-a="closeCase">◀ 목록</button>
-  <div class="card warm"><p class="sub" style="color:var(--ac2)"><b>센터 메시지</b></p><p style="margin:0;font-size:14px;line-height:1.6">${esc(c.name)} 회원님 OT 배정합니다. 희망 시간은 ${esc((a.days||[]).join('·'))} ${esc((a.slots||[]).join('·'))}이에요. 회원 정보 확인 후 스케줄을 조율해 주세요.</p></div>
+  <div class="card warm"><p class="sub" style="color:var(--ac2)"><b>센터 메시지</b></p><p style="margin:0;font-size:14px;line-height:1.6">${esc(c.name)} 회원님 OT 배정합니다. 회원 정보 확인 후 스케줄을 조율해 주세요.</p></div>
+  ${wishCard(c)}
   <div class="card" style="padding:10px 14px;gap:8px"><div class="row" style="justify-content:space-between;align-items:center"><span><b>${c.judged_stage?`판정 여정 lv${c.judged_stage} ${JNM[c.judged_stage]}`:'판정 여정 · 아직 없음'}</b> <span class="sub">${esc(c.judged_type||'')}</span></span>${c.judged_stage?`<button class="btn ghost sm" data-a="winOpen" data-v="${c.judged_stage}">필승전략</button>`:''}</div>
   <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px">${[1,2,3,4,5].map(n=>`<button class="winb${c.judged_stage===n?' on':''}" style="min-height:44px" data-a="trSetJ" data-v="${n}"><b>lv${n}</b><span style="font-size:10px">${JNM[n]}</span></button>`).join('')}</div>
   <p class="sub" style="font-size:11px">회원 분류가 다르면 눌러서 바꿔요. 다시 누르면 미판정으로 돌아가요.</p></div>
@@ -667,7 +686,7 @@ function vTrOt(){
   <p class="sub">${t.rk==='back'?'센터 현황판의 ‘재배정 요청’ 칸으로 돌아가요.':'응답은 센터 현황판에 바로 보여요.'}</p></div>${['응답 대기','연락 중','조율 완료'].includes(c.status)?'':'-->'}</div>`;
 }
 async function loadCasesBadge(){if(DEMO){if(!S.tr.cases)demoTrainer();S.newCases=(S.tr.cases||[]).filter(x=>x.status==='응답 대기').length;return}
-  try{const k=await sb.rpc('wlp_cases');S.tr.cases=(k.data||[]).filter(x=>x.trainer_id===S.uid&&['응답 대기','연락 중','조율 완료'].includes(x.status));S.newCases=S.tr.cases.filter(x=>x.status==='응답 대기').length;render()}catch(e){}}
+  try{const k=await sb.rpc('wlp_cases');S.tr.cases=(k.data||[]).filter(x=>x.trainer_id===S.uid&&['응답 대기','연락 중','조율 완료'].includes(x.status));await mergeFlags(S.tr.cases);S.newCases=S.tr.cases.filter(x=>x.status==='응답 대기').length;render()}catch(e){}}
 function flowMap(fb){
   const by={};fb.filter(f=>f.kind==='pdse'&&f.pd!=null&&f.se!=null).forEach(f=>{(by[f.session_date]=by[f.session_date]||[]).push(f)});
   const pts=Object.keys(by).sort().slice(-12).map((d,i)=>{const a=by[d];return {d,pd:a.reduce((s,x)=>s+x.pd,0)/a.length,se:a.reduce((s,x)=>s+x.se,0)/a.length,i}});
@@ -798,7 +817,9 @@ document.addEventListener('click',async e=>{
     trTalk:()=>{const t=val('ttk').trim();if(t)trAddFb({kind:'talk',data:{type:S.tr.ui.talk,text:t}})},
     signal:()=>{const st=S.tr.detail.stage;trAddFb({kind:'signal',data:{stage:st,idx:+v,text:SIGNALS[st][+v]}})},
     goTrainerOt:()=>{S.scr='trainer';S.tr.tab='ot';S.tr.sel=null;render();loadTrainer()},
-    openCase:()=>{S.tr.openCase=+v;S.tr.rk=null;S.tr.ropt=null;render();window.scrollTo(0,0)},
+    openCase:()=>{S.tr.openCase=+v;S.tr.rk=null;S.tr.ropt=null;const oc=(S.tr.cases||[]).find(x=>x.id===+v);
+      if(oc&&(oc.is_new||oc.is_changed)){oc.is_new=false;oc.is_changed=false;if(!DEMO)sb.rpc('wlp_ot_mark_seen',{p_case:oc.id}).then(()=>{},()=>{})}
+      render();window.scrollTo(0,0)},
     closeCase:()=>{S.tr.openCase=null;render()},
     otHide:()=>{try{sessionStorage.setItem('wlp-ot-hide',String(S.newCases||0))}catch(e){}render()},
     trSetJ:async()=>{const c=S.tr.cases.find(x=>x.id===S.tr.openCase);if(!c)return;const n=c.judged_stage===+v?null:+v;
@@ -807,7 +828,8 @@ document.addEventListener('click',async e=>{
     winOpen:()=>{S.tr.win=+v;render()},
     winClose:()=>{S.tr.win=null;render()},
     winStay:()=>{},
-    trYm:()=>{S.tr.ym={y:Math.floor(+v/100),m:+v%100};S.tr.of='전체';render()},
+    trYm:()=>{S.tr.ym={y:Math.floor(+v/100),m:+v%100};S.tr.of='전체';S.tr.flag=null;render()},
+    trFlag:()=>{S.tr.flag=S.tr.flag===v?null:v;render()},
     trOf:()=>{S.tr.of=v;render()},
     trProg:async()=>{const c=S.tr.cases.find(x=>x.id===S.tr.openCase),d=val('trPd').trim();
       if(DEMO){c.status=v;if(d){if(v==='OT1 완료')c.ot1_at=d;if(v==='OT2 완료')c.ot2_at=d;if(v==='PT 등록')c.pt_at=d}S.newCases=S.tr.cases.filter(x=>x.status==='응답 대기').length;render();toast('시험 모드: 화면에만 반영했어요');return}
