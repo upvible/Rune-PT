@@ -10,6 +10,7 @@
 <script src="./sched.js"></script>
 <script src="./ex.js"></script>
 <script src="./calc.js"></script>
+<script src="./ot-time.js"></script>
 <script src="./stats.js"></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0}
@@ -78,6 +79,7 @@ input[type=text],textarea,select{width:100%;min-height:42px;border-radius:10px;b
 .demo{background:#1C1712;color:#F0B85C;font-size:11px;padding:6px 20px}
 .center{max-width:420px;margin:80px auto;padding:0 20px;display:flex;flex-direction:column;gap:10px;text-align:center}
 @media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.board{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:70px minmax(0,1fr) 70px}.row .hm{display:none}}
+.wchip{display:inline-block;font-size:11px;font-weight:700;border-radius:10px;padding:1px 7px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -155,6 +157,7 @@ const kst=d=>new Date(new Date(d).getTime()+9*3600e3).toISOString();
 const md=d=>{const s=kst(d);return s.slice(5,7)*1+'/'+s.slice(8,10)*1};
 const hoursSince=d=>d?Math.floor((Date.now()-new Date(d).getTime())/3600e3):0;
 const typeOf=l=>OTA.T8[(l.result||{}).k]||{n:'-',start:'-',call:'-',reg:'-'};
+const wishChips=c=>{const w=WLP_OTTIME.summarize(c);if(w.none)return '<span class="wchip" style="background:#F3F4F6;color:#6B6155">희망 시간 없음</span>';return w.chips.map(x=>`<span class="wchip" style="background:#E8F1EC;color:#14513F">${esc(x)}</span>`).join(' ')+(w.more?` <span class="wchip" style="background:#F3F4F6;color:#6B6155">+${w.more}</span>`:'')+(w.text&&!(w.chips.length===1&&w.chips[0]===w.text)?`<br>${esc(w.text)}`:'')};
 const whenOf=a=>((a&&a.days)||[]).join('·')+' '+((a&&a.slots)||[]).join('·');
 const staffName=id=>(S.staff.find(x=>x.user_id===id)||{}).name||'-';
 
@@ -270,11 +273,11 @@ function vCases(){
   const list=byT.filter(c=>S.cf==='전체'||c.status===S.cf||(G[S.cf]||[]).includes(c.status)).filter(c=>!S.cj||S.cj==='전체'||(S.cj==='미판정'?!c.judged_stage:c.judged_stage===+S.cj));
   const tnames=[...new Set(trainers.map(x=>x.name).concat(mine.map(tn).filter(Boolean)))];
   const rows=list.map((c,i)=>{const t=typeOf(c),late=c.status==='응답 대기'&&c.trainer_id&&hoursSince(c.assigned_at)>=24;
-    return `<button class="orow${S.selC===c.id?' on':''}" data-a="selC" data-v="${c.id}"><span style="color:#8A8074">${c.sheet_no||i+1}</span><b>${esc(c.name)}</b>${jChip(c)}<span class="hm">${esc([c.sex,c.age].filter(Boolean).join(' · ')||t.start)}</span><span class="hm">${esc(c.months||'')}</span><span style="${tn(c)?'':'color:#B45309;font-weight:800'}${late?';color:#B91C1C;font-weight:800':''}">${esc(tn(c)||'배정 필요')}</span><span class="hm" style="color:#6B6155">${esc([c.pref_time||whenOf(c.answers).trim(),c.note].filter(Boolean).join(' · '))}${c.lead_id?' · 설문':''}</span><span class="st" style="${SC[c.status]||''}">${c.status}</span><span class="hm">${esc(c.ot1_at||c.first_ot_at||'—')}</span><span class="hm">${esc(c.ot2_at||'—')}</span><span class="hm" style="color:#1F6F5C;font-weight:800">${esc(c.pt_at||'')}</span></button>`}).join('');
+    return `<button class="orow${S.selC===c.id?' on':''}" data-a="selC" data-v="${c.id}"><span style="color:#8A8074">${c.sheet_no||i+1}</span><b>${esc(c.name)}</b>${jChip(c)}<span class="hm">${esc([c.sex,c.age].filter(Boolean).join(' · ')||t.start)}</span><span class="hm">${esc(c.months||'')}</span><span style="${tn(c)?'':'color:#B45309;font-weight:800'}${late?';color:#B91C1C;font-weight:800':''}">${esc(tn(c)||'배정 필요')}</span><span class="hm" style="color:#6B6155">${wishChips(c)}${c.note?' '+esc(c.note):''}${c.lead_id?' · 설문':''}</span><span class="st" style="${SC[c.status]||''}">${c.status}</span><span class="hm">${esc(c.ot1_at||c.first_ot_at||'—')}</span><span class="hm">${esc(c.ot2_at||'—')}</span><span class="hm" style="color:#1F6F5C;font-weight:800">${esc(c.pt_at||'')}</span></button>`}).join('');
   let side='<div class="card"><p class="sub">목록에서 회원을 골라 주세요.</p></div>';
   if(C){const t=typeOf(C),can=['미배정','재배정 요청','응답 대기','연락 중'].includes(C.status);
     side=`<div class="card"><div style="display:flex;justify-content:space-between"><p class="h">${esc(C.name)} · ${esc(C.phone||'')}</p><span class="st" style="${SC[C.status]||''}">${C.status}</span></div>
-    <div class="kv"><b>판정 여정</b><span>${C.judged_stage?`lv${C.judged_stage} ${JN[C.judged_stage]} · ${esc(C.judged_type||'')} · ${md(C.judged_at)}`:'아직 판정 전 (OT 마법사 결과가 나오면 자동으로 들어와요)'}${C.cur_stage?` · 앱 지금 lv${C.cur_stage}`:''}</span><b>최초 등록</b><span>${C.reg_y}년 ${C.reg_m}월${C.from_sheet?' · 시트':''}${C.lead_id?' · 설문':''}</span><b>성별·나이</b><span>${esc([C.sex,C.age].filter(Boolean).join(' · ')||'-')}</span><b>등록 월수</b><span>${esc(C.months||'-')}</span><b>운동시간</b><span>${esc(C.pref_time||whenOf(C.answers).trim()||'-')}</span><b>특이사항</b><span>${esc(C.note||'-')}</span>
+    <div class="kv"><b>판정 여정</b><span>${C.judged_stage?`lv${C.judged_stage} ${JN[C.judged_stage]} · ${esc(C.judged_type||'')} · ${md(C.judged_at)}`:'아직 판정 전 (OT 마법사 결과가 나오면 자동으로 들어와요)'}${C.cur_stage?` · 앱 지금 lv${C.cur_stage}`:''}</span><b>최초 등록</b><span>${C.reg_y}년 ${C.reg_m}월${C.from_sheet?' · 시트':''}${C.lead_id?' · 설문':''}</span><b>성별·나이</b><span>${esc([C.sex,C.age].filter(Boolean).join(' · ')||'-')}</span><b>등록 월수</b><span>${esc(C.months||'-')}</span><b>희망 시간</b><span>${wishChips(C)}${C.pref_time?' '+esc(C.pref_time):''}</span><b>특이사항</b><span>${esc(C.note||'-')}</span>
     ${C.lead_id?`<b>시작 방식</b><span>${esc(t.start)} · 직원용 ${esc(t.n)}</span>`:''}<b>의학 메모</b><span style="color:#B91C1C">${esc(C.med_memo||'-')}</span><b>응답</b><span>${esc(C.reply||'-')}</span><b>OT1 · OT2 · PT</b><span>${esc(C.ot1_at||C.first_ot_at||'—')} · ${esc(C.ot2_at||'—')} · ${esc(C.pt_at||'—')}</span></div>
     <div style="display:flex;gap:6px"><input id="cmed" type="text" placeholder="의학 메모 고치기" value="${esc(C.med_memo||'')}"><button class="btn g" data-a="setMed">저장</button></div></div>
     <div class="card"><p class="h">여정 바꾸기 <span class="sub" style="font-weight:400">회원 분류를 직접 고쳐요</span></p>
