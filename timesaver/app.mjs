@@ -656,5 +656,5 @@ $('btn-renew').innerHTML = ic('calendar') + '재등록 예상';
 $('btn-exp-db').innerHTML = ic('download') + '기록 내보내기';
 $('btn-imp-db').innerHTML = ic('upload') + '기록 가져오기';
 $('droptxt').innerHTML = ic('upload') + '.ics 파일 선택 또는 끌어놓기';
-initStorage().catch(() => { syncState = { kind: 'error' }; drawStat(); });
+initStorage().catch(() => { syncState = { kind: 'error' }; drawStat(); }).finally(() => SCHD.openPanel());   // 메인 화면은 스케줄러부터
 window.__ts = { S, get DB() { return DB; } };
