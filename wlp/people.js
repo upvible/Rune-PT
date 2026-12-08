@@ -236,7 +236,7 @@ function vLessonRead(l, p) {
       ${(x.sets || []).map(s => `<div style="font-size:15px;${s.done ? '' : 'color:#9CA3AF'}">${LS_TLAB[s.t] || '본'} · ${lsEsc(WLP_FREE.setText(s, ' × ') || '-')}${s.done ? ' ✓' : ''}${s.rpe != null ? ` · 힘든 정도 ${s.rpe}` : ''}${s.vas != null ? ` · 통증 ${s.vas}` : ''}</div>`).join('')}
       <span class="sub">${[x.feel, x.pd != null ? '기술 난이도 ' + x.pd : '', x.se != null ? '자신감 ' + x.se : ''].filter(Boolean).join(' · ')}</span>${z ? `<span style="color:${z.c};font-weight:800;font-size:13px">${z.n}</span>` : ''}</div>`;
   }).join('');
-  const note = [['메모', l.memo], ['과제', l.hw], ['다음 목표', l.goal], ['특이사항', l.special]].filter(q => q[1]).map(q => `<p style="margin:0;font-size:14px;line-height:1.6"><b>${q[0]}</b> ${lsEsc(q[1])}</p>`).join('');
+  const note = [['메모', l.memo], ['과제', l.hw], ['다음 목표', l.goal], ['특이사항', l.special], ['다음 수업 주제', l.next_topic]].filter(q => q[1]).map(q => `<p style="margin:0;font-size:14px;line-height:1.6"><b>${q[0]}</b> ${lsEsc(q[1])}</p>`).join('');
   return `<button class="link" style="align-self:flex-start;min-height:48px;font-size:15px" data-a="ppReadBack">◀ ${lsEsc(p.name)} 카드</button>
   <div class="card warm"><b style="font-size:18px">${lsEsc(p.name)} · ${l.kind === 'OT' ? 'OT' : 'PT'}${l.seq ? ' ' + l.seq + '회' : ''}</b><span class="sub" style="font-size:13px">${ppMD(l.day)} ${l.start_min != null ? schHM(l.start_min) : ''} · ${l.status}</span>
     ${mine ? `<button class="btn" style="min-height:48px" data-a="ppEditLesson" data-v="${l.id}">이 일지 고치기</button>` : '<span class="sub">다른 선생님의 수업이라 읽기만 가능해요</span>'}</div>

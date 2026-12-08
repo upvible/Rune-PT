@@ -102,6 +102,7 @@ async function lsOpen(id) {
     o.hist = hist; o.prev = lsPrevMap(hist); o.band = band;
     o.L = {
       sid: id, person, link_src: src, kind: /OT/.test(it.kind) ? 'OT' : it.kind === 'PT' ? 'PT' : (les ? les.kind : (person && person.kind) || 'PT'), status: it.status,
+      nt: les ? les.next_topic : undefined, ntLater: !!(les && les.next_topic_later),
       memo: (les && les.memo) || it.memo || '', hw: (les && les.hw) || '', goal: (les && les.goal) || '', special: (les && les.special) || '',
       slots: Array.from({ length: 6 }, (_, i) => (les && les.slots && les.slots[i]) || null), seq: les ? les.seq : null, cur: null, otAck: !!(les && les.seq && les.seq > 4), prs: {}
     };
@@ -207,7 +208,7 @@ function vLesson() {
   if (!free) frSync(L);
   const body = free ? vFreeNote() : L.slots.map((x, i) => vLsSlot(x, i)).join('') + frClassicFree();
   const sheet = (o.pick ? lsPickSheet() : '') + (o.fr ? frSheet() : '');
-  return `<div class="wrap" style="gap:10px">${head}${frSwitch(L)}${vHighlight()}${band}${ot5}${pain}
+  return `<div class="wrap" style="gap:10px">${head}${typeof ntLessonHTML === 'function' ? ntLessonHTML() : ''}${frSwitch(L)}${vHighlight()}${band}${ot5}${pain}
   ${!free && hasPrev && !L.slots.some(Boolean) && !L.rows.length ? `<button class="btn" style="min-height:52px;font-size:16px" data-a="lsCopyPrev">지난 수업 그대로</button>` : ''}
   ${body}
   <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><label class="l">메모</label>${hlFieldStar('memo')}</div><textarea data-ls="memo" placeholder="말로 써도 돼요 (키보드의 마이크)" style="font-size:15px">${lsEsc(L.memo)}</textarea>
@@ -216,7 +217,7 @@ function vLesson() {
   <div class="row" style="justify-content:space-between;align-items:center"><label class="l">특이사항</label>${hlFieldStar('special')}</div><textarea data-ls="special" style="font-size:15px">${lsEsc(L.special)}</textarea></div>
   <button class="btn" style="min-height:56px;font-size:17px;background:var(--ok)" data-a="lsDone">${L.status === '완료' ? '수업 완료됨 ✓ (다시 저장)' : '수업 완료'}</button>
   <button class="link" style="align-self:center;font-size:12px" data-a="lsTour">사용법 다시 보기</button>${sheet}${o.tour ? lsTour() : ''}
-  ${S.tr && S.tr.win ? winPop(S.tr.win) : ''}</div>`;
+  ${S.tr && S.tr.win ? winPop(S.tr.win) : ''}${typeof ntmHTML === 'function' ? ntmHTML() : ''}</div>`;
 }
 function vLsSlot(x, i) {
   const o = LS(), L = o.L;
@@ -298,7 +299,7 @@ const LS_A = {
   lsBack: () => lsBack(),
   lsEdit: () => { const o = LS(), id = o.sid; lsFlush(); o.sid = null; o.L = null; o.pick = null; const sc = SC_(); sc.add = null; sc.form = null; sc.open = id; lsR(); window.scrollTo(0, 0) },
   lsStatus: async (b, v) => {
-    const o = LS(), L = o.L; L.status = v; o.item.status = v; if (L.person) lsSave(true); else if (!DEMO && sb) { await sb.from('wlp_schedule').update({ status: v }).eq('id', L.sid) }
+    const o = LS(), L = o.L; if (L.status === '완료' && v !== '완료' && typeof ntRevokeFor === 'function') ntRevokeFor(L); L.status = v; o.item.status = v; if (L.person) lsSave(true); else if (!DEMO && sb) { await sb.from('wlp_schedule').update({ status: v }).eq('id', L.sid) }
     if (v === '완료' && o.item.ot_id && /OT/.test(o.item.kind) && typeof schOtDone === 'function') schOtDone(o.item); lsR();
   },
   lsRelink: () => { const o = LS(); o.band = { t: 'pick', cands: [] }; lsR() },
@@ -349,15 +350,20 @@ const LS_A = {
   lsOtKeep: () => { const o = LS(), L = o.L; L.otAck = true; if (!/OT 4회 초과/.test(L.special)) L.special = (L.special ? L.special + '\n' : '') + '[OT 4회 초과 기록]'; lsSave(true); lsR() },
   lsDone: async () => {
     const o = LS(), L = o.L; if (!frAnyDone(L) && !confirm('기록된 세트가 없어요. 그래도 수업 완료로 할까요?')) return;
-    L.status = '완료'; o.item.status = '완료'; lsSave(true);
-    if (o.item.ot_id && /OT/.test(o.item.kind) && typeof schOtDone === 'function') schOtDone(o.item);
-    if (!DEMO && sb) { try { await lsFlush() } catch (e) { } }
+    if (typeof ntDoneStart === 'function' && await ntDoneStart()) return;   // 다음 수업 주제 창이 뜨면 거기서 이어서 완료
+    await lsMarkDone();
     toast('수업을 마쳤어요 · ' + lsSeqInfo().text); lsBack();
   },
   lsTour: () => { const o = LS(); o.tour = true; o.tourN = 0; lsR() },
   lsTourNext: () => { const o = LS(); o.tourN = (o.tourN || 0) + 1; lsR() },
   lsTourEnd: () => { const o = LS(); o.tour = false; o.tourN = 0; try { localStorage.setItem('wlp-ls-tour', '1') } catch (e) { } lsR() }
 };
+async function lsMarkDone() {
+  const o = LS(), L = o.L;
+  L.status = '완료'; o.item.status = '완료'; lsSave(true);
+  if (o.item.ot_id && /OT/.test(o.item.kind) && typeof schOtDone === 'function') schOtDone(o.item);
+  if (!DEMO && sb) { try { await lsFlush() } catch (e) { } }
+}
 async function lsAfterLink(p) {
   const o = LS(), L = o.L; L.person = p; L.link_src = 'manual'; o.band = null;
   if (!/OT/.test(o.item.kind)) L.kind = p.kind || 'PT';
