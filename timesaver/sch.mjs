@@ -5,6 +5,8 @@ import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart } from './ui/cale
 import { KINDS, STATUSES, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
+import { normalizeFeedUrl } from './lib/feed.mjs';
+import { feedApi, runSync } from './lib/feedstore.mjs';
 
 const today = () => dayOf(Date.now() + KST);
 const mobile = () => typeof matchMedia === 'function' && matchMedia('(max-width:640px)').matches;
@@ -21,7 +23,7 @@ const view = e => { const b = dayMs(e.day); return { id: e.id, title: e.title ||
 
 export function createScheduler(ctx) {
   const { $, getSb, getLink, note, mergeNames, getDB, touch, useForSettle } = ctx;
-  const SC = { open: false, mode: 'week', day: today(), events: [], loaded: false, store: null, err: '', sel: null, form: null, imp: null, busyOn: false, busy: [], staff: {}, center: false, viewOwner: null, busyDay: null };
+  const SC = { open: false, mode: 'week', day: today(), events: [], loaded: false, store: null, err: '', sel: null, form: null, imp: null, feed: null, busyOn: false, busy: [], staff: {}, center: false, viewOwner: null, busyDay: null };
   const readOnly = () => !!SC.viewOwner;
   const own = () => SC.events;
 
@@ -112,6 +114,49 @@ export function createScheduler(ctx) {
       + '<button type="button" class="pri" data-sch="impgo"' + (I.fresh.length ? '' : ' disabled') + '>' + ic('download') + '가져오기</button></div>';
     return h;
   }
+  function feedHTML() {
+    const F = SC.feed; if (!F) return '';
+    let h = '<div class="card" style="background:var(--bg)"><div class="bar" style="margin-bottom:8px"><b>내 캘린더 연결</b><span class="sp"></span><button type="button" class="sm" data-sch="feedx">' + ic('x', 14) + '닫기</button></div>';
+    if (F.busy) return h + '<span class="muted">' + esc(F.busy) + '</span></div>';
+    if (F.err) h += '<div class="msg err" style="margin-bottom:8px">' + ic('alert') + '<span>' + esc(F.err) + '</span></div>';
+    if (F.ok) h += '<div class="msg" style="margin-bottom:8px">' + ic('check') + '<span>' + esc(F.ok) + '</span></div>';
+    if (F.info) {
+      h += '<div class="bar" style="gap:6px;margin-bottom:8px"><span class="badge c-pt">연결됨 ' + esc(F.info.host) + '</span><span class="muted">' + (F.info.last_sync ? '마지막 ' + esc(String(F.info.last_sync).slice(5, 16).replace('T', ' ')) : '아직 가져오지 않았어요') + '</span></div>'
+        + '<div class="bar" style="gap:6px"><button type="button" class="pri" data-sch="feedsync">' + ic('download') + '지금 가져오기</button><button type="button" class="sm" data-sch="feedoff">연결 끊기</button></div>';
+    } else {
+      h += '<label class="v full">캘린더 공유 주소(ICS)<input type="url" id="feed-url" placeholder="https://calendar.google.com/…/basic.ics" autocomplete="off"></label>'
+        + '<div class="bar" style="margin-top:8px"><button type="button" class="pri" data-sch="feedon">' + ic('check') + '연결</button></div>';
+    }
+    return h + '</div>';
+  }
+  function feedCtx() { const l = getLink && getLink(), s = getSb(); return l ? { sb: l.sb, token: l.token } : s ? { sb: s.sb, token: null } : null; }
+  async function feedOpen() {
+    const c = feedCtx(); SC.feed = { busy: '확인하는 중' }; draw();
+    if (!c) { SC.feed = { err: '전용 링크나 로그인으로 열면 쓸 수 있어요' }; draw(); return; }
+    try { SC.feed = { info: await feedApi(c.sb, c.token).get() }; } catch (e) { SC.feed = { err: '확인하지 못했어요 · schema-5 설정이 필요할 수 있어요' }; }
+    draw();
+  }
+  async function feedSync(msg) {
+    const c = feedCtx(); if (!c) return;
+    const info = SC.feed && SC.feed.info; SC.feed = { info, busy: '가져오는 중' }; draw();
+    try {
+      const r = await runSync(feedApi(c.sb, c.token), SC.store, SC.events, today());
+      await reload(); const f = feedApi(c.sb, c.token);
+      SC.feed = { info: await f.get(), ok: (msg || '') + '새 일정 ' + r.add + ' · 변경 ' + r.update + ' · 취소 ' + r.cancel };
+    } catch (e) { SC.feed = { info, err: String((e && e.message) || '가져오지 못했어요') }; }
+    draw();
+  }
+  async function feedOn() {
+    const c = feedCtx(), el = $('feed-url'), v = normalizeFeedUrl(el && el.value);
+    if (!c) return; if (!v.ok) { SC.feed = { err: v.error }; draw(); return; }
+    try { await feedApi(c.sb, c.token).set(v.url); SC.feed = { info: await feedApi(c.sb, c.token).get() }; } catch (e) { SC.feed = { err: String((e && e.message) || '연결하지 못했어요') }; draw(); return; }
+    await feedSync('연결했어요 · ');
+  }
+  async function feedOff() {
+    const c = feedCtx(); if (!c || !window.confirm('연결을 끊을까요? 가져온 일정은 그대로 남아요.')) return;
+    try { await feedApi(c.sb, c.token).clear(); SC.feed = { info: null, ok: '연결을 끊었어요' }; } catch (e) { SC.feed = { err: '끊지 못했어요' }; }
+    draw();
+  }
   function suggestHTML() {
     const names = own().filter(e => isPaidKind(e.kind) && e.member).map(e => e.member), DB = getDB();
     const L = nameSuggestions(names, (DB.cfg.apart || []), DB.alias).slice(0, 30); if (!L.length) return '';
@@ -131,12 +176,12 @@ export function createScheduler(ctx) {
       + '<div class="seg" role="group" aria-label="보기">' + [['month', '월'], ['week', '주'], ['day', '일']].map(([m, l]) => '<button type="button" data-sch="mode" data-m="' + m + '" class="' + (SC.mode === m ? 'on' : '') + '">' + l + '</button>').join('') + '</div>'
       + '<div class="sch-nav"><button type="button" class="sm" data-sch="prev" aria-label="이전">‹</button><b class="lbl">' + label(SC.mode, SC.day) + '</b><button type="button" class="sm" data-sch="next" aria-label="다음">›</button><button type="button" class="sm" data-sch="today">오늘</button></div>'
       + owner + '<span class="sp"></span>'
-      + '<div class="dsk">' + (ro ? '' : '<button type="button" class="sm" data-sch="new">' + ic('plus', 14) + '새 일정</button>' + (canImp ? '<button type="button" class="sm" data-sch="imp">' + ic('download', 14) + '가져오기</button>' : '')) + bBusy('sm') + bSettle + '</div>'
-      + '<details class="menu mob"><summary aria-label="더 보기">' + ic('more', 18) + '</summary><div class="menu-p">' + (ro || !canImp ? '' : '<button type="button" data-sch="imp">' + ic('download', 14) + '가져오기</button>') + bBusy('') + bSettle + '</div></details></div>'
+      + '<div class="dsk">' + (ro ? '' : '<button type="button" class="sm" data-sch="new">' + ic('plus', 14) + '새 일정</button>' + (canImp ? '<button type="button" class="sm" data-sch="imp">' + ic('download', 14) + '가져오기</button>' : '')) + (ro ? '' : '<button type="button" class="sm" data-sch="feed">' + ic('calendar', 14) + '캘린더 연결</button>') + bBusy('sm') + bSettle + '</div>'
+      + '<details class="menu mob"><summary aria-label="더 보기">' + ic('more', 18) + '</summary><div class="menu-p">' + (ro || !canImp ? '' : '<button type="button" data-sch="imp">' + ic('download', 14) + '가져오기</button>') + (ro ? '' : '<button type="button" data-sch="feed">' + ic('calendar', 14) + '캘린더 연결</button>') + bBusy('') + bSettle + '</div></details></div>'
       + '<div class="bar" style="gap:6px;margin-bottom:8px"><b>' + sum.label + '</b><span class="badge c-pt">PT 완료 ' + sum.pt + '</span><span class="badge c-ot">OT 완료 ' + sum.ot + '</span>'
       + '<span class="muted">' + (SC.store.kind === 'link' ? '내 링크로 연결됨' : SC.store.kind === 'server' ? '공통 셀(서버)' : '이 기기에만 저장') + '</span></div>'
       + (SC.err ? '<div class="msg warn" style="margin-bottom:8px">' + ic('alert') + '<span>' + esc(SC.err) + '</span></div>' : '')
-      + '<div class="wk-wrap"><div>' + calendar() + suggestHTML() + '</div><div class="wk-p">' + importHTML() + formHTML() + busyHTML() + '</div></div>'
+      + '<div class="wk-wrap"><div>' + calendar() + suggestHTML() + '</div><div class="wk-p">' + importHTML() + feedHTML() + formHTML() + busyHTML() + '</div></div>'
       + (!ro && !SC.form ? '<button type="button" class="fab" data-sch="new" aria-label="새 일정">' + ic('plus', 24) + '</button>' : '');
     box.innerHTML = h;
   }
@@ -202,6 +247,11 @@ export function createScheduler(ctx) {
     else if (a === 'del') { const f = SC.form; if (f && window.confirm('이 일정을 지울까요?')) { try { await SC.store.remove(f.ev.id); await reload(); SC.form = null; SC.sel = null; note('지웠어요'); } catch (e) { note('지우지 못했어요', 1); } draw(); } }
     else if (a === 'close') { SC.form = null; SC.sel = null; draw(); }
     else if (a === 'imp') await startImport();
+    else if (a === 'feed') await feedOpen();
+    else if (a === 'feedx') { SC.feed = null; draw(); }
+    else if (a === 'feedon') await feedOn();
+    else if (a === 'feedsync') await feedSync('');
+    else if (a === 'feedoff') await feedOff();
     else if (a === 'impx') { SC.imp = null; draw(); }
     else if (a === 'impgo') await doImport();
     else if (a === 'busy') { SC.busyOn = !SC.busyOn; if (SC.busyOn) await loadBusy(); draw(); }
@@ -224,6 +274,13 @@ export function createScheduler(ctx) {
     return false;
   }
   if (typeof matchMedia === 'function') { let was = mobile(); matchMedia('(max-width:640px)').addEventListener('change', () => { if (was !== mobile()) { was = mobile(); draw(); } }); }
+  async function autoFeed() {
+    const c = feedCtx(); if (!c || !SC.store || SC.store.kind === 'local' || SC.autoFed) return; SC.autoFed = true;
+    try {
+      const i = await feedApi(c.sb, c.token).get();
+      if (i && (!i.last_sync || Date.now() - Date.parse(i.last_sync) > 6 * 36e5)) { await runSync(feedApi(c.sb, c.token), SC.store, SC.events, today()); await reload(); draw(); }
+    } catch (e) { /* 조용히 건너뜀: 설정 전이거나 주소 오류 */ }
+  }
   // 좌우로 밀면 다음·이전 기간(월·주·일)으로 넘어간다
   const box0 = $('sch');
   if (box0 && box0.addEventListener) {
@@ -234,6 +291,6 @@ export function createScheduler(ctx) {
       if (!ok || SC.form) return; step(dx < 0 ? 1 : -1); SC.sel = null; draw(); if (SC.busyOn) { await loadBusy(); draw(); }
     }, { passive: true });
   }
-  async function openPanel() { SC.open = !SC.open; if (SC.open && !SC.loaded) { draw(); await ensure(); } draw(); }
+  async function openPanel() { SC.open = !SC.open; if (SC.open && !SC.loaded) { draw(); await ensure(); } draw(); if (SC.open) autoFeed(); }
   return { SC, draw, click, dayClick, change, openPanel, ensure, events: own };
 }
