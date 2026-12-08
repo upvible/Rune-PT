@@ -21,21 +21,24 @@ async function impDoneSet() {
   if (DEMO || !sb) return new Set(S.demoImported || []);
   const r = await sb.rpc('wlp_import_rune_done'); if (r.error) throw r.error; return new Set(r.data || []);
 }
+async function impBuild() {
+  await lsLoadPeople();
+  const rows = await impReadRows(), pr = WLP_CALC.runeParse(rows, id => (WLP_EX[id] || {}).name), done = await impDoneSet(), people = LS().people;
+  const have = new Set(people.filter(p => p.rune_mid).map(p => p.rune_mid));
+  const memNew = pr.members.filter(m => !have.has(m.id)).length;
+  const itNew = pr.items.filter(i => !done.has(i.plan_id));
+  return { done, pr, memTotal: pr.members.length, memNew, memOld: pr.members.length - memNew, itTotal: pr.items.length, itNew: itNew.length, itOld: pr.items.length - itNew.length, lessonNew: itNew.filter(i => i.has_lesson).length };
+}
 async function impPreview() {
   const o = IMP(); o.step = 'loading'; o.err = ''; render();
   try {
-    await lsLoadPeople();
-    const rows = await impReadRows(), pr = WLP_CALC.runeParse(rows, id => (WLP_EX[id] || {}).name), done = await impDoneSet(), people = LS().people;
-    const have = new Set(people.filter(p => p.rune_mid).map(p => p.rune_mid));
-    const memNew = pr.members.filter(m => !have.has(m.id)).length;
-    const itNew = pr.items.filter(i => !done.has(i.plan_id));
-    o.pre = { pr, memTotal: pr.members.length, memNew, memOld: pr.members.length - memNew, itTotal: pr.items.length, itNew: itNew.length, itOld: pr.items.length - itNew.length, lessonNew: itNew.filter(i => i.has_lesson).length };
+    o.pre = await impBuild();
     o.step = 'preview';
   } catch (e) { o.step = 'idle'; o.err = String((e && e.message) || e).slice(0, 120) }
   render();
 }
 async function impRun() {
-  const o = IMP(), pre = o.pre; if (!pre || o.step === 'running') return; o.step = 'running'; o.err = ''; render();
+  const o = IMP(), pre = o.pre; if (!pre || o.step === 'running') return; o.step = 'running'; o.err = ''; if (!o.silent) render();
   const res = { mem_new: 0, mem_old: 0, schedule_new: 0, schedule_old: 0, lesson_new: 0, lesson_old: 0, skipped: 0, unlinked: 0 };
   try {
     const people = LS().people, uid = S.uid || lsMe(), byRune = {}; people.forEach(p => { if (p.rune_mid) byRune[p.rune_mid] = p });
@@ -81,7 +84,29 @@ async function impRun() {
     o.res = res; o.step = 'done';
     if (S.pp) { S.pp.loaded = false; S.pp.lessons = null; S.pp.lessonsFor = null; S.pp.progs = {} }   // 회원 카드가 옮긴 기록까지 바로 보이게 다시 불러와요
   } catch (e) { o.step = 'preview'; o.err = String((e && e.message) || e).slice(0, 140) }
-  render();
+  if (!o.silent) render();
+}
+
+/* 자동 가져오기: WLP 를 열 때, 룬PT 에서 '제출 완료'한 수업만 조용히 가져와요 (3분에 한 번까지)
+   작성중인 수업은 제출한 뒤에 가져와요. 이미 가져온 건 다시 건드리지 않아요. 룬PT 원본은 읽기만 해요. */
+async function impAuto() {
+  if (DEMO || !sb || S.impAutoBusy) return;
+  const o = IMP(), now = Date.now();
+  if (o.open || o.step === 'running' || o.step === 'loading' || (S.impAutoAt && now - S.impAutoAt < 180000)) return;
+  S.impAutoAt = now; S.impAutoBusy = true;
+  try {
+    const pre = await impBuild();
+    pre.pr = Object.assign({}, pre.pr, { items: pre.pr.items.filter(i => i.status === '완료') });
+    pre.itNew = pre.pr.items.filter(i => !pre.done.has(i.plan_id)).length;
+    if (pre.itNew + pre.memNew === 0) return;
+    o.pre = pre; o.silent = true; await impRun();
+    if (o.step === 'done' && o.res && (o.res.schedule_new || o.res.mem_new)) {
+      toast('룬PT 기록 ' + (o.res.schedule_new || 0) + '건을 가져왔어요');
+      if (typeof schOn === 'function' && schOn()) schLoad(false);
+      else render();
+    }
+  } catch (e) { /* 조용히 넘어가요. 수동 가져오기에서 다시 시도할 수 있어요 */ }
+  finally { S.impAutoBusy = false; o.silent = false; if (!o.open) { o.step = 'idle'; o.pre = null } }
 }
 
 function vImportCard() {
