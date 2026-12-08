@@ -40,6 +40,7 @@ label{display:inline-flex;gap:6px;align-items:center}
 .drop.on,.drop:hover{border-color:var(--accent);background:var(--accent-soft)}
 .drop:focus-within{outline:2px solid var(--ring);outline-offset:2px}
 .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.who{font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}.who[hidden]{display:none}
 .stat{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .stat.ok{color:var(--sv)}.stat.err{color:var(--bad)}
 .tiles{display:flex;flex-wrap:wrap;gap:8px}
