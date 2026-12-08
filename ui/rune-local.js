@@ -8,6 +8,7 @@
     chev: '<path d="m9 18 6-6-6-6"/>',
     dna: '<path d="m10 16 1.5 1.5"/><path d="m14 8-1.5-1.5"/><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"/><path d="m16.5 10.5 1 1"/><path d="m17 6-2.891-2.891"/><path d="M2 15c6.667-6 13.333 0 20-6"/><path d="m20 9 .891.891"/><path d="M3.109 14.109 4 15"/><path d="m6.5 12.5 1 1"/><path d="m7 18 2.891 2.891"/><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"/>',
     trend: '<path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/>',
+    sheet: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/>',
     compass: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>'
   };
   function li(k) {
@@ -229,7 +230,148 @@ function has(name) { try { return Function('return typeof ' + name)() === 'funct
     try { document.title = tr(document.title); } catch (e) { /* noop */ }
   }
 
+  /* ---------- 4. 수업 현황 가져오기 (일회성): 엑셀(회원·진행일·회차·정규·서비스)을 붙여넣어 잔여·회차 갱신 ----------
+     정규 잔여 → 기존 월별 잔여 칸(rm[월].c) · 서비스 잔여 → m.sv[월] · 회차 → 수업 항목 no (이후 수업은 원본 규칙대로 +1)
+     붙여넣은 글은 이 기기 화면에서만 쓰고 저장소·서버로 보내지 않아요. 비어 있는 칸은 건드리지 않아요. */
+  var PI = { text: '', pre: null, done: null };
+  var PI_YM = '2026-11', PI_LAST = '2026-11-30';
+  function piNorm(n) { return String(n || '').replace(/\s+/g, '').replace(/님$/, ''); }
+  function piNum(v) { v = String(v == null ? '' : v).trim(); var m = v.match(/^\d+/); return m ? +m[0] : null; }
+  function piItems(m) {
+    var out = [];
+    Object.keys(AD().plans).sort().forEach(function (d) {
+      uniqPlan(AD().plans[d]).forEach(function (it) { if (belongs(it, m)) out.push({ d: d, it: it }); });
+    });
+    return out.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : (a.it.time || '') < (b.it.time || '') ? -1 : (a.it.time || '') > (b.it.time || '') ? 1 : 0; });
+  }
+  function piParse(text) {
+    var rows = [];
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      var c = line.split('\t'), nm = (c[0] || '').trim();
+      if (!nm || nm === '회원' || nm === '합계') return;
+      var dm = String(c[1] || '').match(/\((\d+)일\)/);
+      rows.push({ name: nm, days: dm ? +dm[1] : null, no: piNum(c[2]), reg: piNum(c[3]), svc: piNum(c[4]) });
+    });
+    return rows;
+  }
+  function piPlan(rows) {
+    var mem = AD().members, res = { ok: [], none: [], multi: [], skip: [] };
+    rows.forEach(function (r) {
+      if (r.no == null && r.reg == null && r.svc == null) { res.skip.push(r); return; }
+      var hit = mem.filter(function (m) { return piNorm(m.name) === piNorm(r.name); });
+      if (!hit.length) { res.none.push(r); return; }
+      if (hit.length > 1) { res.multi.push(r); return; }
+      var m = hit[0], its = piItems(m), warns = [], nos = [];
+      if (r.reg != null) { var pc = rmN(rmGet(m, PI_YM).c); if (pc != null && pc !== r.reg) warns.push('정규 기존 ' + pc + ' → ' + r.reg); }
+      if (r.svc != null && m.sv && m.sv[PI_YM] != null && +m.sv[PI_YM] !== r.svc) warns.push('서비스 기존 ' + m.sv[PI_YM] + ' → ' + r.svc);
+      var nov = its.filter(function (e) { return e.d.slice(0, 7) === PI_YM; }).length;
+      if (r.days != null && r.days !== nov) warns.push('11월 수업 엑셀 ' + r.days + '일 · 앱 ' + nov + '건');
+      if (r.no != null) {
+        var before = its.filter(function (e) { return e.d <= PI_LAST; }), after = its.filter(function (e) { return e.d > PI_LAST; }), anchor, base;
+        if (before.length) { anchor = before[before.length - 1]; base = r.no; }
+        else if (after.length) { anchor = after[0]; base = r.no + 1; }
+        if (anchor) {
+          nos.push({ it: anchor.it, d: anchor.d, to: base, from: anchor.it.no == null ? null : anchor.it.no });
+          var exp = base;
+          after.forEach(function (e) {
+            if (e.it === anchor.it) return;
+            exp += 1;
+            if (e.it.no != null && e.it.no !== exp) warns.push(e.d.slice(5).replace('-', '/') + ' 회차 ' + e.it.no + ' ≠ 예상 ' + exp);
+            if (e.it.no != null) exp = e.it.no;
+          });
+          if (anchor.it.no != null && anchor.it.no !== base) warns.push('기준 수업 회차 기존 ' + anchor.it.no + ' → ' + base);
+        } else warns.push('앱에 수업 기록 없음 · 회차 건너뜀');
+      }
+      res.ok.push({ r: r, m: m, nos: nos, warns: warns });
+    });
+    return res;
+  }
+  function piRow(o) {
+    var r = o.r, bits = [];
+    if (r.no != null) bits.push('회차 ' + r.no);
+    if (r.reg != null) bits.push('정규 ' + r.reg);
+    if (r.svc != null) bits.push('서비스 ' + r.svc);
+    return '<div class="rl-pi-row"><b>' + esc(o.m.name) + '</b><span>' + bits.join(' · ') + '</span>' +
+      (o.warns.length ? '<em>' + o.warns.map(esc).join(' / ') + '</em>' : '') + '</div>';
+  }
+  function piHTML() {
+    var h = '<div class="rl-pi"><textarea id="rlpt" rows="6" placeholder="엑셀에서 복사해 붙여넣기" autocomplete="off" spellcheck="false">' + esc(PI.text) + '</textarea>' +
+      '<div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-act="rlpre">미리보기</button>' +
+      (PI.pre && PI.pre.ok.length ? '<button class="btn sm" data-act="rlapply">' + PI.pre.ok.length + '명 적용</button>' : '') +
+      (piUndoData() ? '<button class="btn ghost sm" data-act="rlundo">되돌리기</button>' : '') + '</div>';
+    if (PI.done) h += '<div class="rl-pi-done">' + esc(PI.done) + '</div>';
+    if (PI.pre) {
+      var p = PI.pre;
+      h += '<div class="rl-pi-sum">갱신 ' + p.ok.length + ' · 이름 없음 ' + p.none.length + ' · 이름 중복 ' + p.multi.length + ' · 빈 줄 ' + p.skip.length + '</div>';
+      h += p.ok.map(piRow).join('');
+      if (p.none.length) h += '<div class="rl-pi-h">앱에 없는 이름</div>' + p.none.map(function (r) { return '<div class="rl-pi-row"><b>' + esc(r.name) + '</b></div>'; }).join('');
+      if (p.multi.length) h += '<div class="rl-pi-h">같은 이름이 둘 이상</div>' + p.multi.map(function (r) { return '<div class="rl-pi-row"><b>' + esc(r.name) + '</b></div>'; }).join('');
+    }
+    return h + '</div>';
+  }
+  function piUndoData() { try { var v = localStorage.getItem('rl-pass-undo'); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function piRead() { var t = $q('#rlpt'); if (t) PI.text = t.value; }
+  function piRedraw() { try { spOpen(piHTML, { t: '수업 현황 가져오기' }); } catch (e) { warn('가져오기 화면 실패', e); } }
+  function wrapPass() {
+    if (!okA || !has('viewMem') || !has('spOpen') || !has('uniqPlan') || !has('rmGet') || !has('persist') || !has('belongs')) { warn('수업 현황 가져오기: 필요한 함수 없음'); return; }
+    var prev = viewMem;
+    var next = function () {
+      var html = prev.apply(this, arguments);
+      try { return html.replace("<h1 class='h1'>내 회원</h1>", "<h1 class='h1'>내 회원</h1><button class='btn ghost sm rl-pi-open' data-act='rlpass'>" + li('sheet') + "수업 현황 가져오기</button>"); }
+      catch (e) { warn('가져오기 버튼 실패', e); return html; }
+    };
+    try { viewMem = next; } catch (e) { warn('viewMem 교체 실패', e); }
+    A.rlpass = function () { PI.pre = null; PI.done = null; piRedraw(); };
+    A.rlpre = function () { try { piRead(); PI.done = null; PI.pre = piPlan(piParse(PI.text)); } catch (e) { warn('미리보기 실패', e); PI.done = '미리보기 실패'; } piRedraw(); };
+    A.rlapply = function () {
+      try {
+        piRead(); var p = piPlan(piParse(PI.text)), undo = [], n = 0;
+        p.ok.forEach(function (o) {
+          var m = o.m, r = o.r, u = { mid: m.id, hadRm: !!(m.rm && m.rm[PI_YM]), prevC: rmGet(m, PI_YM).c, hadSv: !!m.sv, prevSv: m.sv && m.sv[PI_YM], nos: [] };
+          if (r.reg != null) { m.rm = m.rm || {}; (m.rm[PI_YM] = m.rm[PI_YM] || {}).c = r.reg; }
+          if (r.svc != null) { m.sv = m.sv || {}; m.sv[PI_YM] = r.svc; }
+          o.nos.forEach(function (x) { u.nos.push({ d: x.d, id: x.it.id, prev: x.from }); x.it.no = x.to; });
+          undo.push(u); n++;
+        });
+        try { localStorage.setItem('rl-pass-undo', JSON.stringify(undo)); } catch (e) { /* noop */ }
+        persist(); PI.pre = null; PI.done = n + '명 적용했어요'; piRedraw();
+        try { render(); } catch (e) { /* noop */ }
+      } catch (e) { warn('적용 실패', e); PI.done = '적용 실패'; piRedraw(); }
+    };
+    A.rlundo = function () {
+      try {
+        var undo = piUndoData(); if (!undo) return;
+        undo.forEach(function (u) {
+          var m = AD().members.find(function (x) { return x.id === u.mid; }); if (!m) return;
+          if (u.prevC == null) { if (m.rm && m.rm[PI_YM]) { delete m.rm[PI_YM].c; if (!Object.keys(m.rm[PI_YM]).length) delete m.rm[PI_YM]; if (!Object.keys(m.rm).length) delete m.rm; } }
+          else { m.rm = m.rm || {}; (m.rm[PI_YM] = m.rm[PI_YM] || {}).c = u.prevC; }
+          if (m.sv) { if (u.prevSv == null) delete m.sv[PI_YM]; else m.sv[PI_YM] = u.prevSv; if (!Object.keys(m.sv).length) delete m.sv; }
+          u.nos.forEach(function (x) {
+            var it = (AD().plans[x.d] || []).find(function (q) { return q && q.id === x.id; });
+            if (it) { if (x.prev == null) delete it.no; else it.no = x.prev; }
+          });
+        });
+        try { localStorage.removeItem('rl-pass-undo'); } catch (e) { /* noop */ }
+        persist(); PI.pre = null; PI.done = '되돌렸어요'; piRedraw();
+        try { render(); } catch (e) { /* noop */ }
+      } catch (e) { warn('되돌리기 실패', e); }
+    };
+    if (has('rmMemCard')) {
+      var prevCard = rmMemCard;
+      var nextCard = function (m) {
+        var html = prevCard.apply(this, arguments);
+        try {
+          if (!m || !m.sv) return html;
+          var k = Object.keys(m.sv).sort().pop();
+          return html + '<div class="pn rl-sv"><b>서비스 ' + esc(String(m.sv[k])) + '회</b><span class="mu">' + (+k.slice(5)) + '월 말</span></div>';
+        } catch (e) { warn('서비스 표시 실패', e); return html; }
+      };
+      try { rmMemCard = nextCard; } catch (e) { warn('rmMemCard 교체 실패', e); }
+    }
+  }
+
   try { if (okA) wrapToday(); else warn('A/VIEWS/MU 없음: 오늘 조정 건너뜀'); } catch (e) { warn('오늘 조정 실패', e); }
+  try { wrapPass(); } catch (e) { warn('수업 현황 가져오기 실패', e); }
   try { wrapRec(); } catch (e) { warn('기록 창 조정 실패', e); }
   try { wrapMenu(); } catch (e) { warn('⋯ 메뉴 조정 실패', e); }
   try { if (document.body) startTerms(); } catch (e) { warn('용어 조정 실패', e); }
