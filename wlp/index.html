@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>WLP · Workout Life Program</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap">
-<link rel="manifest" href="./manifest.webmanifest">
+<link rel="manifest" href="./manifest.webmanifest" id="mf">
+<script>if(new URLSearchParams(location.search).get("r")==="trainer")document.getElementById("mf").href="./trainer/manifest.webmanifest"</script>
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <meta name="theme-color" content="#2B241D">
@@ -196,6 +197,7 @@ const OTA = (function(){
 const CFG=window.WLP_CFG||{};
 const BASE=location.origin+location.pathname.replace(/[^/]*$/,'');
 const QS=new URLSearchParams(location.search);
+const ENTRY=QS.get('r')==='trainer'?'trainer':'';   // 진입 링크(/wlp/trainer/)가 붙여 준 힌트. 권한이 아니라 첫화면 선택용
 const DEMO=!!CFG.DEMO,LEGACY=!!CFG.LEGACY_RUNE,RUNE=CFG.RUNE_APP_URL||'../index.html';
 // 지나온 여정 다시 보기 허용 구간 (거부·일상은 자기 여정만)
 const PAST_OK={1:false,2:true,3:true,4:false,5:true};
@@ -225,6 +227,12 @@ const today=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 const sbErr=e=>/function|does not exist|schema cache|relation/i.test((e&&e.message)||'')?'서버에 wlp-schema-1.sql 을 먼저 실행해 주세요':((e&&e.message)||'서버 오류');
 const isStaff=()=>S.role==='center'||S.role==='trainer';
+// 트레이너 링크로 들어온 직원은 지도 대신 스케줄(오늘 수업)로 바로
+function entryRoute(){
+  if(ENTRY==='trainer'){
+    if(!isStaff()){toast('트레이너 계정이 아니에요');return false}
+    S.scr='trainer';S.tr.tab='sched';S.tr.sel=null;render();loadTrainer();if(!DEMO)loadMemberData();return true}
+  return false}
 
 /* ===== 접근 규칙 ===== */
 function isOpen(n){const st=S.stage;if(!st)return isStaff()&&S.staffOpen.includes(n);return n===st||S.approved.includes(n)||(PAST_OK[st]&&n<st)}
@@ -269,7 +277,7 @@ function demoDetail(id){
 async function boot(){
   const c=QS.get('code');if(c){S.code=c.toUpperCase();try{localStorage.setItem('wlp-code',S.code)}catch(e){}}
   else{try{S.code=localStorage.getItem('wlp-code')||''}catch(e){}}
-  if(DEMO){S.staffOpen=[3,4];S.uid='demo';S.role='center';S.staffName='센터 관리자(시험)';loadCasesBadge();S.stage=Number(QS.get('stage'))||2;S.approved=[];demoData();S.scr='launch';render();return}
+  if(DEMO){S.staffOpen=[3,4];S.uid='demo';S.role='center';S.staffName='센터 관리자(시험)';loadCasesBadge();S.stage=Number(QS.get('stage'))||2;S.approved=[];demoData();if(entryRoute())return;S.scr='launch';render();return}
   try{sb=window.supabase.createClient(CFG.SB_URL,CFG.SB_KEY,{auth:{storageKey:'wlp-auth'}})}catch(e){S.scr='login';render();return}
   const {data}=await sb.auth.getSession();
   if(!data||!data.session){S.scr='login';render();return}
@@ -281,6 +289,7 @@ async function loadMe(){
   S.role=(r.data&&r.data.role)||'member';S.staffName=r.data&&r.data.staff_name;S.title=r.data&&r.data.title;S.isOwner=r.data&&r.data.is_owner;S.centerExists=r.data&&r.data.center_exists;S.req=r.data&&r.data.request;
   S.stage=r.data&&r.data.stage||null;S.approved=(r.data&&r.data.approved)||[];
   if(isStaff()){loadCasesBadge();try{const j=await sb.rpc('wlp_my_journey');S.staffOpen=(!j.error&&j.data)||[]}catch(e){S.staffOpen=[]}}
+  if(entryRoute())return;
   if(!S.stage){S.scr=isStaff()?'launch':(S.req&&S.req.status==='대기'?'pending':'code');render();if(isStaff())loadMemberData();if(S.code&&!isStaff()&&S.scr==='code')redeem();return}
   try{localStorage.removeItem('wlp-code')}catch(e){}
   S.scr='launch';render();loadMemberData();
@@ -846,7 +855,7 @@ document.addEventListener('click',async e=>{
   if(!b)return;const a=b.dataset.a,v=b.dataset.v,val=id=>(document.getElementById(id)||{}).value||'';
   const A={
     reload:()=>location.reload(),
-    login:()=>{if(!sb){toast('로그인은 upvible.github.io 주소에서만 동작해요');return}sb.auth.signInWithOAuth({provider:v,options:{redirectTo:BASE+'index.html'+(S.code?'?code='+encodeURIComponent(S.code):''),queryParams:v==='kakao'?{prompt:'login'}:{prompt:'select_account'}}}).then(r=>{if(r.error)toast('로그인을 시작하지 못했어요: '+r.error.message)})},
+    login:()=>{if(!sb){toast('로그인은 upvible.github.io 주소에서만 동작해요');return}sb.auth.signInWithOAuth({provider:v,options:{redirectTo:BASE+'index.html'+[S.code?'code='+encodeURIComponent(S.code):'',ENTRY?'r='+ENTRY:''].filter(Boolean).map((x,i)=>(i?'&':'?')+x).join(''),queryParams:v==='kakao'?{prompt:'login'}:{prompt:'select_account'}}}).then(r=>{if(r.error)toast('로그인을 시작하지 못했어요: '+r.error.message)})},
     logout:async()=>{if(DEMO){S.scr='code';render();return}try{await sb.auth.signOut({scope:'local'})}catch(e){}try{localStorage.removeItem('wlp-auth')}catch(e){}location.href=BASE+'index.html'},
     redeem,
     closeJoined:()=>{S.scr='launch';render()},
