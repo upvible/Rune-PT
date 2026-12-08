@@ -54,8 +54,10 @@ input[type=text],textarea,select{width:100%;min-height:42px;border-radius:10px;b
 .kb{background:#fff;border:1px solid #EDE6DA;border-radius:12px;padding:8px 12px;text-align:left;display:flex;flex-direction:column;color:#1F1A14}
 .kb.on{border-color:#B45309;background:#FFF7E8}.kb b{font-size:20px;font-weight:900}.kb span{font-size:11px;color:#6B6155}
 .ol{background:#fff;border:1px solid #EDE6DA;border-radius:14px;overflow:auto;max-height:640px}
-.orow{display:grid;grid-template-columns:34px 76px 78px 64px 60px 68px minmax(0,1fr) 84px 64px 64px 60px;gap:6px;align-items:center;padding:8px 10px;border:0;border-bottom:1px solid #F0EAE0;background:#fff;font-size:12px;text-align:left;width:100%;color:#1F1A14}
+.orow{display:grid;grid-template-columns:34px 76px 78px 64px 60px 68px minmax(0,1fr) minmax(0,1fr) 84px 64px 64px 60px;gap:6px;align-items:center;padding:8px 10px;border:0;border-bottom:1px solid #F0EAE0;background:#fff;font-size:12px;text-align:left;width:100%;color:#1F1A14}
 .orow.on{background:#FFF7E8}.orow.hd{font-size:11px;color:#6B6155;font-weight:800;background:#F4F2EE;cursor:default;position:sticky;top:0;z-index:1}
+@media(min-width:901px) and (max-width:1500px){.orow{grid-template-columns:34px 76px 78px 68px minmax(0,1fr) minmax(0,1fr) 84px 64px 64px 60px}.orow>:nth-child(4),.orow>:nth-child(5){display:none}}
+@media(min-width:901px) and (max-width:1200px){.orow{grid-template-columns:30px 76px 78px 68px minmax(0,1fr) minmax(0,1fr) 84px 64px}.orow>:nth-child(11),.orow>:nth-child(12){display:none}}
 @media(max-width:900px){.kk{grid-template-columns:repeat(3,minmax(0,1fr))}.orow{grid-template-columns:30px minmax(0,1fr) 78px 64px 84px}.orow .hm{display:none}}
 .schk{grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:900px){.schk{grid-template-columns:repeat(3,minmax(0,1fr))}.schk .kb b{font-size:16px}}
 .schbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #EDE6DA;border-radius:14px;padding:8px 10px}
@@ -158,6 +160,20 @@ const md=d=>{const s=kst(d);return s.slice(5,7)*1+'/'+s.slice(8,10)*1};
 const hoursSince=d=>d?Math.floor((Date.now()-new Date(d).getTime())/3600e3):0;
 const typeOf=l=>OTA.T8[(l.result||{}).k]||{n:'-',start:'-',call:'-',reg:'-'};
 const wishChips=c=>{const w=WLP_OTTIME.summarize(c);if(w.none)return '<span class="wchip" style="background:#F3F4F6;color:#6B6155">희망 시간 없음</span>';return w.chips.map(x=>`<span class="wchip" style="background:#E8F1EC;color:#14513F">${esc(x)}</span>`).join(' ')+(w.more?` <span class="wchip" style="background:#F3F4F6;color:#6B6155">+${w.more}</span>`:'')+(w.text&&!(w.chips.length===1&&w.chips[0]===w.text)?`<br>${esc(w.text)}`:'')};
+const NK='<span class="wchip" style="background:#FDECC8;color:#7C3D06">',RD='<span style="color:#B91C1C" aria-label="안 읽음">●</span>';
+const ntime=d=>{const k=kst(d);return k.slice(5,7)*1+'/'+k.slice(8,10)*1+' '+k.slice(11,16)};
+const noteCell=c=>{const n=c.last_note;if(!n)return '';const b=String(n.body||'');return (c.unread_notes>0?RD+' ':'')+(n.kind?NK+esc(n.kind)+'</span> ':'')+esc(b.length>16?b.slice(0,16)+'…':b)};
+async function mergeFlagsC(){try{const r=await sb.rpc('wlp_ot_flags');if(r.error||!Array.isArray(r.data))return;const m={};r.data.forEach(f=>{m[f.case_id]=f});
+  S.cases.forEach(x=>{const f=m[x.id];if(f){x.unread_notes=f.unread_notes||0;x.note_count=f.note_count||0;x.last_note=f.last_note||null}})}catch(e){}}
+async function loadNotesC(id){
+  if(DEMO){const c=S.cases.find(x=>x.id===id);if(c&&c.unread_notes>0){c.unread_notes=0;render()}return}
+  const r=await sb.rpc('wlp_ot_notes_list',{p_case:id});if(r.error)return;
+  (S.nt=S.nt||{})[id]=r.data||[];const c=S.cases.find(x=>x.id===id);
+  if(c&&c.unread_notes>0){c.unread_notes=0;sb.rpc('wlp_ot_note_read',{p_case:id}).then(()=>{},()=>{})}
+  if(S.selC===id)render()}
+const notesBox=C=>{const list=(S.nt||{})[C.id]||[];
+  return `<div class="card"><p class="h">특이사항</p>${list.length?list.map(n=>{const ctr=n.author_role==='center';return `<div style="border-top:1px solid #F3EEE6;padding-top:8px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${ctr?'<span class="wchip" style="background:#E0E7FF;color:#3730A3">센터</span>':`<b style="font-size:12px">${esc(n.author_name||'트레이너')}</b>`}${n.kind?NK+esc(n.kind)+'</span>':''}<span class="sub">${ntime(n.created_at)}${n.edited_at?' · 고침':''}${!ctr&&n.read_by_center_at?' · 읽음':''}${ctr&&n.read_by_trainer_at?' · 트레이너 읽음':''}</span></div><p style="margin:0;font-size:14px;line-height:1.5;${n.voided?'text-decoration:line-through;color:#8A8074':''}">${esc(n.body)}</p></div>`}).join(''):'<p class="sub">-</p>'}
+  <textarea id="crep" maxlength="500" rows="2" placeholder="답글을 한 줄로 적어 주세요"></textarea><button class="btn" data-a="noteReply">답글 보내기</button></div>`};
 const whenOf=a=>((a&&a.days)||[]).join('·')+' '+((a&&a.slots)||[]).join('·');
 const staffName=id=>(S.staff.find(x=>x.user_id===id)||{}).name||'-';
 
@@ -176,6 +192,10 @@ function demo(){
   const TRN=['이규','지원','성경','진용','동주','범운'],NM=['김','이','박','최','정','강','조','윤'];
   for(let k=0;k<40;k++){const m=((NOWM-1-(k%4))+12)%12+1,y=m>NOWM?NOWY-1:NOWY,st=['OT1 완료','OT2 완료','PT 등록','연락 안 됨','거절','응답 대기','조율 완료'][k%7];S.cases.push({id:100+k,name:NM[k%8]+'OO',phone:'010'+(20000000+k),status:st,trainer_id:null,trainer_name:TRN[k%6],returned_by:[],reg_y:y,reg_m:m,sheet_no:k+1,sex:k%2?'여':'남',age:20+k,months:'3개월',pref_time:k%2?'오전':'오후 7:00',note:k%5?'':'문화센터',ot1_at:['OT1 완료','OT2 완료','PT 등록','조율 완료'].includes(st)?m+'/'+(3+k%20):'',ot2_at:['OT2 완료','PT 등록'].includes(st)?m+'/'+(8+k%18):'',pt_at:st==='PT 등록'?m+'/'+(12+k%15):'',from_sheet:true,events:[]})}
   S.cases.forEach((c,i)=>{if(i%3)c.judged_stage=1+i%5,c.judged_type='혼합형 · A',c.judged_at=new Date().toISOString()});
+  (()=>{const ago=h=>new Date(Date.now()-h*3600e3).toISOString(),f=id=>S.cases.find(x=>x.id===id);
+    S.nt={2:[{id:1,author_role:'trainer',author_name:'이T',kind:'연락 안 됨',body:'두 번 전화했는데 안 받으세요. 문자 남김.',voided:false,created_at:ago(3),read_by_center_at:null},{id:2,author_role:'trainer',author_name:'이T',kind:'시간 조정 요청',body:'평일 저녁만 가능하다고 하세요.',voided:true,created_at:ago(5),read_by_center_at:ago(4)}],3:[{id:3,author_role:'trainer',author_name:'박T',kind:'거절 의사',body:'가격이 부담된다고 하세요.',voided:false,created_at:ago(30),read_by_center_at:ago(28)},{id:4,author_role:'center',author_name:'센터',kind:null,body:'한 번만 더 연락해 보고 거절로 처리해 주세요.',voided:false,created_at:ago(27),read_by_trainer_at:null}]};
+    if(f(2)){f(2).unread_notes=1;f(2).last_note={kind:'연락 안 됨',body:'두 번 전화했는데 안 받으세요. 문자 남김.'}}
+    if(f(3)){f(3).unread_notes=0;f(3).last_note={kind:null,body:'한 번만 더 연락해 보고 거절로 처리해 주세요.'}}})();
   S.sync='시험 모드 예시 데이터';
   S.codes=[{code:'WLP-7K2Q',kind:'member',name:'최OO',start_stage:3,expires_at:new Date(Date.now()+5*864e5).toISOString(),used_at:null,canceled_at:null}];
   S.scr='app';
@@ -194,7 +214,7 @@ async function loadAll(){
   if(DEMO){render();return}
   const [l,c,s,k,q]=await Promise.all([sb.from('wlp_leads').select('*').order('created_at',{ascending:false}).limit(500),sb.rpc('wlp_cases'),sb.rpc('wlp_staff_list'),sb.rpc('wlp_my_codes'),sb.rpc('wlp_staff_requests_list')]);
   if(l.error){toast(errText(l.error));return}
-  S.leads=l.data||[];S.cases=c.data||[];try{const g=await sb.from('wlp_settings').select('value').eq('key','sheet_last_sync').maybeSingle();S.sync=(g.data&&g.data.value)||''}catch(e){}
+  S.leads=l.data||[];S.cases=c.data||[];await mergeFlagsC();try{const g=await sb.from('wlp_settings').select('value').eq('key','sheet_last_sync').maybeSingle();S.sync=(g.data&&g.data.value)||''}catch(e){}
   S.staff=s.data||[];S.codes=k.data||[];S.reqs=q.error?[]:(q.data||[]);try{const d=await sb.rpc('wlp_cases_deleted');S.deleted=d.error?[]:(d.data||[])}catch(e){S.deleted=[]}render();
 }
 async function loadEvents(id){if(DEMO){S.ev[id]=S.ev[id]||[{action:'설문 제출',created_at:new Date().toISOString()}];render();return}
@@ -270,10 +290,11 @@ function vCases(){
   const byT=S.ctr==='전체'?mine:S.ctr==='미배정'?mine.filter(c=>!tn(c)):mine.filter(c=>tn(c)===S.ctr);
   const cnt=f=>byT.filter(f).length,pt=cnt(c=>c.status==='PT 등록');
   const K=[['전체',(Y===NOWY&&M===NOWM?'이번 달':M+'월')+' 등록',byT.length,''],['미배정','미배정',cnt(c=>c.status==='미배정'),''],['진행 중','배정·연락·조율',cnt(c=>G['진행 중'].includes(c.status)),'color:#1D4ED8'],['OT 완료','OT 1회 이상',cnt(c=>G['OT 완료'].includes(c.status)),'color:#854D0E'],['PT 등록','PT 등록 '+(byT.length?Math.round(pt/byT.length*100):0)+'%',pt,'color:#1F6F5C'],['연락 안 됨','연락 안 됨',cnt(c=>c.status==='연락 안 됨'),'color:#7A3418'],['거절','거절',cnt(c=>c.status==='거절'),'color:#B91C1C']];
-  const list=byT.filter(c=>S.cf==='전체'||c.status===S.cf||(G[S.cf]||[]).includes(c.status)).filter(c=>!S.cj||S.cj==='전체'||(S.cj==='미판정'?!c.judged_stage:c.judged_stage===+S.cj));
+  const nUnr=S.cases.filter(c=>c.unread_notes>0).length;
+  const list=S.unr?S.cases.filter(c=>c.unread_notes>0):byT.filter(c=>S.cf==='전체'||c.status===S.cf||(G[S.cf]||[]).includes(c.status)).filter(c=>!S.cj||S.cj==='전체'||(S.cj==='미판정'?!c.judged_stage:c.judged_stage===+S.cj));
   const tnames=[...new Set(trainers.map(x=>x.name).concat(mine.map(tn).filter(Boolean)))];
   const rows=list.map((c,i)=>{const t=typeOf(c),late=c.status==='응답 대기'&&c.trainer_id&&hoursSince(c.assigned_at)>=24;
-    return `<button class="orow${S.selC===c.id?' on':''}" data-a="selC" data-v="${c.id}"><span style="color:#8A8074">${c.sheet_no||i+1}</span><b>${esc(c.name)}</b>${jChip(c)}<span class="hm">${esc([c.sex,c.age].filter(Boolean).join(' · ')||t.start)}</span><span class="hm">${esc(c.months||'')}</span><span style="${tn(c)?'':'color:#B45309;font-weight:800'}${late?';color:#B91C1C;font-weight:800':''}">${esc(tn(c)||'배정 필요')}</span><span class="hm" style="color:#6B6155">${wishChips(c)}${c.note?' '+esc(c.note):''}${c.lead_id?' · 설문':''}</span><span class="st" style="${SC[c.status]||''}">${c.status}</span><span class="hm">${esc(c.ot1_at||c.first_ot_at||'—')}</span><span class="hm">${esc(c.ot2_at||'—')}</span><span class="hm" style="color:#1F6F5C;font-weight:800">${esc(c.pt_at||'')}</span></button>`}).join('');
+    return `<button class="orow${S.selC===c.id?' on':''}" data-a="selC" data-v="${c.id}"><span style="color:#8A8074">${c.sheet_no||i+1}</span><b>${esc(c.name)}${c.unread_notes>0?' '+RD:''}</b>${jChip(c)}<span class="hm">${esc([c.sex,c.age].filter(Boolean).join(' · ')||t.start)}</span><span class="hm">${esc(c.months||'')}</span><span style="${tn(c)?'':'color:#B45309;font-weight:800'}${late?';color:#B91C1C;font-weight:800':''}">${esc(tn(c)||'배정 필요')}</span><span class="hm" style="color:#6B6155">${wishChips(c)}${c.note?' '+esc(c.note):''}${c.lead_id?' · 설문':''}</span><span class="hm">${noteCell(c)}</span><span class="st" style="${SC[c.status]||''}">${c.status}</span><span class="hm">${esc(c.ot1_at||c.first_ot_at||'—')}</span><span class="hm">${esc(c.ot2_at||'—')}</span><span class="hm" style="color:#1F6F5C;font-weight:800">${esc(c.pt_at||'')}</span></button>`}).join('');
   let side='<div class="card"><p class="sub">목록에서 회원을 골라 주세요.</p></div>';
   if(C){const t=typeOf(C),can=['미배정','재배정 요청','응답 대기','연락 중'].includes(C.status);
     side=`<div class="card"><div style="display:flex;justify-content:space-between"><p class="h">${esc(C.name)} · ${esc(C.phone||'')}</p><span class="st" style="${SC[C.status]||''}">${C.status}</span></div>
@@ -283,6 +304,7 @@ function vCases(){
     <div class="card"><p class="h">여정 바꾸기 <span class="sub" style="font-weight:400">회원 분류를 직접 고쳐요</span></p>
     <div class="chips">${[1,2,3,4,5].map(n=>`<button class="ch${C.judged_stage===n?' on':''}" data-a="setJ" data-v="${n}" style="${C.judged_stage===n?`background:${JC[n]};border-color:${JC[n]};color:#fff`:''}">lv${n} ${JN[n]}</button>`).join('')}<button class="ch${!C.judged_stage?' on':''}" data-a="setJ" data-v="0">미판정</button></div>
     <p class="sub">OT 마법사 결과와 다르게 보이면 여기서 바꿔요. 바꾼 내용은 기록에 남고, 시트 'WLP 여정' 칸과 통계에도 반영돼요.</p></div>
+    ${notesBox(C)}
     <div class="card"><p class="h">진행 바꾸기</p><div style="display:flex;gap:6px"><input id="pdate" type="text" placeholder="날짜 (예: 11/26)" style="max-width:150px"></div>
     <div class="chips">${['조율 완료'].concat(PROG).map(s=>`<button class="ch${C.status===s?' ac':''}" data-a="prog" data-v="${s}">${s}</button>`).join('')}</div><p class="sub">여기서 바꾸면 WLP가 기준이 돼서, 시트를 다시 불러와도 이 회원의 진행은 덮어쓰지 않아요.</p></div>
     <div class="card"><p class="h">${C.status==='재배정 요청'?'다시 배정 (반송한 트레이너 제외)':'담당 트레이너 '+(C.trainer_id?'바꾸기':'배정')}${tn(C)&&!C.trainer_id?' · 시트 담당: '+esc(tn(C))+' (직원 계정 없음)':''}</p>
@@ -298,9 +320,9 @@ function vCases(){
     ${S.sheetKey?`<div style="display:flex;gap:6px;align-items:center"><div class="msg" style="flex:1;font-family:monospace;user-select:all">${esc(S.sheetKey)}</div><button class="btn" data-a="copyKey">복사</button></div><p class="sub">이 키는 지금 한 번만 보여요. 시트 [WLP] → [연결 키 넣기]에 붙여 넣어 주세요. 새로 만들면 이전 키는 못 써요.</p>`:''}</div>`;
   return `<div class="ym"><select data-ch="cy">${ys.map(y=>`<option value="${y}"${y===Y?' selected':''}>${y}년</option>`).join('')}</select>${mon}<span style="flex:1"></span>${Y===NOWY&&M===NOWM?'':`<button class="ch" data-a="cnow">이번 달로</button>`}</div>
   <div class="kk">${K.map(k=>`<button class="kb${S.cf===k[0]?' on':''}" data-a="cf" data-v="${k[0]}"><b style="${k[3]}">${k[2]}</b><span>${k[1]}</span></button>`).join('')}</div>
-  <div class="chips"><span class="sub" style="align-self:center">담당</span>${['전체','미배정'].concat(tnames).map(n=>`<button class="ch${S.ctr===n?' on':''}" data-a="ctr" data-v="${esc(n)}">${esc(n)}</button>`).join('')}<span class="sub" style="margin-left:auto;align-self:center">${list.length}명</span></div>
+  <div class="chips"><span class="sub" style="align-self:center">담당</span>${['전체','미배정'].concat(tnames).map(n=>`<button class="ch${S.ctr===n?' on':''}" data-a="ctr" data-v="${esc(n)}">${esc(n)}</button>`).join('')}<button class="ch${S.unr?' on':''}" data-a="unr" style="${S.unr?'':'color:#B91C1C;font-weight:800'}">특이사항 안 읽음 ${nUnr}</button><span class="sub" style="margin-left:auto;align-self:center">${list.length}명</span></div>
   <div class="chips"><span class="sub" style="align-self:center">여정</span>${['전체','1','2','3','4','5','미판정'].map(k=>`<button class="ch${(S.cj||'전체')===k?' on':''}" data-a="cj" data-v="${k}">${/\d/.test(k)?'lv'+k+' '+JN[+k]+' '+mine.filter(c=>c.judged_stage===+k).length:k==='미판정'?'미판정 '+mine.filter(c=>!c.judged_stage).length:k}</button>`).join('')}</div>
-  <div class="two"><div class="main"><div class="ol"><div class="orow hd"><span>#</span><span>회원명</span><span>여정</span><span class="hm">성별·나이</span><span class="hm">등록 월수</span><span>담당</span><span class="hm">운동시간 · 특이사항</span><span>진행</span><span class="hm">OT1차</span><span class="hm">OT2차</span><span class="hm">PT 등록</span></div>${rows||'<p class="sub" style="padding:20px">이 달에 등록된 OT가 없어요.</p>'}</div>${sheet}</div><div class="side">${side}</div></div>`;
+  <div class="two"><div class="main"><div class="ol"><div class="orow hd"><span>#</span><span>회원명</span><span>여정</span><span class="hm">성별·나이</span><span class="hm">등록 월수</span><span>담당</span><span class="hm">운동시간 · 시트 메모</span><span class="hm">특이사항</span><span>진행</span><span class="hm">OT1차</span><span class="hm">OT2차</span><span class="hm">PT 등록</span></div>${rows||'<p class="sub" style="padding:20px">이 달에 등록된 OT가 없어요.</p>'}</div>${sheet}</div><div class="side">${side}</div></div>`;
 }
 function vStaff(){
   const own=!!(S.me&&S.me.is_owner),pend=S.reqs.filter(r=>r.status==='대기'),done=S.reqs.filter(r=>r.status!=='대기').slice(0,10);
@@ -349,7 +371,12 @@ document.addEventListener('click',async e=>{
    case 'copyReport':await copy(document.querySelector('.msg').textContent);await call('wlp_lead_log',{p_id:L.id,p_action:'리포트 발송',p_note:null},()=>{});toast('복사했어요. 카톡/문자에 붙여 넣어 보내 주세요');S.ev[L.id]=null;loadEvents(L.id);break;
    case 'copyMsg':{const t=(MSG[(L.result||{}).k]||'').replace(/\{n\}/g,L.name);await copy(t);await call('wlp_lead_log',{p_id:L.id,p_action:'문자 발송',p_note:t},()=>{if(L.status==='신규')L.status='연락함'});toast('복사했어요');S.ev[L.id]=null;loadEvents(L.id);break}
    case 'register':await call('wlp_lead_register',{p_id:L.id,p_med:val('med')||null},()=>{L.status='등록';S.cases.unshift({id:Date.now(),reg_y:NOWY,reg_m:NOWM,lead_id:L.id,name:L.name,phone:L.phone,status:'미배정',trainer_id:null,returned_by:[],result:L.result,answers:L.answers,med_memo:val('med'),events:[{action:'OT 접수',at:new Date().toISOString()}]})});toast('OT 배정 탭에 추가됐어요');break;
-   case 'selC':S.selC=+v;S.pickT=null;render();break;
+   case 'selC':S.selC=+v;S.pickT=null;render();loadNotesC(+v);break;
+   case 'unr':S.unr=!S.unr;render();break;
+   case 'noteReply':{const t=val('crep').trim();if(!t||!C)break;
+     if(DEMO){((S.nt=S.nt||{})[C.id]=S.nt[C.id]||[]).unshift({id:Date.now(),author_role:'center',author_name:'센터',kind:null,body:t,voided:false,created_at:new Date().toISOString()});C.last_note={kind:null,body:t};render();toast('시험 모드: 화면에만 반영했어요');break}
+     const r=await sb.rpc('wlp_ot_note_add',{p_case:C.id,p_kind:null,p_body:t});if(r.error){toast(errText(r.error).replace('wlp-schema-1.sql','wlp-schema-11.sql'));break}
+     toast('답글을 보냈어요');C.last_note={kind:null,body:t};await loadNotesC(C.id);break}
    case 'cm':S.ym.m=+v;S.cf='전체';S.selC=null;render();break;
    case 'cnow':S.ym={y:NOWY,m:NOWM};S.cf='전체';S.selC=null;render();break;
    case 'cf':S.cf=v;render();break;
@@ -371,7 +398,7 @@ document.addEventListener('click',async e=>{
      if(DEMO){S.stats={stage:[{stage:1,cases:6,ot_done:3,pt:1,pt_rate:16.7},{stage:2,cases:9,ot_done:7,pt:3,pt_rate:33.3},{stage:3,cases:5,ot_done:5,pt:3,pt_rate:60}],trainer:[{trainer:'위성경',stage:2,cases:4,pt:2,pt_rate:50},{trainer:'위성경',stage:3,cases:3,pt:2,pt_rate:66.7},{trainer:'김이규',stage:1,cases:3,pt:1,pt_rate:33.3}],att:[{stage:2,week:0,members:3,avg_days:1.7},{stage:2,week:5,members:3,avg_days:1.3},{stage:3,week:0,members:2,avg_days:2.5},{stage:3,week:9,members:2,avg_days:2.0}]};render();break}
      const [a,b2,c2]=await Promise.all([sb.rpc('wlp_stats_stage',{p_from:f,p_to:to}),sb.rpc('wlp_stats_trainer_stage',{p_from:f,p_to:to}),sb.rpc('wlp_stats_attendance',{p_from:f,p_to:to})]);
      if(a.error||b2.error||c2.error){toast(errText(a.error||b2.error||c2.error));break}S.stats={stage:a.data||[],trainer:b2.data||[],att:c2.data||[]};render();break}
-   case 'toCase':{const c=S.cases.find(x=>x.lead_id===+v);S.tab='cases';if(c){S.ym={y:c.reg_y||NOWY,m:c.reg_m||NOWM};S.selC=c.id}S.cf='전체';S.ctr='전체';render();break}
+   case 'toCase':{const c=S.cases.find(x=>x.lead_id===+v);S.tab='cases';if(c){S.ym={y:c.reg_y||NOWY,m:c.reg_m||NOWM};S.selC=c.id}S.cf='전체';S.ctr='전체';render();if(c)loadNotesC(c.id);break}
    case 'prog':{const d=val('pdate').trim();await call('wlp_set_progress',{p_case:C.id,p_status:v,p_date:d||null},()=>{C.status=v;if(d){if(v==='OT1 완료'||v==='조율 완료')C.ot1_at=d;if(v==='OT2 완료')C.ot2_at=d;if(v==='PT 등록')C.pt_at=d}(C.events=C.events||[]).push({action:v,note:d,at:new Date().toISOString()})});break}
    case 'jToggle':{const s=S.staff.find(x=>x.user_id===v),n=+b.dataset.n,cur=s.journey_open||[],nx=cur.includes(n)?cur.filter(x=>x!==n):cur.concat([n]).sort();
      if(DEMO){s.journey_open=nx;render();break}
