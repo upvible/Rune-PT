@@ -565,6 +565,7 @@ async function loadTrainer(){
   if(a.error){S.tr.err=sbErr(a.error);render();return}
   S.tr.err='';S.tr.list=a.data||[];S.tr.others=[];S.tr.dxl=c.error?[]:(c.data||[]);S.tr.dxErr=c.error?(/function|does not exist|schema cache|relation/i.test(c.error.message||'')?'서버에 wlp-schema-10 파일을 먼저 실행해 주세요':(c.error.message||'서버 오류')):'';
   S.tr.cases=k.error?[]:(k.data||[]).filter(x=>x.trainer_id===S.uid);await mergeFlags(S.tr.cases);S.newCases=S.tr.cases.filter(x=>x.status==='응답 대기').length;render();
+  if(typeof impAuto==='function')impAuto();
 }
 const dxDate=t=>new Date(new Date(t).getTime()+9*3600e3).toISOString().slice(0,10);
 async function openDx(id){
