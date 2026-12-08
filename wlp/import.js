@@ -89,8 +89,10 @@ async function impRun() {
 
 /* 자동 가져오기: WLP 를 열 때, 룬PT 에서 '제출 완료'한 수업만 조용히 가져와요 (3분에 한 번까지)
    작성중인 수업은 제출한 뒤에 가져와요. 이미 가져온 건 다시 건드리지 않아요. 룬PT 원본은 읽기만 해요. */
+const impAutoKey = () => 'wlp-autoimp-' + (S.uid || (S.me && S.me.uid) || '');
+function impAutoOn() { try { return localStorage.getItem(impAutoKey()) !== 'off' } catch (e) { return true } }
 async function impAuto() {
-  if (DEMO || !sb || S.impAutoBusy) return;
+  if (DEMO || !sb || S.impAutoBusy || !impAutoOn()) return;
   const o = IMP(), now = Date.now();
   if (o.open || o.step === 'running' || o.step === 'loading' || (S.impAutoAt && now - S.impAutoAt < 180000)) return;
   S.impAutoAt = now; S.impAutoBusy = true;
@@ -110,7 +112,8 @@ async function impAuto() {
 }
 
 function vImportCard() {
-  return `<div class="card" style="margin-top:8px"><p class="h">룬PT 기록 가져오기</p><p class="sub">룬PT에 쓴 회원·스케줄·수업 기록을 WLP로 복사해요. 룬PT 원본은 그대로 남고, 여러 번 눌러도 중복되지 않아요.</p><button class="btn ghost" style="min-height:52px;font-size:15px" data-a="impOpen">가져오기 시작</button></div>`;
+  return `<div class="card" style="margin-top:8px"><p class="h">룬PT 기록 가져오기</p><p class="sub">룬PT에 쓴 회원·스케줄·수업 기록을 WLP로 복사해요. 룬PT 원본은 그대로 남고, 여러 번 눌러도 중복되지 않아요.</p><button class="btn ghost" style="min-height:52px;font-size:15px" data-a="impOpen">가져오기 시작</button>
+    <div class="row" style="justify-content:space-between;align-items:center;margin-top:6px"><b style="font-size:15px">자동 가져오기</b><button role="switch" aria-checked="${impAutoOn()}" aria-label="자동 가져오기" data-a="impAutoToggle" style="width:52px;height:30px;border-radius:15px;border:0;padding:3px;background:${impAutoOn() ? 'var(--ac)' : '#D6CFC3'};display:flex;justify-content:${impAutoOn() ? 'flex-end' : 'flex-start'}"><span style="width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)"></span></button></div></div>`;
 }
 function vImportPanel() {
   const o = IMP(), pre = o.pre, r = o.res;
@@ -131,6 +134,7 @@ function vImportPanel() {
 }
 const IMP_A = {
   impOpen: () => { const o = IMP(); o.open = true; o.step = 'idle'; o.pre = null; o.res = null; o.err = ''; render(); window.scrollTo(0, 0) },
+  impAutoToggle: () => { try { localStorage.setItem(impAutoKey(), impAutoOn() ? 'off' : 'on') } catch (e) { } render() },
   impClose: () => { IMP().open = false; render() },
   impPreview: () => impPreview(),
   impRun: () => impRun()
