@@ -33,6 +33,11 @@ function drawStat() {
   $('stat').className = 'stat ' + c;
   $('stat').innerHTML = ic(i) + esc(t) + (syncState.kind === 'login' ? ' <a href="../index.html">로그인</a>' : '');
 }
+// 제목 옆 선생님 표시: 링크로 열렸을 때만. 이름이 아직 없으면 "내 링크"
+async function showWho(client, token) {
+  const el = $('who'); if (!el) return; el.textContent = '내 링크'; el.hidden = false;
+  try { const r = await client.rpc('ts_link_who', { p_token: token }); if (!r.error && r.data) el.textContent = r.data; } catch (e) { /* 이름 없이 진행 */ }
+}
 async function initStorage() {
   const local = localAdapter(window.localStorage);
   const localDB = await local.load();
@@ -42,6 +47,7 @@ async function initStorage() {
   if (window.supabase && cfg && cfg.SB_URL && !cfg.DEMO) {
     try {
       sb = window.supabase.createClient(cfg.SB_URL, cfg.SB_KEY);
+      if (linkToken) showWho(sb, linkToken);
       const { data } = await sb.auth.getSession();
       if (data && data.session) {
         sbUid = data.session.user.id;
