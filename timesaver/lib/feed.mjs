@@ -37,7 +37,7 @@ export function feedEvents(text, from, to) {
 export function planSync(existing, items, from, to) {
   const byKey = new Map(); existing.filter(e => e.source === 'ics' && e.srcKey).forEach(e => byKey.set(e.srcKey, e));
   const seen = new Set(), add = [], update = [], cancel = [];
-  const untouched = e => e.status === 'planned' && e.note && e.note._sig === sigOf(e);
+  const untouched = e => e.status === 'planned' && e.note && e.note._sig === sigOf(e) && !e.note.memo && !e.note.task && !e.note.next && !e.note.cat;
   for (const it of items) {
     seen.add(it.key);
     const cur = byKey.get(it.key);

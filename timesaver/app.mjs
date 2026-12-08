@@ -563,6 +563,8 @@ document.addEventListener('change', ev => {
   else if (t.id === 'c-name' || t.id === 'c-reg' || t.id === 'c-svc') { S.imp.nameCol = +$('c-name').value; S.imp.regCol = +$('c-reg').value; S.imp.svcCol = +$('c-svc').value; renderExport(); }
 });
 document.addEventListener('click', async ev => {
+  const sl = ev.target.closest('#sch [data-slot]');
+  if (sl && !ev.target.closest('button') && SCHD.slotClick(sl, ev)) return;
   const dd = ev.target.closest('#sch [data-day]');
   if (dd && !ev.target.closest('button')) { SCHD.dayClick(dd); return; }
   const b = ev.target.closest('button'); if (!b) return;

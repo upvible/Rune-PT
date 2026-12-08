@@ -4,6 +4,18 @@ import { lev1 } from './core.mjs';
 import { otSignal } from './sensors.mjs';
 
 export const KINDS = [['pt', 'PT'], ['ot', 'OT'], ['sv', '서비스'], ['meal', '식사'], ['family', '가정'], ['other', '기타']];
+// 빠른 전환 칩. 취소는 상태, 일상·회의·약속·사랑은 종류 '기타'에 note.cat 으로 붙인다(DB 종류 제한을 건드리지 않으려고).
+export const CAT_CHIPS = [['daily', '일상'], ['pt', 'PT'], ['ot', 'OT'], ['cancel', '취소'], ['meeting', '회의'], ['appt', '약속'], ['love', '사랑']];
+const NOTE_CATS = new Set(['daily', 'meeting', 'appt', 'love']);
+// 일정이 지금 어느 칩인가: 취소 > 기타+note.cat > 종류
+export const catOf = e => e.status === 'cancel' ? 'cancel' : (e.kind === 'other' && e.note && NOTE_CATS.has(e.note.cat)) ? e.note.cat : e.kind;
+// 칩을 눌렀을 때 바꿀 값(applyEdit 에 그대로 넘긴다). 취소에서 다른 칩으로 가면 예정으로 되돌린다.
+export function catPatch(e, c) {
+  if (c === 'cancel') return { status: 'cancel' };
+  const p = { status: e.status === 'cancel' ? 'planned' : e.status };
+  if (NOTE_CATS.has(c)) { p.kind = 'other'; p.note = { cat: c }; } else { p.kind = c; p.note = { cat: '' }; }   // applyEdit 은 note 를 합치므로 지울 땐 빈 값
+  return p;
+}
 export const STATUSES = [['planned', '예정'], ['done', '완료'], ['noshow', '노쇼'], ['cancel', '취소']];
 export const AUTO_SUBMIT_MS = 3 * 3600e3;
 export const DEFAULT_LEN = 60;
