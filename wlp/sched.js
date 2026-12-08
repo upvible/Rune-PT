@@ -53,6 +53,25 @@ function schLinkCard() {
   return `<div class="card" style="gap:8px"><p class="h">내 타임세이버 링크</p><input id="tsLinkUrl" type="text" readonly value="${schEsc(schLinkUrl(ts.token))}" style="font-size:12px">
     <div class="row" style="gap:6px"><button class="btn" style="flex:2" data-a="tsLinkCopy">복사</button><button class="btn ghost" style="flex:1" data-a="tsLinkNew">다시 만들기</button><button class="btn ghost" style="flex:1;color:#B91C1C" data-a="tsLinkOff">끄기</button></div></div>`;
 }
+/* ---------- 내 캘린더 주소 연결 (schema-5.sql) — 타임세이버와 같은 모듈을 불러와 써요 ---------- */
+function schFeedCard() {
+  const sc = SC_(), f = sc.feed || (sc.feed = { info: undefined });
+  if (f.info === undefined) return `<button class="btn ghost" data-a="feedShow">내 캘린더 연결</button>`;
+  const msg = f.err ? `<p class="sub" style="color:#B91C1C">${schEsc(f.err)}</p>` : f.ok ? `<p class="sub">${schEsc(f.ok)}</p>` : '';
+  if (f.busy) return `<div class="card" style="gap:8px"><p class="h">내 캘린더 연결</p><p class="sub">${schEsc(f.busy)}</p></div>`;
+  if (!f.info) return `<div class="card" style="gap:8px"><p class="h">내 캘린더 연결</p>${msg}<input id="feedUrl" type="url" placeholder="캘린더 공유 주소(ICS)" style="font-size:12px"><button class="btn" data-a="feedOn">연결</button></div>`;
+  return `<div class="card" style="gap:8px"><p class="h">내 캘린더 연결</p>${msg}<p class="sub">${schEsc(f.info.host)} · ${f.info.last_sync ? '마지막 ' + schEsc(String(f.info.last_sync).slice(5, 16).replace('T', ' ')) : '아직 가져오지 않았어요'}</p>
+    <div class="row" style="gap:6px"><button class="btn" style="flex:2" data-a="feedSync">지금 가져오기</button><button class="btn ghost" style="flex:1;color:#B91C1C" data-a="feedOff">끊기</button></div></div>`;
+}
+async function schFeedRun(msg) {
+  const f = SC_().feed; f.busy = '가져오는 중'; render();
+  try {
+    const [{ feedApi, runSync }, { cellServer }] = await Promise.all([import('../timesaver/lib/feedstore.mjs'), import('../timesaver/lib/cellstore.mjs')]);
+    const api = feedApi(sb, null), store = cellServer(sb, schMe()), r = await runSync(api, store, await store.all(), schToday());
+    const d = await api.get(); f.info = Array.isArray(d) ? d[0] || null : d; f.err = ''; f.ok = (msg || '') + `새 일정 ${r.add} · 변경 ${r.update} · 취소 ${r.cancel}`;
+  } catch (e) { f.err = (e && e.message) || '가져오지 못했어요'; f.ok = '' }
+  f.busy = ''; render(); schLoad(true);
+}
 async function schLinkCall(fn, args) {
   if (DEMO || !sb) return { data: fn === 'ts_link_revoke' ? null : 'DEMO' + 'K'.repeat(20) };
   const r = await sb.rpc(fn, args); if (r.error) { schToast(schErr(r.error)); return null } return r;
@@ -103,7 +122,7 @@ function vTrRange() {
     }
     body = `<div class="schm">${'일월화수목금토'.split('').map(w => `<span class="sub" style="text-align:center">${w}</span>`).join('')}${cells.join('')}</div><p class="sub" style="text-align:center">날짜를 누르면 그날 스케줄로 가요</p>`;
   }
-  return `<div class="wrap" data-swipe="sch" style="gap:10px">${head}${body}${schLinkCard()}</div>`;
+  return `<div class="wrap" data-swipe="sch" style="gap:10px">${head}${body}${schLinkCard()}${schFeedCard()}</div>`;
 }
 
 /* ---------- 선생님: 내 하루 ---------- */
@@ -129,7 +148,7 @@ function vTrSched() {
   <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${[['수업', live.length], ['완료', cnt('완료')], ['노쇼', cnt('노쇼')], ['취소', cnt('취소')]].map(k => `<div class="card" style="padding:8px;align-items:center;gap:0"><b style="font-size:18px">${k[1]}</b><span class="sub">${k[0]}</span></div>`).join('')}</div>
   ${sheet}
   <div class="card" style="padding:6px 8px;gap:0">${rows.join('')}</div>
-  <button class="btn ghost" data-a="schCopy">지난주 ${'일월화수목금토'[new Date(sc.day + 'T00:00:00Z').getUTCDay()]}요일 PT 불러오기</button>${schLinkCard()}</div>`;
+  <button class="btn ghost" data-a="schCopy">지난주 ${'일월화수목금토'[new Date(sc.day + 'T00:00:00Z').getUTCDay()]}요일 PT 불러오기</button>${schLinkCard()}${schFeedCard()}</div>`;
 }
 function schSheet(x) {
   const isNew = !x.id, sc = SC_(), m0 = Math.floor(x.start_min / 60) * 60;
@@ -201,6 +220,20 @@ function vCenterSched() {
 const SCH_A = {
   schDay: (b, v) => schGo(schAdd(SC_().day, +v), schAll()),
   schToday: () => schGo(schToday(), schAll()),
+  feedShow: async () => {
+    const f = SC_().feed = { info: undefined };
+    if (DEMO || !sb) { f.info = null; f.err = '로그인하면 쓸 수 있어요'; render(); return }
+    const r = await sb.rpc('feed_get', { p_token: null }); if (r.error) { f.info = null; f.err = '설정 전이에요 · schema-5 가 필요해요'; render(); return }
+    f.info = Array.isArray(r.data) ? r.data[0] || null : r.data || null; render()
+  },
+  feedOn: async () => {
+    const f = SC_().feed, el = document.getElementById('feedUrl'), { normalizeFeedUrl } = await import('../timesaver/lib/feed.mjs'), v = normalizeFeedUrl(el && el.value);
+    if (!v.ok) { f.err = v.error; render(); return }
+    const r = await sb.rpc('feed_set', { p_token: null, p_url: v.url }); if (r.error) { f.err = schErr(r.error); render(); return }
+    f.info = { host: new URL(v.url).host, last_sync: null }; await schFeedRun('연결했어요 · ')
+  },
+  feedSync: () => schFeedRun(''),
+  feedOff: async () => { if (!confirm('연결을 끊을까요? 가져온 일정은 그대로 남아요.')) return; const r = await sb.rpc('feed_clear', { p_token: null }); const f = SC_().feed; if (r.error) f.err = schErr(r.error); else { f.info = null; f.err = ''; f.ok = '연결을 끊었어요' } render() },
   tsLinkShow: async () => { const r = await schLinkCall('ts_link_get', {}); if (!r) return; SC_().ts = { token: r.data || null }; render() },
   tsLinkNew: async () => {
     const ts = SC_().ts || {}; if (ts.token && !confirm('다시 만들면 옛 링크는 바로 안 열려요. 만들까요?')) return;

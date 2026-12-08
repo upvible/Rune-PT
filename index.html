@@ -301,7 +301,7 @@ code{font-size:11px;background:var(--bg);padding:1px 4px;border-radius:4px}
 
 @media(prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
 .cf label{display:block;margin-top:8px}.cf .fi{width:100%;box-sizing:border-box}.cf input[type=checkbox]{width:auto;flex:none}
-.fnfld{display:flex;gap:6px;align-items:flex-start}.fnfld>input{flex:1;min-width:0}.fnfld .icb{flex:none;min-width:48px;min-height:48px}.fnfree{background:var(--hx)}.fnst{color:var(--gd)}.fnsv{width:20px;height:20px;vertical-align:-4px}
+.fnfld{display:flex;gap:6px;align-items:flex-start}.fnfld>input{flex:1;min-width:0}.fnfld .icb{flex:none;min-width:48px;min-height:48px}.fnfree{background:var(--hx)}.fnhl.off{display:flex;justify-content:flex-end;margin:4px 0}.fnhh{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;background:transparent;border:0;color:inherit;font:inherit;text-align:left;padding:0}.fnhh b{flex:1;min-width:0}.fnhr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border-top:1px solid var(--ln)}.fnhb{flex:1;min-width:0;min-height:48px;display:flex;align-items:center;gap:8px;text-align:left;background:transparent;border:0;color:inherit;font:inherit;padding:8px 0}.fnhb.warn,.fnhw{color:#e5604a}.fnhw{display:inline-flex;align-items:center;gap:4px}.fnhr .btn{width:auto;min-height:40px;padding:0 12px;white-space:nowrap}.fnhr .btn[aria-pressed=true]{background:var(--gd);color:#fff;border-color:var(--gd)}.fnghost{opacity:.55}.fnvr{padding:8px 0;border-top:1px solid var(--ln)}.fnseg{margin:8px 0}.fnseg button{min-height:48px}.fnrows{display:flex;flex-direction:column;gap:6px;margin:10px 0}.fnr{display:flex;align-items:center;gap:6px}.fnrt{flex:1;min-width:0;min-height:48px;text-align:left;background:transparent;border:1px solid var(--ln);border-radius:12px;padding:10px 12px;color:inherit;font:inherit;word-break:break-word}.fnr .icb{flex:none;min-width:48px;min-height:48px}.fnpg input{min-height:48px;font-size:16px}#fnpv{min-height:22px;margin:6px 0 10px}.fnst{color:var(--gd)}.fnsv{width:20px;height:20px;vertical-align:-4px}
 </style>
 <link rel="stylesheet" href="ui/path-a.css">
 <link rel="stylesheet" href="ui/rune-local.css">
@@ -2310,7 +2310,7 @@ function viewAdm(){
 }
 function viewAdmEdit(){
   const c=ADM.cur;
-  return `<div data-edit='1'></div><div class='row'><button class='x' style='font-size:14px' data-act='aback'>◀ 닫기</button><span class='mu'>${ADM.date} ${c.time}–${endT(c.time)}</span></div><button class='btn ghost sm' style='margin-top:8px' data-act='alive'>${ADM.live?'상세 입력 열기 ▶':'◀ 수업 중 모드 (룬 페이지만)'}</button><div class='dual'><div class='pn fm' style='margin-top:8px;${ADM.live?'display:none':''}'><div class='row'><div class='h2'>수업 정보</div><button class='icb' data-act='atools' data-id='${c.id}' aria-label='수업 도구'>🛠</button></div><input type='text' id='an' data-af='name' placeholder='회원 이름 (검색 또는 직접 입력)' value='${esc(c.name)}' autocomplete='off' style='margin:8px 0'><div id='sug'>${sugHTML()}</div><div class='row' style='gap:8px;margin:8px 0'><input type='number' inputmode='numeric' data-af='no' placeholder='차시' value='${c.no||''}'><button class='btn ghost sm' style='white-space:nowrap' data-act='aprev'>지난 루틴 불러오기</button></div>${fnFo()}<input type='text' data-af='memo' placeholder='수업 상세 내용' value='${esc(c.memo)}' style='margin-bottom:4px'>${fnFc('memo')}${fnFo()}<input type='text' data-af='hw' placeholder='과제 내용 (선택)' value='${esc(c.hw)}' style='margin-bottom:8px'>${fnFc('hw')}${fnFo()}<input type='text' data-af='goal' placeholder='다음 수업 목표' value='${esc(c.goal)}' style='margin-bottom:8px'>${fnFc('goal')}${fnFo()}<input type='text' data-af='special' placeholder='(특이사항 · 관리자 전용, 회원에게 전송되지 않아요)' value='${esc(c.special)}' style='border-style:dashed'>${fnFc('special')}</div><div>`+viewToday()+fnFreeHTML()+`</div></div>`;
+  return `<div data-edit='1'></div><div class='row'><button class='x' style='font-size:14px' data-act='aback'>◀ 닫기</button><span class='mu'>${ADM.date} ${c.time}–${endT(c.time)}</span></div><button class='btn ghost sm' style='margin-top:8px' data-act='alive'>${ADM.live?'상세 입력 열기 ▶':'◀ 수업 중 모드 (룬 페이지만)'}</button><div class='dual'><div class='pn fm' style='margin-top:8px;${ADM.live?'display:none':''}'><div class='row'><div class='h2'>수업 정보</div><button class='icb' data-act='atools' data-id='${c.id}' aria-label='수업 도구'>🛠</button></div><input type='text' id='an' data-af='name' placeholder='회원 이름 (검색 또는 직접 입력)' value='${esc(c.name)}' autocomplete='off' style='margin:8px 0'><div id='sug'>${sugHTML()}</div><div class='row' style='gap:8px;margin:8px 0'><input type='number' inputmode='numeric' data-af='no' placeholder='차시' value='${c.no||''}'><button class='btn ghost sm' style='white-space:nowrap' data-act='aprev'>지난 루틴 불러오기</button></div>${fnFo()}<input type='text' data-af='memo' placeholder='수업 상세 내용' value='${esc(c.memo)}' style='margin-bottom:4px'>${fnFc('memo')}${fnFo()}<input type='text' data-af='hw' placeholder='과제 내용 (선택)' value='${esc(c.hw)}' style='margin-bottom:8px'>${fnFc('hw')}${fnFo()}<input type='text' data-af='goal' placeholder='다음 수업 목표' value='${esc(c.goal)}' style='margin-bottom:8px'>${fnFc('goal')}${fnFo()}<input type='text' data-af='special' placeholder='(특이사항 · 관리자 전용, 회원에게 전송되지 않아요)' value='${esc(c.special)}' style='border-style:dashed'>${fnFc('special')}</div><div>`+fnSwitchHTML()+fnHlHTML()+(fnMode()==='free'?fnScreen():viewToday()+fnFreeHTML())+`</div></div>`;
 }
 
 /* ===== 프리 노트 연결(클래식 쪽): 칸↔줄 맞춤, ☆, 자유 기록 · 순수 함수는 freenote.js ===== */
@@ -2320,6 +2320,7 @@ let FNU=null;
 const fnStarSvg=on=>`<svg class="fnsv${on?' fnst':''}" viewBox="0 0 24 24" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg>`;
 /* 클래식에서 칸을 고쳤을 때만 note.rows 를 맞춘다. 열어 보기만 한 수업은 저장하지 않는다 */
 function fnSync(force){try{const c=ADM.cur,F=FNX();if(!c||!F||S.mode!=='admin'||!c.slots)return false;
+  if(c.note&&c.note.mode==='free'){fnPush();return true}
   const sl=JSON.stringify(c.slots);
   if(ADM.snapId!==c.id){ADM.snapId=c.id;ADM.snap=sl;if(!force)return false}
   if(!force&&sl===ADM.snap)return false;
@@ -2338,6 +2339,48 @@ function fnFreeHTML(){const c=ADM.cur,F=FNX();if(!c||!F||!c.note||!c.note.rows)r
   return `<div class="pn fnfree"><div class="h2">자유 기록</div>${fr.map(r=>`<button class="ex" data-act="fnrow" data-id="${esc(r.id)}"><span style="min-width:0">${esc(fnRowText(r))}</span></button>`).join('')}</div>`}
 function fnFreeBtn(isRec){if(isRec||!ADM.cur||S.mode!=='admin'||FM==='world'||!FNX())return '';return '<button class="btn ghost sm" style="margin:6px 0;min-height:48px" data-act="fnfree">목록에 없어요 · 자유 기록으로 적기</button>'}
 function fnUndoToast(msg){const e=document.createElement('div');e.className='toast';e.style.pointerEvents='auto';e.innerHTML=esc(msg)+' <button class="x" style="margin-left:8px;min-height:32px;color:inherit;text-decoration:underline" data-act="fnundo">되돌리기</button>';document.body.appendChild(e);setTimeout(()=>e.remove(),6000)}
+
+const fnMode=()=>{const c=ADM.cur;return c&&c.note&&c.note.mode==='free'?'free':'classic'};
+/* 프리 노트에서는 줄이 원본이고, 클래식 칸(slots)은 줄에서 만들어 항상 맞춰 둔다 */
+function fnPush(){const c=ADM.cur,F=FNX();if(!c||!F||!c.note)return;c.slots=F.rowsToClassic(c.note.rows).slots;ADM.snapId=c.id;ADM.snap=JSON.stringify(c.slots)}
+const fnExId=n=>{const F=FNX(),k=F.nameKey(n);return Object.keys(EX).find(i=>F.nameKey(EX[i].name)===k)||null};
+function fnSwitchHTML(){const m=fnMode(),b=(v,t)=>`<button data-act="fnmode" data-m="${v}" aria-pressed="${m===v}" class="${m===v?'on':''}">${t}</button>`;return `<div class="seg fnseg" role="group">${b('classic','클래식')}${b('free','프리')}</div>`}
+function fnScreen(){const c=ADM.cur;if(!c||!FNX())return '';const rows=(c.note&&c.note.rows)||[];
+  return `<div class="pn fnpg"><div class="h2">${esc(c.time)} · ${esc(c.name||'회원 미지정')}</div><div class="fnrows">${rows.map(r=>`<div class="fnr"><button class="fnrt${fnGhost(r)?' fnghost':''}" data-act="fnrow" data-id="${esc(r.id)}">${esc(fnRowText(r))}</button><button class="icb" data-act="fnrstar" data-id="${esc(r.id)}" aria-pressed="${!!r.star}" aria-label="하이라이트 표시">${fnStarSvg(!!r.star)}</button></div>`).join('')}</div><div class="fnfld"><input type="text" id="fnadd" class="fi" autocomplete="off" enterkeyhint="done" aria-label="한 줄 입력"><button class="icb" data-act="fnadd" aria-label="추가"><svg class="fnsv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div><div class="mu" id="fnpv"></div><button class="btn" data-act="admdone">저장하고 제출</button></div>`}
+document.addEventListener('input',e=>{const t=e.target;if(!t||t.id!=='fnadd')return;const F=FNX(),p=F&&F.parseLine(t.value),pv=$('#fnpv');if(pv)pv.textContent=p?F.previewLine(p):''},true);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target&&e.target.id==='fnadd'){e.preventDefault();A.fnadd()}});
+
+/* ===== 이전 수업 하이라이트(수업 기록 맨 위 카드) · 과제 확인 · 오늘도 하기 ===== */
+const FNI={warn:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',star:'<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',goal:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',hw:'<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',pr:'<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-1.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98 1.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',smile:'<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/>',frown:'<circle cx="12" cy="12" r="10"/><path d="M16 16s-1.5-2-4-2-4 2-4 2"/><path d="M9 9h.01"/><path d="M15 9h.01"/>',flow:'<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',dn:'<path d="m6 9 6 6 6-6"/>',up:'<path d="m18 15-6-6-6 6"/>',gear:'<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>'};
+const fnIc=k=>`<svg class="fnsv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FNI[k]||''}</svg>`;
+const fnHlS=()=>{const o=S.fnhl=S.fnhl||{};if(o.on===undefined)o.on=true;if(!o.n)o.n=1;if(!o.fold)o.fold={};return o};
+const fnGhost=r=>r&&r.type==='ex'&&(r.sets||[]).length>0&&r.sets.every(x=>x.ghost&&!x.done);
+function fnPrOf(it){const P=AD().plans,mid=it.mid,nm=String(it.name||'').trim();let dk=null;const rest=[];
+  Object.keys(P).forEach(d=>(P[d]||[]).forEach(x=>{if(!x)return;if(x===it)dk=d+' '+x.time;else if(mid?x.mid===mid:(!x.mid&&String(x.name||'').trim()===nm))rest.push([d+' '+x.time,x])}));
+  if(!dk)return [];
+  const best=(sl,id)=>{let b=0;(sl||[]).forEach(x=>{if(x&&x.id===id)(x.sets||[]).forEach(q=>{if(q.done&&+q.w>0&&+q.r>0)b=Math.max(b,e1of(+q.w,+q.r))})});return b};
+  const out=[];(it.slots||[]).forEach(x=>{if(!x)return;const b=best([x],x.id);if(!b)return;let p=0;rest.forEach(([k,y])=>{if(k<dk)p=Math.max(p,best(y.slots,x.id))});if(p>0&&b>p)out.push({text:fnName(x.id)+' 추정 최대 '+Math.round(b)+'kg'})});return out}
+function fnHlData(){const c=ADM.cur,F=FNX();if(!c||!F||S.mode!=='admin')return null;const st=fnHlS();if(!st.on)return null;
+  try{return F.highlightsOf(AD().plans,c.mid,ADM.date+' '+(c.time||'00:00'),st.n,{name:String(c.name||'').trim(),exName:fnName,prFn:fnPrOf})}catch(e){console.error(e);return null}}
+const fnHlKey=()=>{const c=ADM.cur;return c.mid||('n:'+String(c.name||'').trim())};
+function fnHlPast(h){const l=h&&h.lessons[0];return l?((AD().plans[l.date]||[]).find(x=>x&&x.id===l.id)||null):null}
+function fnHlRows(it){const F=FNX();return it.note&&it.note.rows?it.note.rows:F.slotsToRows(it.slots||[],{exName:fnName})}
+function fnHlRow(it,ln){const F=FNX(),rows=fnHlRows(it);let r=ln.rowId?rows.find(x=>x.id===ln.rowId):null;
+  if(!r){const nm=ln.name||ln.text;if(nm)r=rows.find(x=>x.type==='ex'&&F.nameKey(x.name)===F.nameKey(nm))}
+  return r&&r.type==='ex'?r:null}
+function fnHlHTML(){const c=ADM.cur;if(!c||!FNX()||S.mode!=='admin')return '';const st=fnHlS();
+  const gear=`<button class="icb" data-act="fnhlset" aria-label="하이라이트 설정">${fnIc('gear')}</button>`;
+  if(!st.on)return `<div class="fnhl off">${gear}</div>`;
+  const h=fnHlData();if(!h)return '';
+  const l=h.lessons[0],dt=new Date(l.date+'T00:00:00'),ttl='지난 수업 · '+(dt.getMonth()+1)+'/'+dt.getDate()+'('+dt.toLocaleDateString('ko-KR',{weekday:'short'})+')';
+  const fold=!!st.fold[fnHlKey()],list=FNHLMORE?h.all:h.lines;
+  const kk={warn:'warn',star:'star',goal:'goal',hw:'hw',pr:'pr',feel:'smile',flow:'flow'};
+  const body=fold?'':list.map((x,i)=>{const ic=x.kind==='feel'?(x.feel==='꺼려져요'?'frown':'smile'):kk[x.kind],hc=c.hw_check&&c.hw_check.v;
+    return `<div class="fnhr"><button class="fnhb${x.kind==='warn'?' warn':''}" data-act="fnhline" data-i="${i}">${fnIc(ic)}<span style="min-width:0">${esc(x.text)}</span></button>${x.kind==='hw'?`<button class="btn ghost sm" data-act="fnhw" data-v="done" aria-pressed="${hc==='done'}">했어요</button><button class="btn ghost sm" data-act="fnhw" data-v="miss" aria-pressed="${hc==='miss'}">못 했어요</button>`:''}</div>`}).join('')+(!FNHLMORE&&h.more>0?`<button class="btn ghost sm" style="margin-top:6px;min-height:48px" data-act="fnhlmore">더 보기 ${h.more}</button>`:'');
+  return `<div class="pn fnhl"><div class="row" style="gap:0"><button class="fnhh" data-act="fnhlfold" aria-expanded="${!fold}"><b class="h2">${esc(ttl)}</b>${h.warnCount?`<span class="fnhw">${fnIc('warn')}${h.warnCount}</span>`:''}${fnIc(fold?'dn':'up')}</button>${gear}</div>${body}</div>`}
+function fnHlSheet(){spOpen(()=>{const st=fnHlS(),b=(k,v,t,on)=>`<button class="${on?'on':''}" data-act="fnhlcfg" data-k="${k}" data-v="${v}" aria-pressed="${on}">${t}</button>`;
+  return `<div class="seg">${b('on',1,'켜기',st.on)}${b('on',0,'끄기',!st.on)}</div><div class="seg">${b('n',1,'지난 1회',st.n===1)}${b('n',3,'최근 3회',st.n===3)}</div>`},{t:'지난 수업 하이라이트'})}
+let FNHLMORE=false;
 
 /* ===== 회원 이름·정보 수정 / 같은 사람 합치기 ===== */
 const memByName=(n,exceptId)=>AD().members.find(x=>x.id!==exceptId&&x.name===n);
@@ -4054,9 +4097,28 @@ const A={
   fnrow:d=>{const c=ADM.cur;if(!c||!c.note)return;const r=c.note.rows.find(x=>x.id===d.id);if(!r)return;
     spOpen(()=>`<input type="text" id="fnin" class="fi" value="${esc(fnRowEdit(r))}" autocomplete="off" style="width:100%;box-sizing:border-box;min-height:48px"><button class="btn" style="margin-top:10px" data-act="fnrowsave" data-id="${esc(r.id)}">저장</button><button class="btn ghost" style="margin-top:8px" data-act="fnrowdel" data-id="${esc(r.id)}">지우기</button>`,{t:'자유 기록 고치기'})},
   fnrowsave:d=>{const c=ADM.cur,F=FNX();if(!c||!c.note)return;const i=c.note.rows.findIndex(x=>x.id===d.id);if(i<0)return;const v=($('#fnin')||{}).value||'',p=F.parseLine(v);if(!p){toast('내용을 적어 주세요');return}
-    const old=c.note.rows[i],nr=F.toRow(p,{newId:()=>old.id,ex_id:null});nr.star=old.star;if(nr.type==='ex'){nr.feel=old.feel||null;nr.pd=old.pd==null?null:old.pd;nr.se=old.se==null?null:old.se}
+    const old=c.note.rows[i],fr=fnMode()==='free',nr=F.toRow(p,{newId:()=>old.id,ex_id:fr&&p.type==='ex'?(old.ex_id&&F.nameKey(old.name)===F.nameKey(p.name)?old.ex_id:fnExId(p.name)):null});if(fr&&old.extra&&nr.ex_id===old.ex_id)nr.extra=old.extra;nr.star=old.star;if(nr.type==='ex'){nr.feel=old.feel||null;nr.pd=old.pd==null?null:old.pd;nr.se=old.se==null?null:old.se}
     c.note.rows[i]=nr;persist();SP=null;spDraw();render()},
   fnrowdel:d=>{const c=ADM.cur;if(!c||!c.note)return;const i=c.note.rows.findIndex(x=>x.id===d.id);if(i<0)return;const old=c.note.rows.splice(i,1)[0];FNU={id:c.id,row:old,i};persist();SP=null;spDraw();render();fnUndoToast('자유 기록 줄을 지웠어요')},
+  fnmode:d=>{const c=ADM.cur,F=FNX();if(!c||!F||fnMode()===d.m)return;
+    if(d.m==='free'){fnSync(true);if(!c.note)c.note={v:2,mode:'free',rows:[]};c.note.mode='free';persist();render()}
+    else{fnPush();c.note.mode='classic';persist();render()}},
+  fnadd:()=>{const c=ADM.cur,F=FNX(),i=$('#fnadd');if(!c||!F||!i)return;const p=F.parseLine(i.value);if(!p)return;
+    if(!c.note)c.note={v:2,mode:'free',rows:[]};c.note.rows.push(F.toRow(p,{ex_id:p.type==='ex'?fnExId(p.name):null}));persist();render();const n=$('#fnadd');if(n)n.focus()},
+  fnrstar:d=>{const c=ADM.cur;if(!c||!c.note)return;const r=c.note.rows.find(x=>x.id===d.id);if(!r)return;r.star=!r.star;persist();render()},
+  fnhlfold:()=>{const st=fnHlS(),k=fnHlKey();if(st.fold[k])delete st.fold[k];else st.fold[k]=1;FNHLMORE=false;DB.save(S);render()},
+  fnhlmore:()=>{FNHLMORE=true;render()},
+  fnhlset:()=>fnHlSheet(),
+  fnhlcfg:d=>{const st=fnHlS();if(d.k==='on')st.on=d.v==='1';else st.n=+d.v===3?3:1;DB.save(S);render();fnHlSheet()},
+  fnhw:d=>{const c=ADM.cur,h=fnHlData();if(!c||!h)return;if(c.hw_check&&c.hw_check.v===d.v)delete c.hw_check;else c.hw_check={v:d.v,from:h.lessons[0].date};persist();render()},
+  fnhline:d=>{const h=fnHlData(),ln=h&&h.all[+d.i];if(!ln)return;const it=fnHlPast(h),row=it&&fnHlRow(it,ln);
+    spOpen(()=>`${row?spAct('fnhltoday','오늘도 하기',{d:{i:d.i}}):''}${it?spAct('fnhlview','지난 기록 보기',{d:{i:d.i}}):''}`,{t:esc(ln.text)})},
+  fnhltoday:d=>{const c=ADM.cur,F=FNX(),h=fnHlData(),ln=h&&h.all[+d.i],it=h&&fnHlPast(h),row=ln&&it&&fnHlRow(it,ln);if(!c||!F||!row)return;
+    if(fnMode()!=='free')fnSync(true);if(!c.note)c.note={v:2,mode:'classic',rows:[]};
+    const nr=JSON.parse(JSON.stringify(row));nr.id=F.newId();nr.star=false;nr.feel=null;nr.sets=(nr.sets||[]).map(x=>Object.assign({},x,{done:false,ghost:true,rpe:null,vas:null,star:false}));
+    c.note.rows.push(nr);fnPush();SP=null;spDraw();persist();render();toast('오늘 기록에 넣었어요')},
+  fnhlview:d=>{const h=fnHlData(),it=h&&fnHlPast(h);if(!it)return;const l=h.lessons[0],rows=fnHlRows(it),lab={memo:'상세',goal:'목표',hw:'과제',special:'특이'};
+    spOpen(()=>`<div class="mu">${esc(l.date)} ${esc(l.time||'')}</div>${rows.map(r=>`<div class="fnvr">${esc(fnRowText(r))}</div>`).join('')}${['memo','goal','hw','special'].filter(f=>it[f]).map(f=>`<div class="fnvr"><span class="mu">${lab[f]}</span> ${esc(it[f])}</div>`).join('')}`,{t:'지난 기록'})},
   fnundo:()=>{const u=FNU;FNU=null;if(!u)return;const it=ADM.cur&&ADM.cur.id===u.id?ADM.cur:fi(u.id);if(!it||!it.note)return;it.note.rows.splice(Math.min(u.i,it.note.rows.length),0,u.row);persist();render();document.querySelectorAll('.toast').forEach(t=>t.remove())},
   ibadd:async d=>{const m=AD().members.find(x=>x.id===d.id);if(!m)return;const on=($('#ibd').value||'').trim(),kg=+$('#ibk').value,bf=$('#ibf').value===''?null:+$('#ibf').value,smm=$('#ibs').value===''?null:+$('#ibs').value;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(on)||!(kg>=20&&kg<=300)||(bf!=null&&!(bf>=3&&bf<=60))||(smm!=null&&!(smm>=5&&smm<=80))){toast('날짜(YYYY-MM-DD)·체중(20~300)을 확인해 주세요 (체지방 3~60, 골격근 5~80)');return}
