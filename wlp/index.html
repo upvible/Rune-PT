@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>WLP · Workout Life Program</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap">
-<link rel="manifest" href="./manifest.webmanifest">
+<link rel="manifest" href="./manifest.webmanifest" id="mf">
+<script>if(new URLSearchParams(location.search).get("r")==="trainer")document.getElementById("mf").href="./trainer/manifest.webmanifest"</script>
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <meta name="theme-color" content="#2B241D">
@@ -25,6 +26,7 @@
 <script src="./freeui.js"></script>
 <script src="./highlight.js"></script>
 <script src="./people.js"></script>
+<script src="./pass-import.js"></script>
 <script src="./terms.js"></script>
 <script src="./stats.js"></script>
 <script src="./import.js"></script>
@@ -198,6 +200,7 @@ const OTA = (function(){
 const CFG=window.WLP_CFG||{};
 const BASE=location.origin+location.pathname.replace(/[^/]*$/,'');
 const QS=new URLSearchParams(location.search);
+const ENTRY=QS.get('r')==='trainer'?'trainer':'';   // 진입 링크(/wlp/trainer/)가 붙여 준 힌트. 권한이 아니라 첫화면 선택용
 const DEMO=!!CFG.DEMO,LEGACY=!!CFG.LEGACY_RUNE,RUNE=CFG.RUNE_APP_URL||'../index.html';
 // 지나온 여정 다시 보기 허용 구간 (거부·일상은 자기 여정만)
 const PAST_OK={1:false,2:true,3:true,4:false,5:true};
@@ -227,6 +230,12 @@ const today=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 const sbErr=e=>/function|does not exist|schema cache|relation/i.test((e&&e.message)||'')?'서버에 wlp-schema-1.sql 을 먼저 실행해 주세요':((e&&e.message)||'서버 오류');
 const isStaff=()=>S.role==='center'||S.role==='trainer';
+// 트레이너 링크로 들어온 직원은 지도 대신 스케줄(오늘 수업)로 바로
+function entryRoute(){
+  if(ENTRY==='trainer'){
+    if(!isStaff()){toast('트레이너 계정이 아니에요');return false}
+    S.scr='trainer';S.tr.tab='sched';S.tr.sel=null;render();loadTrainer();if(!DEMO)loadMemberData();return true}
+  return false}
 
 /* ===== 접근 규칙 ===== */
 function isOpen(n){const st=S.stage;if(!st)return isStaff()&&S.staffOpen.includes(n);return n===st||S.approved.includes(n)||(PAST_OK[st]&&n<st)}
@@ -250,6 +259,9 @@ function demoTrainer(){
   S.tr.list=[{member_id:'m1',name:'회원 A',stage:3,approved:[],last_feedback:today()},{member_id:'m2',name:'회원 B',stage:1,approved:[],last_feedback:null},{member_id:'m3',name:'회원 C',stage:4,approved:[5],last_feedback:null}];
   S.tr.others=[];S.tr.dxl=demoDx().map(x=>({id:x.id,person_id:x.person_id,name:x.name,kind:x.kind,round:x.round,taken_at:x.taken_at,summary:x.summary,rules_version:x.rules_version}));
   S.tr.cases=[{id:11,name:'장OO',phone:'01020001008',status:'응답 대기',assigned_at:new Date(Date.now()-3*3600e3).toISOString(),result:{k:'001',start:3},answers:{days:['화','금'],slots:['점심'],dir:['운동 습관 만들기'],hard:['시간이 없어요']},med_memo:'허리 디스크 진단(2023)',reply:null,is_new:true},{id:12,name:'서OO',phone:'01020001004',status:'연락 중',assigned_at:new Date(Date.now()-20*3600e3).toISOString(),result:{k:'010',start:2},answers:{days:['화','목'],slots:['오전'],dir:['통증·불편 줄이기']},med_memo:'',reply:'연락 중 · 부재중, 문자 남김'},{id:13,name:'오OO',phone:'01020001012',status:'응답 대기',assigned_at:new Date(Date.now()-2*3600e3).toISOString(),from_sheet:true,pref_time:'주말 오전 10~11시 가능, 화요일은 어려움',note:'',reg_y:NY0,reg_m:NM0,result:{},answers:{},is_changed:true},{id:14,name:'한OO',phone:'01020001013',status:'응답 대기',assigned_at:new Date(Date.now()-5*3600e3).toISOString(),from_sheet:true,pref_time:'',note:'',reg_y:NY0,reg_m:NM0,result:{},answers:{}},{id:15,name:'유OO',phone:'01020001014',status:'연락 중',assigned_at:new Date(Date.now()-9*3600e3).toISOString(),result:{k:'001',start:3},answers:{days:['월','토'],slots:['오전','점심','저녁']},med_memo:'',reply:null},{id:16,name:'백OO',phone:'01020001015',status:'응답 대기',assigned_at:new Date(Date.now()-30*3600e3).toISOString(),from_sheet:true,pref_time:'오후 8:00',note:'',reg_y:NM0===1?NY0-1:NY0,reg_m:NM0===1?12:NM0-1,result:{},answers:{},is_new:true}];
+  (()=>{const ago=h=>new Date(Date.now()-h*3600e3).toISOString(),cs=S.tr.cases,f=id=>cs.find(x=>x.id===id);
+    S.tr.notes={12:[{id:901,author_role:'center',author_name:'센터',kind:null,body:'회원님이 평일 저녁만 가능하대요. 그 시간으로 다시 잡아 주세요.',voided:false,created_at:ago(2),mine:false},{id:900,author_role:'trainer',author_name:'나',kind:'연락 안 됨',body:'두 번 전화했는데 안 받으세요. 문자 남김.',voided:false,created_at:ago(6),mine:true,read_by_center_at:ago(5)}],15:[{id:902,author_role:'trainer',author_name:'나',kind:'시간 조정 요청',body:'화요일은 어렵다고 하셔서 목요일로 옮기고 싶대요.',voided:false,created_at:ago(1),mine:true,read_by_center_at:null}]};
+    f(12).unread_notes=1;f(12).last_note={kind:null,body:'회원님이 평일 저녁만 가능하대요. 그 시간으로 다시 잡아 주세요.',author_role:'center'};f(15).last_note={kind:'시간 조정 요청',body:'화요일은 어렵다고 하셔서 목요일로 옮기고 싶대요.',author_role:'trainer'}})();
   S.tr.invites=[{code:'WLP-7K2Q',kind:'member',name:'회원 B',start_stage:2,expires_at:new Date(Date.now()+6*864e5).toISOString(),used_at:null,canceled_at:null}];
 }
 function demoDx(){
@@ -268,7 +280,7 @@ function demoDetail(id){
 async function boot(){
   const c=QS.get('code');if(c){S.code=c.toUpperCase();try{localStorage.setItem('wlp-code',S.code)}catch(e){}}
   else{try{S.code=localStorage.getItem('wlp-code')||''}catch(e){}}
-  if(DEMO){S.staffOpen=[3,4];S.uid='demo';S.role='center';S.staffName='센터 관리자(시험)';loadCasesBadge();S.stage=Number(QS.get('stage'))||2;S.approved=[];demoData();S.scr='launch';render();return}
+  if(DEMO){S.staffOpen=[3,4];S.uid='demo';S.role='center';S.staffName='센터 관리자(시험)';loadCasesBadge();S.stage=Number(QS.get('stage'))||2;S.approved=[];demoData();if(entryRoute())return;S.scr='launch';render();return}
   try{sb=window.supabase.createClient(CFG.SB_URL,CFG.SB_KEY,{auth:{storageKey:'wlp-auth'}})}catch(e){S.scr='login';render();return}
   const {data}=await sb.auth.getSession();
   if(!data||!data.session){S.scr='login';render();return}
@@ -280,6 +292,7 @@ async function loadMe(){
   S.role=(r.data&&r.data.role)||'member';S.staffName=r.data&&r.data.staff_name;S.title=r.data&&r.data.title;S.isOwner=r.data&&r.data.is_owner;S.centerExists=r.data&&r.data.center_exists;S.req=r.data&&r.data.request;
   S.stage=r.data&&r.data.stage||null;S.approved=(r.data&&r.data.approved)||[];
   if(isStaff()){loadCasesBadge();try{const j=await sb.rpc('wlp_my_journey');S.staffOpen=(!j.error&&j.data)||[]}catch(e){S.staffOpen=[]}}
+  if(entryRoute())return;
   if(!S.stage){S.scr=isStaff()?'launch':(S.req&&S.req.status==='대기'?'pending':'code');render();if(isStaff())loadMemberData();if(S.code&&!isStaff()&&S.scr==='code')redeem();return}
   try{localStorage.removeItem('wlp-code')}catch(e){}
   S.scr='launch';render();loadMemberData();
@@ -566,7 +579,7 @@ async function loadTrainer(){
   const [a,c,k]=await Promise.all([sb.rpc('wlp_trainer_members'),sb.rpc('wlp_dx_list',{p_kind:null,p_limit:200}),sb.rpc('wlp_cases')]);
   if(a.error){S.tr.err=sbErr(a.error);render();return}
   S.tr.err='';S.tr.list=a.data||[];S.tr.others=[];S.tr.dxl=c.error?[]:(c.data||[]);S.tr.dxErr=c.error?(/function|does not exist|schema cache|relation/i.test(c.error.message||'')?'서버에 wlp-schema-10 파일을 먼저 실행해 주세요':(c.error.message||'서버 오류')):'';
-  S.tr.cases=k.error?[]:(k.data||[]).filter(x=>x.trainer_id===S.uid);await mergeFlags(S.tr.cases);S.newCases=S.tr.cases.filter(x=>x.status==='응답 대기').length;render();
+  S.tr.cases=k.error?[]:(k.data||[]).filter(x=>x.trainer_id===S.uid);await mergeFlags(S.tr.cases);S.newCases=S.tr.cases.filter(x=>x.status==='응답 대기').length;render();flushNoteQ();
   if(typeof impAuto==='function')impAuto();
 }
 const dxDate=t=>new Date(new Date(t).getTime()+9*3600e3).toISOString().slice(0,10);
@@ -655,6 +668,58 @@ function wishCard(c){const w=WLP_OTTIME.summarize(c),t=WLP_OTTIME.tableOf(c);
   const body=t.hasSurvey?`<div class="row wrapx" style="gap:4px">${t.days.map(x=>on(x.d,x.on)).join('')}</div><div class="row wrapx" style="gap:4px">${t.slots.map(x=>on(x.s,x.on)).join('')}</div>`:'';
   const tx=c.pref_time?`<p style="margin:0;font-size:15px">${esc(c.pref_time)}</p>`:'';
   return `<div class="card" style="gap:8px"><p class="h">희망 운동 시간</p>${w.none?`<span class="tag" style="background:#F3F4F6;color:#6B6155;align-self:flex-start">희망 시간 없음</span>`:body+tx}</div>`}
+const NOTE_KINDS=['연락 안 됨','시간 조정 요청','거절 의사','연락처 확인 필요','일정 미룸','기타'],NQ_KEY='wlp_note_q';
+const nqGet=()=>{try{return JSON.parse(localStorage.getItem(NQ_KEY)||'[]')}catch(e){return []}};
+const nqSet=a=>{try{localStorage.setItem(NQ_KEY,JSON.stringify(a))}catch(e){}};
+const ndate=d=>{const t=new Date(d);return (t.getMonth()+1)+'/'+t.getDate()+' '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')};
+const NT=()=>S.tr.notes||(S.tr.notes={});
+const noteErr=e=>/function|does not exist|schema cache/i.test((e&&e.message)||'')?'서버에 wlp-schema-11.sql 을 먼저 실행해 주세요':((e&&e.message)||'서버 오류');
+const isNet=e=>!navigator.onLine||/fetch|network|load failed/i.test((e&&e.message)||'');
+const NK='<span class="tag" style="background:#FDECC8;color:#7C3D06">';
+function noteLine(c){const q=nqGet().filter(x=>x.case===c.id),n=c.last_note,last=q.length?q[q.length-1]:n;
+  if(!last&&!(c.unread_notes>0))return '';
+  const b=last?String(last.body||''):'';
+  return `<br>${last?`${last.kind?NK+esc(last.kind)+'</span> ':''}<span class="sub" style="color:var(--tx)">${last.author_role==='center'?'센터 · ':''}${esc(b.length>22?b.slice(0,22)+'…':b)}</span>`:''}${c.unread_notes>0?` <span class="tag" style="background:#B91C1C;color:#fff">센터 답글 ${c.unread_notes}</span>`:''}${q.length?' <span class="tag" style="background:#F3F4F6;color:#6B6155">보내는 중</span>':''}`}
+function notesCard(c){const t=S.tr,list=NT()[c.id]||[],q=nqGet().filter(x=>x.case===c.id);
+  const item=n=>{const ctr=n.author_role==='center',ed=t.ne===n.id;
+    return `<div style="border-top:1px solid #EDE6DA;padding-top:8px;display:flex;flex-direction:column;gap:4px">
+    <div class="row wrapx" style="gap:6px;align-items:center">${ctr?'<span class="tag" style="background:#E0E7FF;color:#3730A3">센터</span>':''}${n.kind?NK+esc(n.kind)+'</span>':''}<span class="sub">${ndate(n.created_at)}${n.edited_at?' · 고침':''}${n.mine&&n.read_by_center_at?' · 센터 읽음':''}</span></div>
+    ${ed?`<textarea id="neb" maxlength="500">${esc(n.body)}</textarea><div class="row"><button class="btn sm" data-a="noteEditSave" data-v="${n.id}">저장</button><button class="btn ghost sm" data-a="noteEditCancel">취소</button></div>`:`<p style="margin:0;font-size:15px;line-height:1.5;${n.voided?'text-decoration:line-through;color:#8A8074':''}">${esc(n.body)}</p>`}
+    ${n.mine&&!ed?`<div class="row" style="gap:14px">${!n.voided&&!n.read_by_center_at?`<button class="link" data-a="noteEdit" data-v="${n.id}">고치기</button>`:''}<button class="link" data-a="noteVoid" data-v="${n.id}">${n.voided?'되돌리기':'취소선'}</button></div>`:''}</div>`};
+  return `<div class="card"><p class="h">특이사항</p><button class="btn" style="min-height:48px" data-a="noteOpen">특이사항 남기기</button>
+  ${t.ask===c.id?`<div class="card warm" style="gap:8px"><p class="h" style="font-size:15px">진행 상태도 '연락 안 됨'으로 바꿀까요?</p><div class="row"><button class="btn" style="flex:1;min-height:48px" data-a="askYes">바꾸기</button><button class="btn ghost" style="flex:1;min-height:48px" data-a="askNo">그대로</button></div></div>`:''}
+  ${q.map(x=>`<div style="border-top:1px solid #EDE6DA;padding-top:8px;display:flex;flex-direction:column;gap:4px"><div class="row wrapx" style="gap:6px"><span class="tag" style="background:#F3F4F6;color:#6B6155">보내는 중</span>${x.kind?NK+esc(x.kind)+'</span>':''}</div><p style="margin:0;font-size:15px;line-height:1.5">${esc(x.body)}</p></div>`).join('')}${list.map(item).join('')}</div>`}
+function notePop(){const p=S.tr.np;if(!p)return '';
+  return `<div class="winbg" data-a="noteClose"><div class="winpop" data-a="winStay">
+  <div class="row" style="justify-content:space-between;align-items:center"><p class="h" style="font-size:17px">특이사항 남기기</p><button class="link" data-a="noteClose" style="font-size:15px">닫기</button></div>
+  <div class="row wrapx">${NOTE_KINDS.map(k=>`<button class="chip${p.kind===k?' on':''}" data-a="noteKind" data-v="${k}">${k}</button>`).join('')}</div>
+  <textarea data-in="nbody" maxlength="500" rows="3" placeholder="한 줄로 적어 주세요">${esc(p.body)}</textarea>
+  <button class="btn" style="min-height:48px" data-a="noteSend" ${p.body.trim()?'':'disabled'}>센터에 보내기</button></div></div>`}
+async function loadNotes(id){
+  if(DEMO)return;
+  const r=await sb.rpc('wlp_ot_notes_list',{p_case:id});if(r.error)return;
+  NT()[id]=r.data||[];const c=(S.tr.cases||[]).find(x=>x.id===id);
+  if(c&&c.unread_notes>0){c.unread_notes=0;sb.rpc('wlp_ot_note_read',{p_case:id}).then(()=>{},()=>{})}
+  if(S.tr.openCase===id)render()}
+async function sendNote(id,kind,body){
+  const c=(S.tr.cases||[]).find(x=>x.id===id),ask=kind==='연락 안 됨'||kind==='거절 의사';
+  const done=()=>{S.tr.np=null;S.tr.ask=ask&&c&&c.status!=='연락 안 됨'?id:null;render()};
+  if(DEMO){(NT()[id]=NT()[id]||[]).unshift({id:Date.now(),author_role:'trainer',author_name:'나',kind,body,voided:false,created_at:new Date().toISOString(),mine:true,read_by_center_at:null});
+    if(c){c.last_note={kind,body,author_role:'trainer'};c.note_count=(c.note_count||0)+1}done();toast('시험 모드: 화면에만 저장했어요');return}
+  const r=await sb.rpc('wlp_ot_note_add',{p_case:id,p_kind:kind,p_body:body});
+  if(r.error){if(isNet(r.error)){const q=nqGet();q.push({case:id,kind,body,t:Date.now()});nqSet(q);toast('연결이 없어서 기기에 저장했어요. 연결되면 자동으로 보내요');done();return}toast(noteErr(r.error));return}
+  if(c){c.last_note={kind,body,author_role:'trainer'};c.note_count=(c.note_count||0)+1}
+  toast('센터에 보냈어요');done();loadNotes(id)}
+let flushing=false;
+async function flushNoteQ(){
+  if(DEMO||flushing||!nqGet().length)return;flushing=true;let sent=0;
+  try{for(;;){const q=nqGet();if(!q.length)break;const x=q[0];
+    const r=await sb.rpc('wlp_ot_note_add',{p_case:x.case,p_kind:x.kind,p_body:x.body});
+    if(r.error&&isNet(r.error))break;
+    nqSet(nqGet().slice(1));if(r.error)toast('보내지 못한 특이사항이 있어요: '+noteErr(r.error));else sent++}}
+  finally{flushing=false}
+  if(sent){toast('저장해 둔 특이사항 '+sent+'건을 보냈어요');loadTrainer()}}
+window.addEventListener('online',()=>{flushNoteQ()});
 function vTrOt(){
   const t=S.tr,cs=t.cases||[],c=cs.find(x=>x.id===t.openCase);
   const SC={'응답 대기':'background:#E9F0FA;color:#1D4ED8','연락 중':'background:#FDECC8;color:#7C3D06','조율 완료':'background:#1F6F5C;color:#fff'};
@@ -672,7 +737,7 @@ function vTrOt(){
     <div class="row" style="gap:6px;overflow-x:auto;padding-bottom:2px">${yms.map(v=>{const y=Math.floor(v/100),m=v%100,n=cs.filter(x=>(x.reg_y||NY)*100+(x.reg_m||NM)===v).length,fg=cs.filter(x=>(x.reg_y||NY)*100+(x.reg_m||NM)===v&&(x.is_new||x.is_changed)).length;return `<button class="chip${v===cur?' on':''}" style="flex:none" data-a="trYm" data-v="${v}">${y!==NY?String(y).slice(2)+'년 ':''}${m}월${n?' '+n:''}${fg?` <span style="color:#B91C1C">●${fg}</span>`:''}</button>`}).join('')}</div>
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${Object.keys(F).map(k=>`<button class="st${t.of===k?' on':''}" data-a="trOf" data-v="${k}"><b>${mon.filter(F[k]).length}</b>${k}</button>`).join('')}</div>
     ${shown.length?shown.map(x=>{const tp=OTA.T8[(x.result||{}).k]||{},late=x.status==='응답 대기'&&hrs(x.assigned_at)>=24;
-      return `<button class="mrow" data-a="openCase" data-v="${x.id}"><span><b>${esc(x.name)}</b>${x.is_new?' <span class="tag" style="background:#B91C1C;color:#fff">NEW</span>':x.is_changed?' <span class="tag" style="background:#FDECC8;color:#7C3D06">바뀜</span>':''}${x.judged_stage?` <span class="tag" style="background:${['','#57534E','#7C3AED','#1D4ED8','#B45309','#1F6F5C'][x.judged_stage]};color:#fff">lv${x.judged_stage} ${['','거부','호기심','첫 몰입','일상','열정'][x.judged_stage]}</span>`:''}<br><span class="sub">${esc(tp.start||'')}</span> ${wishChips(x)}<br><span class="sub" style="${late?'color:#B91C1C;font-weight:800':''}">${late?hrs(x.assigned_at)+'시간째 응답 대기':['OT1 완료','OT2 완료','PT 등록'].includes(x.status)?'OT1 '+esc(x.ot1_at||x.first_ot_at||'—')+' · OT2 '+esc(x.ot2_at||'—')+(x.pt_at?' · PT '+esc(x.pt_at):''):esc(x.reply||(x.from_sheet?(x.note||'시트에서 온 회원'):'새 배정'))}</span></span><span class="tag" style="${SC[x.status]||''}">${x.status}</span></button>`}).join(''):'<div class="card"><p class="sub">이 달에 배정된 OT가 없어요.</p></div>'}</div>`;
+      return `<button class="mrow" data-a="openCase" data-v="${x.id}"><span><b>${esc(x.name)}</b>${x.is_new?' <span class="tag" style="background:#B91C1C;color:#fff">NEW</span>':x.is_changed?' <span class="tag" style="background:#FDECC8;color:#7C3D06">바뀜</span>':''}${x.judged_stage?` <span class="tag" style="background:${['','#57534E','#7C3AED','#1D4ED8','#B45309','#1F6F5C'][x.judged_stage]};color:#fff">lv${x.judged_stage} ${['','거부','호기심','첫 몰입','일상','열정'][x.judged_stage]}</span>`:''}<br><span class="sub">${esc(tp.start||'')}</span> ${wishChips(x)}<br><span class="sub" style="${late?'color:#B91C1C;font-weight:800':''}">${late?hrs(x.assigned_at)+'시간째 응답 대기':['OT1 완료','OT2 완료','PT 등록'].includes(x.status)?'OT1 '+esc(x.ot1_at||x.first_ot_at||'—')+' · OT2 '+esc(x.ot2_at||'—')+(x.pt_at?' · PT '+esc(x.pt_at):''):esc(x.reply||(x.from_sheet?(x.note||'시트에서 온 회원'):'새 배정'))}</span>${noteLine(x)}</span><span class="tag" style="${SC[x.status]||''}">${x.status}</span></button>`}).join(''):'<div class="card"><p class="sub">이 달에 배정된 OT가 없어요.</p></div>'}</div>`;
   }
   const tp=OTA.T8[(c.result||{}).k]||{},a=c.answers||{},opt=(list)=>list.map(l=>`<button class="chip${t.ropt===l?' on':''}" data-a="ropt" data-v="${esc(l)}">${esc(l)}</button>`).join('');
   const ready=t.rk==='contact'||((t.rk==='done'||t.rk==='back')&&t.ropt);
@@ -690,13 +755,14 @@ function vTrOt(){
   ${c.status==='조율 완료'?`<div class="card"><p class="h">조율 완료 · ${esc(c.first_ot_at||'')}</p><p class="sub">OT 때 OT 마법사(사전 설문 17문항)를 돌리고, 결과 화면에서 바로 가입 코드를 발급해요.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none;background:var(--ok)" href="./pre.html?case=${c.id}&name=${encodeURIComponent(c.name)}">OT 마법사 실행</a></div>`:''}
   <div class="card"><p class="h">진행 기록</p><p class="sub">OT1 ${esc(c.ot1_at||c.first_ot_at||'—')} · OT2 ${esc(c.ot2_at||'—')} · PT ${esc(c.pt_at||'—')}</p>
   <input id="trPd" type="text" placeholder="날짜 (예: 11/26)"><div class="row wrapx">${['OT1 완료','OT2 완료','PT 등록','연락 안 됨','거절'].map(s=>`<button class="chip${c.status===s?' on':''}" data-a="trProg" data-v="${s}">${s}</button>`).join('')}</div></div>
+  ${notesCard(c)}
   ${['응답 대기','연락 중','조율 완료'].includes(c.status)?'':'<!--'}
   <div class="card"><p class="h">응답하기</p><div class="row">${[['done','일정 조율 완료'],['contact','연락 중'],['back','재배정 요청']].map(([k,l])=>`<button class="chip${t.rk===k?' on':''}" style="flex:1" data-a="rk" data-v="${k}">${l}</button>`).join('')}</div>
   ${t.rk==='done'?`<label class="l" for="otAt">첫 OT 일시</label><input id="otAt" type="text" placeholder="예: 11/26(수) 19:00" data-in="otAt" value="${esc(t.ropt||'')}">`:''}
   ${t.rk==='contact'?`<div class="row wrapx">${opt(['부재중 · 문자 남김','통화함 · 일정 확인 중','회원이 다시 연락 주기로'])}</div>`:''}
   ${t.rk==='back'?`<p class="sub">사유 (필수)</p><div class="row wrapx">${opt(['시간이 안 맞음','회원과 연락이 안 됨','전문 분야가 아님','기타'])}</div>`:''}
   <button class="btn" data-a="sendReply" ${ready?'':'disabled'}>센터로 보내기</button>
-  <p class="sub">${t.rk==='back'?'센터 현황판의 ‘재배정 요청’ 칸으로 돌아가요.':'응답은 센터 현황판에 바로 보여요.'}</p></div>${['응답 대기','연락 중','조율 완료'].includes(c.status)?'':'-->'}</div>`;
+  <p class="sub">${t.rk==='back'?'센터 현황판의 ‘재배정 요청’ 칸으로 돌아가요.':'응답은 센터 현황판에 바로 보여요.'}</p></div>${['응답 대기','연락 중','조율 완료'].includes(c.status)?'':'-->'}${notePop()}</div>`;
 }
 async function loadCasesBadge(){if(DEMO){if(!S.tr.cases)demoTrainer();S.newCases=(S.tr.cases||[]).filter(x=>x.status==='응답 대기').length;return}
   try{const k=await sb.rpc('wlp_cases');S.tr.cases=(k.data||[]).filter(x=>x.trainer_id===S.uid&&['응답 대기','연락 중','조율 완료'].includes(x.status));await mergeFlags(S.tr.cases);S.newCases=S.tr.cases.filter(x=>x.status==='응답 대기').length;render()}catch(e){}}
@@ -773,7 +839,7 @@ async function trAddFb(row){
 }
 
 /* ===== 이벤트 ===== */
-document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.in;if(k==='trq'){S.tr.q=e.target.value;const p=e.target.selectionStart;render();const el=document.getElementById('trq');if(el){el.focus();el.setSelectionRange(p,p)}}if(k==='tex')S.tr.ui.ex=e.target.value;if(k==='otAt'){S.tr.ropt=e.target.value;const b=document.querySelector('[data-a=sendReply]');if(b)b.disabled=!e.target.value.trim()}});
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.in;if(k==='trq'){S.tr.q=e.target.value;const p=e.target.selectionStart;render();const el=document.getElementById('trq');if(el){el.focus();el.setSelectionRange(p,p)}}if(k==='nbody'&&S.tr.np){S.tr.np.body=e.target.value;const nb=document.querySelector('[data-a=noteSend]');if(nb)nb.disabled=!e.target.value.trim()}if(k==='tex')S.tr.ui.ex=e.target.value;if(k==='otAt'){S.tr.ropt=e.target.value;const b=document.querySelector('[data-a=sendReply]');if(b)b.disabled=!e.target.value.trim()}});
 document.addEventListener('change',e=>{if(e.target.id==='pex')S.ui.pex=e.target.value});
 document.addEventListener('input',e=>{if(e.target.id==='sname'||e.target.id==='sphone')S.ui[e.target.id]=e.target.value});
 let _down=null;
@@ -792,7 +858,7 @@ document.addEventListener('click',async e=>{
   if(!b)return;const a=b.dataset.a,v=b.dataset.v,val=id=>(document.getElementById(id)||{}).value||'';
   const A={
     reload:()=>location.reload(),
-    login:()=>{if(!sb){toast('로그인은 upvible.github.io 주소에서만 동작해요');return}sb.auth.signInWithOAuth({provider:v,options:{redirectTo:BASE+'index.html'+(S.code?'?code='+encodeURIComponent(S.code):''),queryParams:v==='kakao'?{prompt:'login'}:{prompt:'select_account'}}}).then(r=>{if(r.error)toast('로그인을 시작하지 못했어요: '+r.error.message)})},
+    login:()=>{if(!sb){toast('로그인은 upvible.github.io 주소에서만 동작해요');return}sb.auth.signInWithOAuth({provider:v,options:{redirectTo:BASE+'index.html'+[S.code?'code='+encodeURIComponent(S.code):'',ENTRY?'r='+ENTRY:''].filter(Boolean).map((x,i)=>(i?'&':'?')+x).join(''),queryParams:v==='kakao'?{prompt:'login'}:{prompt:'select_account'}}}).then(r=>{if(r.error)toast('로그인을 시작하지 못했어요: '+r.error.message)})},
     logout:async()=>{if(DEMO){S.scr='code';render();return}try{await sb.auth.signOut({scope:'local'})}catch(e){}try{localStorage.removeItem('wlp-auth')}catch(e){}location.href=BASE+'index.html'},
     redeem,
     closeJoined:()=>{S.scr='launch';render()},
@@ -834,10 +900,27 @@ document.addEventListener('click',async e=>{
     trTalk:()=>{const t=val('ttk').trim();if(t)trAddFb({kind:'talk',data:{type:S.tr.ui.talk,text:t}})},
     signal:()=>{const st=S.tr.detail.stage;trAddFb({kind:'signal',data:{stage:st,idx:+v,text:SIGNALS[st][+v]}})},
     goTrainerOt:()=>{S.scr='trainer';S.tr.tab='ot';S.tr.sel=null;render();loadTrainer()},
-    openCase:()=>{S.tr.openCase=+v;S.tr.rk=null;S.tr.ropt=null;const oc=(S.tr.cases||[]).find(x=>x.id===+v);
+    openCase:()=>{S.tr.openCase=+v;S.tr.rk=null;S.tr.ropt=null;S.tr.np=null;S.tr.ne=null;S.tr.ask=null;loadNotes(+v);const oc=(S.tr.cases||[]).find(x=>x.id===+v);
       if(oc&&(oc.is_new||oc.is_changed)){oc.is_new=false;oc.is_changed=false;if(!DEMO)sb.rpc('wlp_ot_mark_seen',{p_case:oc.id}).then(()=>{},()=>{})}
       render();window.scrollTo(0,0)},
-    closeCase:()=>{S.tr.openCase=null;render()},
+    closeCase:()=>{S.tr.openCase=null;S.tr.np=null;S.tr.ne=null;S.tr.ask=null;render()},
+    noteOpen:()=>{S.tr.np={kind:null,body:''};render()},
+    noteClose:()=>{S.tr.np=null;render()},
+    noteKind:()=>{S.tr.np.kind=S.tr.np.kind===v?null:v;render()},
+    noteSend:()=>{const p=S.tr.np,body=(p&&p.body||'').trim();if(!body||!S.tr.openCase)return;sendNote(S.tr.openCase,p.kind,body)},
+    noteEdit:()=>{S.tr.ne=+v;render()},
+    noteEditCancel:()=>{S.tr.ne=null;render()},
+    noteEditSave:async()=>{const body=val('neb').trim(),id=+v,id0=S.tr.openCase;if(!body)return;const n=(NT()[id0]||[]).find(x=>x.id===id);if(!n)return;
+      if(!DEMO){const r=await sb.rpc('wlp_ot_note_edit',{p_id:id,p_body:body});if(r.error){toast(noteErr(r.error));return}}
+      n.body=body;n.edited_at=new Date().toISOString();S.tr.ne=null;toast('고쳤어요');render()},
+    noteVoid:async()=>{const id=+v,id0=S.tr.openCase,n=(NT()[id0]||[]).find(x=>x.id===id);if(!n)return;const to=!n.voided;
+      if(!DEMO){const r=await sb.rpc('wlp_ot_note_void',{p_id:id,p_void:to});if(r.error){toast(noteErr(r.error));return}}
+      n.voided=to;render()},
+    askNo:()=>{S.tr.ask=null;render()},
+    askYes:async()=>{const c=S.tr.cases.find(x=>x.id===S.tr.ask);S.tr.ask=null;if(!c){render();return}
+      if(DEMO){c.status='연락 안 됨';S.newCases=S.tr.cases.filter(x=>x.status==='응답 대기').length;render();toast('시험 모드: 화면에만 반영했어요');return}
+      const r=await sb.rpc('wlp_set_progress',{p_case:c.id,p_status:'연락 안 됨',p_date:null});if(r.error||(r.data&&r.data.ok===false)){toast(r.error?sbErr(r.error):'바꾸지 못했어요');render();return}
+      c.status='연락 안 됨';toast('진행 상태를 바꿨어요');render()},
     otHide:()=>{try{sessionStorage.setItem('wlp-ot-hide',String(S.newCases||0))}catch(e){}render()},
     trSetJ:async()=>{const c=S.tr.cases.find(x=>x.id===S.tr.openCase);if(!c)return;const n=c.judged_stage===+v?null:+v;
       if(!DEMO){const r=await sb.rpc('wlp_set_judged',{p_case:c.id,p_stage:n});if(r.error||(r.data&&r.data.ok===false)){toast(r.error?sbErr(r.error):r.data.reason);return}}

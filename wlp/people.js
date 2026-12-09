@@ -63,17 +63,18 @@ function vPeopleTab() {
   const pp = PP();
   if (!pp.loaded) { ppLater(); return `<div class="wrap">${vMemSwitch()}<p class="sub">불러오는 중…</p></div>` }
   if (S.imp && S.imp.open) return `<div class="wrap">${vMemSwitch()}${vImportPanel()}</div>`;
+  if (typeof PS === 'function' && PS().open) return vPassPanel();
   const p = pp.sel && LS().people.find(x => x.id === pp.sel);
   if (p && pp.read) { const l = (pp.lessons || []).find(x => x.id === pp.read); if (l) return `<div class="wrap">${vLessonRead(l, p)}</div>` }
   if (p) return `<div class="wrap">${vPersonCard(p)}</div>`;
-  return `<div class="wrap">${vMemSwitch()}<input id="ppq" data-pp="q" type="text" placeholder="회원 이름 검색" value="${lsEsc(pp.q)}" style="min-height:48px;font-size:16px">${ppSortBar()}<div id="ppList" style="display:flex;flex-direction:column;gap:8px">${ppListHtml()}</div>${vImportCard()}</div>`;
+  return `<div class="wrap">${vMemSwitch()}<input id="ppq" data-pp="q" type="text" placeholder="회원 이름 검색" value="${lsEsc(pp.q)}" style="min-height:48px;font-size:16px">${ppSortBar()}<div id="ppList" style="display:flex;flex-direction:column;gap:8px">${ppListHtml()}</div>${vImportCard()}${typeof vPassCard === 'function' ? vPassCard() : ''}</div>`;
 }
 function ppLater() { const pp = PP(); if (pp.loading) return; setTimeout(() => ppLoad(false), 0) }
 const PP_SK = [['last', '최근 수업'], ['name', '이름'], ['left', '남은 횟수']];
 const PP_ARW = d => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="${d === 'asc' ? 'm5 12 7-7 7 7M12 19V5' : 'M12 5v14m7-7-7 7-7-7'}"/></svg>`;
 // 잔여수업: 선생님이 넣은 잔여 횟수에서, 그 뒤에 완료한 PT 수업 수만큼 줄어요 (pass_n = 입력했을 때의 완료 수업 수)
 function ppLeft(p, s) { return p.kind === 'OT' || p.pass_left == null ? null : Math.max(p.pass_left - Math.max(((s && s.n) || 0) - (p.pass_n || 0), 0), 0) }
-function ppLeftTag(p, s) { if (p.kind === 'OT') return ''; const l = ppLeft(p, s); return l == null ? ' · <span style="color:var(--dm2)">잔여수업 -회</span>' : ` · <b style="color:${l <= 3 ? '#B91C1C' : 'var(--ac2)'}">잔여수업 ${l}회</b>` }
+function ppLeftTag(p, s) { if (p.kind === 'OT') return ''; const l = ppLeft(p, s); return l == null ? ' · <span style="color:var(--dm2)">잔여수업 -회</span>' : ` · <b style="color:${l <= 3 ? '#B91C1C' : 'var(--ac2)'}">잔여수업 ${l}회</b>${p.pass_svc != null ? ` <span style="color:var(--dm2)">(서비스 ${p.pass_svc})</span>` : ''}` }
 function ppSortBar() {
   const pp = PP();
   return `<div class="row wrapx" style="gap:6px">${PP_SK.map(k => `<button class="chip${pp.sk === k[0] ? ' on' : ''}" style="min-height:40px;font-size:14px;padding:0 12px" data-a="ppSort" data-v="${k[0]}">${k[1]}${pp.sk === k[0] ? ' ' + PP_ARW(pp.dir) : ''}</button>`).join('')}</div>`;

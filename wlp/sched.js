@@ -73,6 +73,12 @@ async function schFeedRun(msg) {
   } catch (e) { f.err = (e && e.message) || '가져오지 못했어요'; f.ok = '' }
   f.busy = ''; render(); schLoad(true);
 }
+// 타임세이버 제목 옆에 보일 이름("범운T"). 세 글자 이름은 성을 뺀다. 저장 실패는 조용히 넘어간다.
+function schTName(id) {
+  const sc = SC_(), st = (sc.staff || []).find(x => x.user_id === id), n = String((st && st.name) || (id === schMe() && ((S.me && S.me.name) || (S.tr && S.tr.name))) || '').trim();
+  return n ? (n.length === 3 ? n.slice(1) : n) + 'T' : ''
+}
+async function schLinkLabel(id) { const l = schTName(id); if (!l || DEMO || !sb) return; try { await sb.rpc('ts_link_label_set', { p_staff: id || null, p_label: l }) } catch (e) { } }
 async function schLinkCall(fn, args) {
   if (DEMO || !sb) return { data: fn === 'ts_link_revoke' ? null : 'DEMO' + 'K'.repeat(20) };
   const r = await sb.rpc(fn, args); if (r.error) { schToast(schErr(r.error)); return null } return r;
@@ -235,16 +241,17 @@ const SCH_A = {
   },
   feedSync: () => schFeedRun(''),
   feedOff: async () => { if (!confirm('연결을 끊을까요? 가져온 일정은 그대로 남아요.')) return; const r = await sb.rpc('feed_clear', { p_token: null }); const f = SC_().feed; if (r.error) f.err = schErr(r.error); else { f.info = null; f.err = ''; f.ok = '연결을 끊었어요' } render() },
-  tsLinkShow: async () => { const r = await schLinkCall('ts_link_get', {}); if (!r) return; SC_().ts = { token: r.data || null }; render() },
+  tsLinkShow: async () => { const r = await schLinkCall('ts_link_get', {}); if (!r) return; SC_().ts = { token: r.data || null }; if (r.data) schLinkLabel(schMe()); render() },
   tsLinkNew: async () => {
     const ts = SC_().ts || {}; if (ts.token && !confirm('다시 만들면 옛 링크는 바로 안 열려요. 만들까요?')) return;
-    const r = await schLinkCall('ts_link_issue', {}); if (!r) return; SC_().ts = { token: r.data }; render(); schToast('새 링크를 만들었어요')
+    const r = await schLinkCall('ts_link_issue', {}); if (!r) return; SC_().ts = { token: r.data }; schLinkLabel(schMe()); render(); schToast('새 링크를 만들었어요')
   },
   tsLinkOff: async () => { if (!confirm('링크를 끄면 타임세이버가 이 링크로 열리지 않아요. 끌까요?')) return; const r = await schLinkCall('ts_link_revoke', {}); if (!r) return; SC_().ts = { token: null }; render(); schToast('링크를 껐어요') },
   tsLinkCopy: async () => { const t = (SC_().ts || {}).token; if (!t) return; if (!await schCopyText(schLinkUrl(t))) { const el = document.getElementById('tsLinkUrl'); if (el) { el.focus(); el.select() } schToast('링크를 길게 눌러 복사해 주세요') } },
   tsLinkOf: async (b, v) => {                       // 센터 관리자: 선생님 링크를 만들거나 가져와 복사
     let r = await schLinkCall('ts_link_get', { p_staff: v }); if (!r) return;
     if (!r.data) { r = await schLinkCall('ts_link_issue', { p_staff: v }); if (!r) return }
+    schLinkLabel(v);
     if (!await schCopyText(schLinkUrl(r.data))) schToast('링크: ' + schLinkUrl(r.data))
   },
   schMode: (b, v) => { const sc = SC_(); sc.mode = v; sc.open = null; sc.add = null; sc.form = null; if (v === 'day') { sc.loaded = null } sc.rkey = null; render() },

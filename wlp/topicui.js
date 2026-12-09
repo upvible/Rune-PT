@@ -1,4 +1,4 @@
-/* WLP 다음 수업 주제: 화면 · 저장 (규칙은 nexttopic.js, 룬PT와 같은 파일 / 서버는 wlp-schema-14.sql)
+/* WLP 다음 수업 주제: 화면 · 저장 (규칙은 nexttopic.js, 룬PT와 같은 파일 / 서버는 wlp-schema-15.sql)
    필요: nexttopic.js(NextTopic) · lesson.js(LS, LS_A, lsR, lsEsc, lsMarkDone …) · sched.js(SC_, schMe) · index.html(S, sb, DEMO, toast, render)
    SQL 14 를 아직 안 돌렸으면 읽기·저장이 조용히 건너뛰어지고, 수업 완료는 그대로 돼요. */
 const NT_ = window.NextTopic;

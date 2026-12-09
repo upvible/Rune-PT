@@ -33,6 +33,11 @@ function drawStat() {
   $('stat').className = 'stat ' + c;
   $('stat').innerHTML = ic(i) + esc(t) + (syncState.kind === 'login' ? ' <a href="../index.html">로그인</a>' : '');
 }
+// 제목 옆 선생님 표시: 링크로 열렸을 때만. 이름이 아직 없으면 "내 링크"
+async function showWho(client, token) {
+  const el = $('who'); if (!el) return; el.textContent = '내 링크'; el.hidden = false;
+  try { const r = await client.rpc('ts_link_who', { p_token: token }); if (!r.error && r.data) el.textContent = r.data; } catch (e) { /* 이름 없이 진행 */ }
+}
 async function initStorage() {
   const local = localAdapter(window.localStorage);
   const localDB = await local.load();
@@ -42,6 +47,7 @@ async function initStorage() {
   if (window.supabase && cfg && cfg.SB_URL && !cfg.DEMO) {
     try {
       sb = window.supabase.createClient(cfg.SB_URL, cfg.SB_KEY);
+      if (linkToken) showWho(sb, linkToken);
       const { data } = await sb.auth.getSession();
       if (data && data.session) {
         sbUid = data.session.user.id;
@@ -557,6 +563,8 @@ document.addEventListener('change', ev => {
   else if (t.id === 'c-name' || t.id === 'c-reg' || t.id === 'c-svc') { S.imp.nameCol = +$('c-name').value; S.imp.regCol = +$('c-reg').value; S.imp.svcCol = +$('c-svc').value; renderExport(); }
 });
 document.addEventListener('click', async ev => {
+  const sl = ev.target.closest('#sch [data-slot]');
+  if (sl && !ev.target.closest('button') && SCHD.slotClick(sl, ev)) return;
   const dd = ev.target.closest('#sch [data-day]');
   if (dd && !ev.target.closest('button')) { SCHD.dayClick(dd); return; }
   const b = ev.target.closest('button'); if (!b) return;
