@@ -34,7 +34,7 @@ export function weekGridHTML(o) {
   grid += gut + '</div>';
   for (let d = 0; d < N; d++) {
     const ds = wk + d * DAY, list = L.filter(e => dayStart(e.start) === ds).sort((a, b) => a.start - b.start), lay = layoutDay(list);
-    let col = '<div class="wk-c" style="height:' + (h1 - h0) * HOURPX + 'px">';
+    let col = '<div class="wk-c" data-slot="' + new Date(ds).toISOString().slice(0, 10) + '" data-h0="' + h0 + '" style="height:' + (h1 - h0) * HOURPX + 'px">';
     list.forEach(e => {
       const i = lay.get(e.id), top = ((e.start - ds) / 6e4 - h0 * 60) * HOURPX / 60, hgt = Math.max(20, ((Math.min(e.end, ds + DAY) - e.start) / 6e4) * HOURPX / 60 - 2);
       const cls = 'blk k-' + (e.cat || 'pt') + (e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '') + (sel === e.id ? ' sel' : '') + (e.conf === false ? ' unc' : '') + (i.lanes > 1 ? ' nar' : '');
