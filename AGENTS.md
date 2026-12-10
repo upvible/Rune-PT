@@ -25,6 +25,8 @@
 - `chjisceo/rune-pt`와 `upvible/Rune-PT`는 커밋 조상이 다르다. `git merge`, `git pull`로 합치지 않는다. 빌드 결과 파일을 복사한다.
 - `service_role`·`sb_secret` 키를 어디에도 넣지 않는다. `SB_URL`, `SB_KEY`, `APP_URL` 값을 PR 본문, 커밋 메시지, 로그에 적지 않는다.
 - 운영 앱의 계산·저장·로그인 코드를 고치지 않는다.
+- WLP 서버 표·함수를 바꾸는 SQL은 `wlp/wlp-schema-<번호>.sql`로 새 번호를 붙여 만든다(번호는 `main`의 최신 파일 다음 번호, 여러 번 실행해도 안전하게). SQL은 사용자가 Supabase 화면에서 직접 실행하므로 PR에 실행 순서를 적는다.
+- `nexttopic.js`(다음 수업 주제 규칙)는 루트와 `wlp/`에 똑같은 복사본을 둔다. 한쪽을 고치면 다른 쪽도 같이 고치고, `node --test tests/`로 두 파일이 같은지 확인한다.
 
 ## 화면 디자인 원칙
 
