@@ -34,6 +34,7 @@ async function schLoad(all) {
   const [r, s] = await Promise.all([all ? q : q.eq('staff_id', schMe()), sb.rpc('wlp_sched_staff')]);
   if (r.error) { schToast(schErr(r.error)); return }
   sc.items = r.data || []; sc.staff = s.error ? [] : (s.data || []); sc.loaded = sc.day; render();
+  if (typeof ntSchedLoad === 'function') ntSchedLoad();
 }
 function schLater(all) { const sc = SC_(); if (sc.loading === sc.day) return; sc.loading = sc.day; setTimeout(() => schLoad(all).finally(() => { sc.loading = null }), 0) }
 function schMe() { return DEMO ? 'demo-tr' : (S.uid || (S.me && S.me.uid)) }
@@ -141,7 +142,7 @@ function vTrSched() {
     const m0 = h * 60, inShift = me.shift_from == null || (m0 >= me.shift_from && m0 < me.shift_to), brk = me.break_at === m0, cur = today && now >= m0 && now < m0 + 60;
     const here = its.filter(x => x.start_min >= m0 && x.start_min < m0 + 60);
     rows.push(`<div class="schr${cur ? ' now' : ''}" style="${inShift ? '' : 'opacity:.55'}"><span class="scht">${String(h).padStart(2, '0')}시</span><div class="schc">${brk && !here.length ? '<span class="sub">휴게</span>' : ''}
-      ${here.map(x => `<button class="schi ${x.status}" data-a="schOpen" data-v="${x.id}"><b style="color:${SCH_KC[x.kind]}">${x.kind}</b> ${schEsc(x.member_name || '')}${x.start_min % 60 ? ' <span class="sub">:30</span>' : ''}${x.status !== '예정' ? ' · ' + x.status : ''}</button>`).join('')}
+      ${here.map(x => `<button class="schi ${x.status}" data-a="schOpen" data-v="${x.id}"><b style="color:${SCH_KC[x.kind]}">${x.kind}</b> ${schEsc(x.member_name || '')}${x.start_min % 60 ? ' <span class="sub">:30</span>' : ''}${x.status !== '예정' ? ' · ' + x.status : ''}${typeof schNtLine === 'function' ? schNtLine(x) : ''}</button>`).join('')}
       <button class="schadd" data-a="schAdd" data-v="${m0}" aria-label="${h}시에 넣기">+</button></div></div>`);
   }
   let sheet = '';
@@ -152,7 +153,7 @@ function vTrSched() {
   <div class="row" style="gap:6px;flex-wrap:wrap"><span class="sub" style="flex:1">${me.shift_from != null ? '근무 ' + schHM(me.shift_from) + '~' + schHM(me.shift_to) + (me.break_at != null ? ' · 휴게 ' + schHM(me.break_at) : '') : '근무시간 미설정'}</span><button class="link" data-a="schShiftMe">근무시간</button><input type="date" data-ch="schDate" value="${sc.day}" style="width:auto;min-height:34px"></div>
   ${sc.shiftEdit ? schShiftForm(me, false) : ''}
   <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${[['수업', live.length], ['완료', cnt('완료')], ['노쇼', cnt('노쇼')], ['취소', cnt('취소')]].map(k => `<div class="card" style="padding:8px;align-items:center;gap:0"><b style="font-size:18px">${k[1]}</b><span class="sub">${k[0]}</span></div>`).join('')}</div>
-  ${sheet}
+  ${sheet}${typeof ntmHTML === 'function' ? ntmHTML() : ''}
   <div class="card" style="padding:6px 8px;gap:0">${rows.join('')}</div>
   <button class="btn ghost" data-a="schCopy">지난주 ${'일월화수목금토'[new Date(sc.day + 'T00:00:00Z').getUTCDay()]}요일 PT 불러오기</button>${schLinkCard()}${schFeedCard()}</div>`;
 }
