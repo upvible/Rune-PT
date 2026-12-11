@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>수업 서명</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#17201d;--mute:#5a6460;--line:#dcd8cc;--acc:#14604e;--accbg:#e2f1ec;--red:#c2371f;--blue:#1d4ed8;--yel:#d99a06;--warn:#b4441c}
+@media (prefers-color-scheme:dark){:root{--bg:#131715;--card:#1d2321;--ink:#f2f4f1;--mute:#b4bdb8;--line:#38403c;--acc:#7fd1ba;--accbg:#1b3a32;--red:#ff8a75;--blue:#8fb0ff;--yel:#f2c14e;--warn:#ffa77f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:14px 14px 60px}
+h1{font-size:20px;margin:6px 0 10px}
+.bar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.tabs{display:flex;gap:6px}
+.btn{min-height:48px;padding:0 16px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;font:inherit;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--card)}.btn.on{background:var(--accbg);border-color:var(--acc);color:var(--acc)}
+.btn:disabled{opacity:.45;cursor:not-allowed}.btn.sm{min-height:44px;padding:0 12px;font-size:14px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 10px}
+.row{display:flex;align-items:center;gap:12px}.row .grow{flex:1;min-width:0}
+.dot{width:16px;height:16px;border-radius:50%;flex:none}.dot.red{background:var(--red)}.dot.blue{background:var(--blue)}.dot.yellow{background:var(--yel)}
+.time{font-weight:800;font-variant-numeric:tabular-nums;min-width:56px}.nm{font-weight:700;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--accbg);color:var(--acc)}.tag.w{background:#fbeee7;color:var(--warn)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.empty{color:var(--mute);text-align:center;padding:30px 0}
+.ov{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 14px 14px;overflow:auto}.ov.on{display:flex}
+.ov.dim{background:rgba(0,0,0,.55);align-items:center;justify-content:center}
+.pop{background:var(--card);border-radius:18px;padding:20px;max-width:440px;width:100%}
+.padwrap{flex:1;display:flex;flex-direction:column;justify-content:center;max-width:760px;width:100%;margin:0 auto}
+.pad{background:#fff;border:2px solid var(--line);border-radius:14px;touch-action:none;width:100%;aspect-ratio:2/1;display:block;position:relative}
+.hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9aa;font-size:20px;pointer-events:none}.hint.off{display:none}
+.acts{display:flex;gap:10px;margin-top:12px}.acts .btn{flex:1}.acts .pri{flex:2}
+input,textarea{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;background:var(--card);color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#17201d;color:#fff;padding:12px 18px;border-radius:12px;z-index:99;display:none;max-width:90%}
+.url{word-break:break-all;background:var(--accbg);border-radius:10px;padding:10px;font-size:14px;margin:10px 0}
+.top{display:flex;justify-content:space-between;align-items:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+
+<div class="ov" id="hwOv"><div class="padwrap"><h1 id="hwT"></h1>
+  <div class="card"><div id="hwBox"></div></div>
+  <div class="acts"><button class="btn" id="hwCancel">닫기</button><button class="btn pri" id="hwNext">서명하기</button></div></div></div>
+
+<div class="ov" id="padOv" aria-modal="true"><div class="top"><b id="padT"></b><button class="btn sm" id="lockBtn" aria-label="나가기 (길게 누르기)"><svg class="i" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></button></div>
+  <div class="padwrap"><div id="consentTxt" class="card" style="display:none"></div>
+    <div style="position:relative"><canvas class="pad" id="pad" aria-label="서명 칸"></canvas><div class="hint" id="hint">여기에 서명해 주세요</div></div>
+    <div class="acts">
+      <button class="btn" id="clr"><svg class="i" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>지우기</button>
+      <button class="btn" id="und"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>한 획 취소</button>
+      <button class="btn pri" id="done" disabled><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>완료</button></div></div></div>
+
+<div class="ov dim" id="pinOv"><div class="pop"><h1 id="pinT">PIN</h1><input id="pinIn" type="password" inputmode="numeric" maxlength="8" autocomplete="off"><div class="acts"><button class="btn" id="pinNo">취소</button><button class="btn pri" id="pinOk">확인</button></div></div></div>
+<div class="ov dim" id="linkOv"><div class="pop"><h1 id="linkT"></h1><div class="url" id="linkUrl"></div><p style="margin:0 0 8px;color:var(--warn);font-weight:700">이 링크는 회원 1:1 개인 톡으로만 보내 주세요</p><div class="acts"><button class="btn" id="linkClose">닫기</button><button class="btn pri" id="linkCopy"><svg class="i" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>복사</button></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="sign-core.js"></script>
+<script>
+(function(){
+'use strict';
+var CFG=window.WLP_CFG,SG=WLP_SIGN,DEMO=CFG.DEMO,sb=null,uid=null,QS=new URLSearchParams(location.search);
+var $=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var S={tab:'today',items:[],people:[],lessons:{},adj:{},queue:[],err:null};
+var ICON={link:'<svg class="i" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',clock:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',pen:'<svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'};
+var today=function(){return new Date(Date.now()+9*36e5).toISOString().slice(0,10)};
+function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display='none'},3200)}
+var isNet=function(e){return !navigator.onLine||/fetch|network|load failed|offline/i.test((e&&e.message)||'')};
+
+/* ---------- 오프라인 대기열 (IndexedDB) ---------- */
+function idb(){return new Promise(function(res,rej){var r=indexedDB.open('wlp-sign',1);r.onupgradeneeded=function(){r.result.createObjectStore('q',{keyPath:'key'})};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+function qdo(mode,fn){return idb().then(function(db){return new Promise(function(res,rej){var t=db.transaction('q',mode),s=t.objectStore('q'),rq=fn(s);t.oncomplete=function(){res(rq&&rq.result)};t.onerror=function(){rej(t.error)}})})}
+var qPut=function(j){return qdo('readwrite',function(s){return s.put(j)})},qDel=function(k){return qdo('readwrite',function(s){return s.delete(k)})},qAll=function(){return qdo('readonly',function(s){return s.getAll()})};
+
+/* ---------- 서버 전송: 서명 업로드 성공 → 수업 기록. 반대 순서 금지 ---------- */
+function sendJob(j){
+  if(DEMO){return new Promise(function(res){setTimeout(function(){res(QS.has('offline')||localStorage.getItem('wlp-demo-offline')==='1'?'retry':'ok')},400)})}
+  return sb.storage.from('signatures').upload(j.path,j.blob,{contentType:'image/png',upsert:false}).then(function(up){
+    if(up.error&&!/already exists|duplicate|409/i.test((up.error.message||'')+(up.error.statusCode||''))){if(isNet(up.error))return 'retry';throw up.error}
+    var call=j.kind==='consent'?sb.rpc('wlp_consent_save',{p_person:j.person_id}):sb.rpc('wlp_complete_class',{p_schedule:j.schedule_id,p_person:j.person_id,p_sig_path:j.path,p_device:j.device,p_strokes:j.strokes,p_ms:j.ms,p_hw:j.hw||[]});
+    return call.then(function(r){if(r.error){if(r.error.code==='P0409')return 'dup';if(isNet(r.error))return 'retry';throw r.error}return 'ok'});
+  }).catch(function(e){if(isNet(e))return 'retry';throw e});
+}
+var flushing=false;
+function flush(){
+  if(flushing)return Promise.resolve();flushing=true;
+  return qAll().then(function(list){S.queue=list;return list.reduce(function(p,j){return p.then(function(){return sendJob(j).then(function(r){if(r==='ok'||r==='dup'){return qDel(j.key).then(function(){toast(j.name+' 서명이 저장됐어요')})}},function(e){j.err=String(e.message||e)})})},Promise.resolve())})
+   .then(function(){return qAll()}).then(function(l){S.queue=l;if(S.tab==='today'&&!padOpen)load()},function(){}).then(function(){flushing=false});
+}
+window.addEventListener('online',flush);setInterval(function(){if(S.queue.length)flush()},30000);
+
+/* ---------- 데이터 ---------- */
+function load(){
+  if(DEMO){
+    S.people=[{id:'p1',name:'김영희',kind:'PT',temp:false,pass_left:12},{id:'p2',name:'이철수',kind:'PT',temp:true}];
+    if(!S.items.length)S.items=[{id:1,kind:'PT',day:today(),start_min:420,member_name:'김영희',status:'예정'},{id:2,kind:'PT',day:today(),start_min:540,member_name:'이철수',status:'예정'},{id:3,kind:'OT1',day:today(),start_min:660,member_name:'박오티',status:'예정'},{id:4,kind:'PT',day:today(),start_min:1080,member_name:'김영희',status:'노쇼'}];
+    S.lessons={4:{status:'노쇼'}};return qAll().then(function(l){S.queue=l;render()});
+  }
+  var t=today();
+  return Promise.all([
+    sb.from('wlp_schedule').select('*').eq('staff_id',uid).eq('day',t).order('start_min'),
+    sb.from('wlp_people').select('id,name,kind,temp,merged_into,pass_left').eq('owner_id',uid).is('merged_into',null).order('name'),
+    sb.from('wlp_lessons').select('schedule_id,status,person_id').eq('staff_id',uid).eq('day',t),
+    sb.from('wlp_lesson_adj').select('schedule_id,mode').eq('staff_id',uid),qAll()
+  ]).then(function(r){
+    var bad=r.slice(0,4).find(function(x){return x&&x.error});if(bad){S.err=bad.error.message;return render()}
+    S.items=r[0].data||[];S.people=r[1].data||[];S.lessons={};(r[2].data||[]).forEach(function(l){S.lessons[l.schedule_id]=l});
+    S.adj={};(r[3].data||[]).forEach(function(a){S.adj[a.schedule_id]=a.mode});S.queue=r[4]||[];S.err=null;render();
+  });
+}
+function personOf(it){var l=S.lessons[it.id],list=S.people;if(l&&l.person_id){var p=list.find(function(x){return x.id===l.person_id});if(p)return p}
+  var m=list.filter(function(p){return p.name===it.member_name});return m.find(function(p){return !p.temp})||m[0]||null}
+var hm=function(m){return m==null?'':String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+
+/* ---------- 화면 ---------- */
+function render(){
+  var a=$('app'),h='<div class="bar"><h1>오늘 수업</h1><div class="tabs"><button class="btn sm'+(S.tab==='today'?' on':'')+'" data-a="tab" data-v="today">수업</button><button class="btn sm'+(S.tab==='links'?' on':'')+'" data-a="tab" data-v="links">회원 링크</button></div></div>';
+  if(S.err)h+='<div class="card">'+esc(S.err)+'</div>';
+  if(S.queue.length)h+='<div class="card row"><span class="tag w">'+ICON.clock+'서명 대기 '+S.queue.length+'건</span><button class="btn sm" data-a="flush">다시 보내기</button></div>';
+  if(S.tab==='today')h+=todayHtml();else h+=linksHtml();
+  a.innerHTML=h;
+}
+function todayHtml(){
+  if(!S.items.length)return '<div class="empty">오늘 수업이 없어요</div>';
+  return S.items.map(function(it){
+    var p=personOf(it),lt=SG.light(it,p),q=S.queue.find(function(j){return j.key===it.id}),st=it.status,act='';
+    if(q)act='<span class="tag w">'+ICON.clock+'서명 대기</span>';
+    else if(st==='완료')act='<span class="tag">완료</span>';
+    else if(st==='노쇼'||st==='취소'){var m=S.adj[it.id]||'none';act='<div class="chips">'+[['none','차감'],['waive','차감 안 함'],['bonus','보너스 세션']].map(function(o){return '<button class="btn sm'+(m===o[0]?' on':'')+'" data-a="adj" data-id="'+it.id+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'}
+    else if(SG.canSign(it,p))act='<button class="btn pri" data-a="sign" data-id="'+it.id+'">'+ICON.pen+'완료</button>';
+    var head='<div class="row"><span class="dot '+lt+'" role="img" aria-label="'+({red:'임시 이름',blue:'정식 이름',yellow:'OT·기타'})[lt]+'"></span><span class="time">'+hm(it.start_min)+'</span><span class="grow nm">'+esc(it.member_name||'')+'</span>'+((st==='노쇼'||st==='취소')?'<span class="tag w">'+st+'</span>':'')+((st!=='노쇼'&&st!=='취소')?act:'')+'</div>';
+    return '<div class="card">'+head+((st==='노쇼'||st==='취소')?act:'')+'</div>';
+  }).join('');
+}
+function linksHtml(){
+  var ps=S.people.filter(function(p){return !p.temp});
+  if(!ps.length)return '<div class="empty">정식 이름의 회원이 없어요</div>';
+  return ps.map(function(p){return '<div class="card row"><span class="grow nm">'+esc(p.name)+'</span><button class="btn sm" data-a="link" data-id="'+p.id+'">'+ICON.link+'링크 만들기</button><button class="btn sm" data-a="unlink" data-id="'+p.id+'">끊기</button></div>'}).join('');
+}
+$('app').addEventListener('click',function(e){
+  var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a,v=b.dataset.v,id=b.dataset.id;
+  if(a==='tab'){S.tab=v;render()}
+  else if(a==='flush'){flush()}
+  else if(a==='sign'){openHw(S.items.find(function(x){return String(x.id)===id}))}
+  else if(a==='adj'){setAdj(id,v)}
+  else if(a==='link'){issueLink(id)}
+  else if(a==='unlink'){revokeLink(id)}
+});
+function setAdj(id,mode){
+  if(DEMO){S.adj[id]=mode==='none'?undefined:mode;return render()}
+  sb.rpc('wlp_lesson_adj_set',{p_schedule:+id,p_mode:mode}).then(function(r){if(r.error)return toast(r.error.message);S.adj[id]=mode==='none'?undefined:mode;render();toast('저장했어요')});
+}
+function linkUrl(tk){return new URL('member.html',location.href).href.split('#')[0]+'#'+tk}
+function issueLink(pid){
+  var p=S.people.find(function(x){return x.id===pid});
+  if(DEMO)return showLink(p,linkUrl('demo-token-demo-token-demo'));
+  sb.rpc('wlp_member_link_issue',{p_person:pid}).then(function(r){if(r.error)return toast(r.error.message);showLink(p,linkUrl(r.data))});
+}
+function showLink(p,u){$('linkT').textContent=p.name+' 회원 링크';$('linkUrl').textContent=u;$('linkOv').classList.add('on')}
+$('linkClose').onclick=function(){$('linkOv').classList.remove('on');$('linkUrl').textContent=''};
+$('linkCopy').onclick=function(){var t=$('linkUrl').textContent;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('복사했어요')},function(){toast('길게 눌러 직접 복사해 주세요')})};
+function revokeLink(pid){if(DEMO)return toast('끊었어요');sb.rpc('wlp_member_link_revoke',{p_person:pid}).then(function(r){toast(r.error?r.error.message:'링크를 끊었어요')})}
+
+/* ---------- 과제 입력 → 서명 ---------- */
+var cur=null;
+function openHw(it){
+  cur={it:it,person:personOf(it),hw:[]};
+  $('hwT').textContent=(cur.person?cur.person.name:'')+' · '+hm(it.start_min);
+  $('hwBox').innerHTML=[0,1,2].map(function(i){return '<input class="hwin" maxlength="60" placeholder="과제 '+(i+1)+'" style="margin:4px 0" aria-label="과제 '+(i+1)+'">'}).join('');
+  $('hwOv').classList.add('on');
+}
+$('hwCancel').onclick=function(){$('hwOv').classList.remove('on')};
+$('hwNext').onclick=function(){cur.hw=[].map.call(document.querySelectorAll('.hwin'),function(i){return i.value.trim()}).filter(Boolean);$('hwOv').classList.remove('on');openPad(cur.person.name+' 회원님')};
+
+/* ---------- 서명 판 (키오스크 잠금) ---------- */
+var W=600,H=300,strokes=[],stroke=null,t0=0,padOpen=false,padMode='class',lastW=0,cv=$('pad'),ctx=cv.getContext('2d');
+function drawStrokes(c,list,s,lw){c.lineCap='round';c.lineJoin='round';c.strokeStyle='#111';c.fillStyle='#111';c.lineWidth=lw;
+  list.forEach(function(st){if(!st.length)return;if(st.length===1){c.beginPath();c.arc(st[0][0]*s,st[0][1]*s,lw/2,0,Math.PI*2);c.fill();return}
+    c.beginPath();c.moveTo(st[0][0]*s,st[0][1]*s);for(var i=1;i<st.length-1;i++){c.quadraticCurveTo(st[i][0]*s,st[i][1]*s,(st[i][0]+st[i+1][0])/2*s,(st[i][1]+st[i+1][1])/2*s)}
+    var l=st[st.length-1];c.lineTo(l[0]*s,l[1]*s);c.stroke()})}
+function redraw(){ctx.clearRect(0,0,cv.width,cv.height);var all=stroke?strokes.concat([stroke]):strokes;drawStrokes(ctx,all,cv.width/W,3*cv.width/450);$('hint').classList.toggle('off',all.length>0);$('done').disabled=!strokes.length}
+function fit(){var r=cv.getBoundingClientRect();if(!r.width||Math.round(r.width)===lastW)return;lastW=Math.round(r.width);var d=window.devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.width/2*d);redraw()}
+function pos(e){var r=cv.getBoundingClientRect();return [Math.round((e.clientX-r.left)/r.width*W),Math.round((e.clientY-r.top)/r.height*H)]}
+cv.addEventListener('pointerdown',function(e){e.preventDefault();cv.setPointerCapture(e.pointerId);if(!strokes.length&&!t0)t0=performance.now();var p=pos(e);stroke=[[p[0],p[1]]];redraw()});
+cv.addEventListener('pointermove',function(e){if(!stroke)return;var evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];if(!evs.length)evs=[e];
+  evs.forEach(function(ev){var p=pos(ev),l=stroke[stroke.length-1];if(Math.abs(p[0]-l[0])+Math.abs(p[1]-l[1])>=2)stroke.push(p)});redraw()});
+function endStroke(){if(!stroke)return;strokes.push(stroke);stroke=null;redraw()}
+cv.addEventListener('pointerup',endStroke);cv.addEventListener('pointercancel',endStroke);
+$('clr').onclick=function(){strokes=[];stroke=null;t0=0;redraw()};
+$('und').onclick=function(){strokes.pop();if(!strokes.length)t0=0;redraw()};
+window.addEventListener('resize',fit);
+function openPad(title,consentHtml){
+  padOpen=true;padMode=consentHtml?'consent':'class';strokes=[];stroke=null;t0=0;$('padT').textContent=title;
+  var ct=$('consentTxt');ct.style.display=consentHtml?'block':'none';ct.innerHTML=consentHtml||'';
+  $('padOv').classList.add('on');document.body.style.overflow='hidden';lastW=0;fit();redraw();
+  history.pushState({k:1},'');   // 뒤로가기를 막아요
+}
+window.addEventListener('popstate',function(){if(padOpen)history.pushState({k:1},'')});
+window.addEventListener('beforeunload',function(e){if(padOpen){e.preventDefault();e.returnValue=''}});
+function closePad(){padOpen=false;$('padOv').classList.remove('on');document.body.style.overflow=''}
+/* 나가기: 자물쇠를 1초 길게 누르면 PIN 입력. PIN 은 이 기기에만 저장돼요(해시) */
+var lt=null,sha=function(s){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(b){return [].map.call(new Uint8Array(b),function(x){return x.toString(16).padStart(2,'0')}).join('')})};
+$('lockBtn').addEventListener('pointerdown',function(){lt=setTimeout(askPin,1000)});['pointerup','pointerleave','pointercancel'].forEach(function(n){$('lockBtn').addEventListener(n,function(){clearTimeout(lt)})});
+function askPin(){var has=!!localStorage.getItem('wlp-sign-pin');$('pinT').textContent=has?'PIN 입력':'새 PIN 정하기 (숫자 4~8자리)';$('pinIn').value='';$('pinOv').classList.add('on');$('pinIn').focus()}
+$('pinNo').onclick=function(){$('pinOv').classList.remove('on')};
+$('pinOk').onclick=function(){var v=$('pinIn').value;if(!/^\d{4,8}$/.test(v))return toast('숫자 4~8자리로 입력해 주세요');
+  var old=localStorage.getItem('wlp-sign-pin');
+  sha(v).then(function(h){if(!old){localStorage.setItem('wlp-sign-pin',h);return exitPad()}if(h===old)return exitPad();toast('PIN이 달라요')})};
+function exitPad(){$('pinOv').classList.remove('on');closePad()}
+$('done').onclick=function(){
+  if(!strokes.length)return toast('먼저 서명해 주세요');$('done').disabled=true;
+  var c=document.createElement('canvas');c.width=450;c.height=225;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,450,225);drawStrokes(x,strokes,450/W,3);
+  c.toBlob(function(blob){
+    var pts=strokes.length,last=strokes[strokes.length-1],ms=Math.round(performance.now()-t0),dev=deviceId();
+    var job=padMode==='consent'?{key:'c:'+cur.pid,kind:'consent',person_id:cur.pid,path:'consent/'+cur.pid+'.png',name:'동의'}:
+      {key:cur.it.id,kind:'class',schedule_id:cur.it.id,person_id:cur.person.id,path:SG.sigPath(cur.it.day,cur.it.id),name:cur.person.name,hw:cur.hw};
+    job.blob=blob;job.device=dev;job.strokes=pts;job.ms=ms;
+    qPut(job).then(function(){return sendJob(job)}).then(function(r){
+      if(r==='retry'){closePad();toast('네트워크가 불안정해요. 서명 대기로 저장했어요');return load()}
+      return qDel(job.key).then(function(){closePad();toast(r==='dup'?'이미 완료된 수업이에요':'완료됐어요');if(DEMO){var it=S.items.find(function(i){return i.id===job.schedule_id});if(it)it.status='완료'}return load()});
+    }).catch(function(e){$('done').disabled=false;toast('저장하지 못했어요: '+(e.message||e));qDel(job.key)});
+  },'image/png');
+};
+function deviceId(){var d=localStorage.getItem('wlp-device');if(!d){d='dev-'+Math.random().toString(36).slice(2,8);localStorage.setItem('wlp-device',d)}return d}
+
+/* ---------- 시작 ---------- */
+function consentMode(pid){
+  var p=S.people.find(function(x){return x.id===pid});if(!p)return toast('회원을 찾을 수 없어요');cur={pid:pid};
+  openPad(p.name+' 회원님','<b>개인정보 수집·이용 동의</b><br>수업 기록과 서명 이미지를 센터가 수업 정산 목적으로 수집하고, 정산 후 24개월 보관한 뒤 삭제합니다. 동의하시면 아래에 서명해 주세요.');
+}
+function start(){
+  if(DEMO){return load().then(function(){if(QS.get('consent'))consentMode(QS.get('consent'))})}
+  try{sb=window.supabase.createClient(CFG.SB_URL,CFG.SB_KEY,{auth:{storageKey:'wlp-auth'}})}catch(e){$('app').innerHTML='<div class="card">연결하지 못했어요</div>';return}
+  sb.auth.getSession().then(function(r){
+    if(!r.data||!r.data.session){$('app').innerHTML='<div class="card"><p>먼저 WLP 앱에서 로그인해 주세요</p><a class="btn pri" href="index.html">WLP 열기</a></div>';return}
+    uid=r.data.session.user.id;return load().then(flush).then(function(){if(QS.get('consent'))consentMode(QS.get('consent'))});
+  });
+}
+start();
+})();
+</script>
+</body>
+</html>

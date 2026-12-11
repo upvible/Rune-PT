@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>나의 수업 확인</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#17201d;--mute:#4c5753;--line:#d9d4c6;--acc:#14604e;--accbg:#dff0ea;--bar:#e6e2d6;--ok:#14604e;--warn:#b4441c;--warnbg:#fbeee7;--fs:1}
+@media (prefers-color-scheme:dark){:root{--bg:#131715;--card:#1d2321;--ink:#f2f4f1;--mute:#b4bdb8;--line:#38403c;--acc:#7fd1ba;--accbg:#1b3a32;--bar:#2c3430;--ok:#7fd1ba;--warn:#ffa77f;--warnbg:#3a2a22}}
+*{box-sizing:border-box}
+html{font-size:calc(20px*var(--fs))}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;line-height:1.5}
+main{max-width:520px;margin:0 auto;padding:16px 14px 48px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.demo{background:#fff3cd;color:#5b4500;border:1px solid #e8cf7a;border-radius:10px;padding:8px 12px;font-size:.7rem;margin:0 0 12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 6px}
+.hello{font-size:1.25rem;font-weight:700;margin:0}
+.fs{display:flex;gap:6px}
+.fs button{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;min-width:48px;height:44px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
+.date{color:var(--mute);margin:0 0 14px;font-size:.8rem}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:18px;margin:0 0 14px}
+.lab{font-size:.8rem;color:var(--mute);font-weight:600;margin:0 0 6px}
+
+.big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.num{font-size:3rem;font-weight:800;color:var(--acc);line-height:1}
+.unit{font-size:1.2rem;font-weight:700}
+.sub{font-size:.8rem;color:var(--mute);margin:6px 0 0}
+.bar{height:16px;background:var(--bar);border-radius:99px;overflow:hidden;margin:14px 0 6px}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:99px;width:60%}
+.barlab{display:flex;justify-content:space-between;font-size:.75rem;color:var(--mute)}
+
+.next .when{font-size:1.5rem;font-weight:800;margin:0}
+.next .time{font-size:1.5rem;font-weight:800;color:var(--acc);margin:2px 0 0}
+.next .who{margin:8px 0 0;font-size:.9rem}
+.chip{display:inline-block;background:var(--accbg);color:var(--acc);font-weight:700;font-size:.75rem;padding:4px 12px;border-radius:99px}
+.chiprow{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin-bottom:8px}
+.warn{color:var(--warn);font-weight:700;font-size:.75rem}
+.ask{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 0;padding:14px 16px;border:2px solid var(--warn);background:var(--warnbg);color:var(--ink);border-radius:14px;font:inherit;font-size:.85rem;font-weight:700;min-height:56px;cursor:pointer;text-align:left}
+.ask span{color:var(--warn);font-size:.75rem;white-space:nowrap}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
+.ov.on{display:flex}
+.pop{background:var(--card);color:var(--ink);border-radius:20px;padding:24px 22px 20px;max-width:440px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.pop h2{font-size:1.15rem;margin:0 0 14px}
+.pop p{font-size:.9rem;margin:0 0 8px}
+.pop .small{font-size:.8rem;color:var(--mute)}
+.okb{width:100%;min-height:56px;border:0;background:var(--acc);color:var(--card);font:inherit;font-size:.95rem;font-weight:800;border-radius:14px;margin-top:12px;cursor:pointer}
+
+.hw-title{font-size:.8rem;color:var(--mute);margin:0 0 10px}
+.hw{list-style:none;padding:0;margin:0}
+.hw li{border-top:1px solid var(--line)}
+.hw li:first-child{border-top:0}
+.hw label{display:flex;gap:14px;align-items:flex-start;padding:14px 0;cursor:pointer;font-size:.95rem}
+.hw input{width:30px;height:30px;flex:none;margin:2px 0 0;accent-color:var(--acc)}
+.hw input:checked+span{color:var(--mute);text-decoration:line-through}
+
+details.card{padding:0}
+details summary{list-style:none;cursor:pointer;padding:18px;font-weight:700;font-size:.95rem;display:flex;justify-content:space-between;align-items:center;min-height:60px}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"＋";font-size:1.3rem;color:var(--acc)}
+details[open] summary::after{content:"－"}
+.sch{list-style:none;margin:0;padding:0 18px 8px}
+.sch li{display:flex;justify-content:space-between;gap:10px;padding:14px 0;border-top:1px solid var(--line);font-size:.9rem}
+.sch b{font-weight:700}
+.sch span{color:var(--mute)}
+
+.help{background:var(--accbg);border-radius:14px;padding:16px;font-size:.85rem;margin:0}
+.help b{display:block;font-size:.95rem;margin-bottom:4px}
+
+.nf{max-width:520px;margin:30vh auto 0;text-align:center;padding:0 20px}.nf h1{font-size:1.4rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="nf" class="nf" hidden><h1>페이지를 찾을 수 없어요</h1></main>
+<main id="main" hidden>
+<div class="top">
+  <h1 class="hello" id="hello"></h1>
+  <div class="fs" role="group" aria-label="글씨 크기">
+    <button id="fsDown" aria-label="글씨 작게">가-</button>
+    <button id="fsUp" aria-label="글씨 크게">가+</button>
+  </div>
+</div>
+<p class="date" id="today"></p>
+
+<section class="card" id="cRemain" aria-labelledby="t1" hidden>
+  <p class="lab" id="t1">남은 수업</p>
+  <div class="big"><span class="num" id="rLeft"></span><span class="unit">회 남았어요</span></div>
+  <div class="bar" role="img" id="rBar"><i id="rFill"></i></div>
+  <div class="barlab"><span id="rUsed"></span><span id="rTotal"></span></div>
+</section>
+
+<section class="card next" id="cNext" aria-labelledby="t2">
+  <p class="lab" id="t2">다음 수업</p>
+  <div id="nBody">
+    <div class="chiprow"><span class="chip" id="nChip"></span><span class="warn">* 변경은 하루 전까지 말씀해 주세요</span></div>
+    <p class="when" id="nWhen"></p>
+    <p class="time" id="nTime"></p>
+    <p class="who" id="nWho"></p>
+  </div>
+  <p class="who" id="nNone" hidden>예정된 수업이 없어요</p>
+  <button class="ask" id="askBtn" aria-haspopup="dialog">시간을 바꾸고 싶으세요? <span>안내 보기 ›</span></button>
+</section>
+
+<section class="card" id="cHw" aria-labelledby="t3" hidden>
+  <p class="lab" id="t3">지난 수업 과제</p>
+  <p class="hw-title" id="hwTitle"></p>
+  <ul class="hw" id="hwList"></ul>
+</section>
+
+<details class="card" id="cUp" hidden>
+  <summary>앞으로의 수업 일정 보기</summary>
+  <ul class="sch" id="upList"></ul>
+</details>
+
+<p class="help"><b>시간을 바꾸고 싶으세요?</b>평소처럼 선생님께 문자로 말씀해 주세요.</p>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="popT">
+  <div class="pop">
+    <h2 id="popT">시간을 바꾸고 싶으세요?</h2>
+    <p><b>하루 전까지</b> 선생님께 문자 주세요.</p>
+    <p class="small">(늦어도 수업 12시간 전까지)</p>
+    <p>당일 변경은 수업 1회로 처리되니 양해 부탁드려요.</p>
+    <button class="okb" id="okBtn">확인했어요</button>
+  </div>
+</div>
+</main>
+<script src="config.js"></script>
+<script src="sign-core.js"></script>
+<script>
+(function(){
+'use strict';
+var CFG=window.WLP_CFG,SG=WLP_SIGN,$=function(i){return document.getElementById(i)};
+var token=SG.tokenFrom(location.hash),root=document.documentElement,KEY='wlp-member-fs',steps=[0.9,1,1.15,1.3],fi=1,data=null;
+function lsGet(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return {}}}
+function lsSet(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch(e){}}
+var st=lsGet();if(typeof st.fs==='number')fi=Math.max(0,Math.min(3,st.fs));
+function applyFs(){root.style.setProperty('--fs',steps[fi]);st.fs=fi;lsSet(st)}
+$('fsUp').onclick=function(){if(fi<3){fi++;applyFs()}};$('fsDown').onclick=function(){if(fi>0){fi--;applyFs()}};applyFs();
+function notFound(){$('main').hidden=true;$('nf').hidden=false}
+function rpc(fn,args){
+  var h={'Content-Type':'application/json',apikey:CFG.SB_KEY};if(/^eyJ/.test(CFG.SB_KEY))h.Authorization='Bearer '+CFG.SB_KEY;
+  return fetch(CFG.SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(args),cache:'no-store',referrerPolicy:'no-referrer'}).then(function(r){if(!r.ok)throw new Error('x');return r.json()});
+}
+var DEMO_TOKEN='demo-token-demo-token-demo';
+function demoData(){var t=new Date(Date.now()+9*36e5),d=function(n){var x=new Date(t.getTime()+n*864e5);return x.toISOString().slice(0,10)};
+  return {name:'김영희',today:d(0),remain:{left:12,total:30,used:18},next:{day:d(4),start_min:1140},trainer:'박OO',upcoming:[4,6,11,13,18].map(function(n){return {day:d(n),start_min:1140}}),homework:{id:'h1',day:d(-1),items:[{text:'계단 오르내리기 하루 10분',done:false},{text:'의자에 앉았다 일어나기 10번씩 3번 (일주일에 3일)',done:true},{text:'물 하루 6잔 마시기',done:false}]}}}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function show(d){
+  data=d;$('nf').hidden=true;$('main').hidden=false;
+  $('hello').textContent=d.name+' 회원님';
+  var t=new Date(d.today+'T00:00:00Z');$('today').textContent='오늘은 '+(t.getUTCMonth()+1)+'월 '+t.getUTCDate()+'일 '+SG.dowLong(d.today)+'입니다';
+  var r=d.remain||{};
+  if(r.left!=null){$('cRemain').hidden=false;$('rLeft').textContent=r.left;var pct=r.total?Math.round(r.used/r.total*100):0;$('rFill').style.width=pct+'%';
+    $('rBar').setAttribute('aria-label','전체 '+r.total+'회 중 '+r.used+'회 진행');$('rUsed').textContent='진행 '+r.used+'회';$('rTotal').textContent='전체 '+r.total+'회'}
+  var n=d.next;
+  if(n){var k=SG.daysUntil(n.day,d.today);$('nChip').textContent=k<=0?'오늘':k===1?'내일':k+'일 후';$('nWhen').textContent=SG.dayLabel(n.day).replace(/ \((.)\)/,' ($1요일)');
+    $('nTime').textContent=SG.timeLabel(n.start_min);$('nWho').textContent=d.trainer?'담당 · '+d.trainer+' 선생님':'';$('nWho').hidden=!d.trainer;$('nBody').hidden=false;$('nNone').hidden=true}
+  else{$('nBody').hidden=true;$('nNone').hidden=false}
+  var hw=d.homework;$('cHw').hidden=!(hw&&hw.items&&hw.items.length);
+  if(!$('cHw').hidden){$('hwTitle').textContent=(hw.day?SG.dayLabel(hw.day)+' 수업 · ':'')+'하고 나면 눌러 보세요';var ul=$('hwList');ul.textContent='';
+    hw.items.forEach(function(it,i){var li=el('li'),lb=el('label'),cb=el('input');cb.type='checkbox';cb.checked=!!it.done;
+      cb.onchange=function(){var v=cb.checked;it.done=v;rpc('wlp_member_hw_check',{p_token:token,p_hw:hw.id,p_idx:i,p_done:v}).then(function(ok){if(ok!==true){cb.checked=!v;it.done=!v}},function(){cb.checked=!v;it.done=!v})};
+      lb.appendChild(cb);lb.appendChild(el('span',null,it.text));li.appendChild(lb);ul.appendChild(li)})}
+  var up=d.upcoming||[];$('cUp').hidden=!up.length;var ul2=$('upList');ul2.textContent='';
+  up.forEach(function(u){var li=el('li');li.appendChild(el('b',null,SG.dayLabel(u.day)));li.appendChild(el('span',null,SG.timeLabel(u.start_min)));ul2.appendChild(li)});
+}
+var ov=$('ov'),ask=$('askBtn'),ok=$('okBtn');
+function openPop(){ov.classList.add('on');ok.focus()}function closePop(){ov.classList.remove('on');ask.focus()}
+ask.onclick=openPop;ok.onclick=closePop;ov.addEventListener('click',function(e){if(e.target===ov)closePop()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&ov.classList.contains('on'))closePop()});
+if(!token)return notFound();
+if(token===DEMO_TOKEN&&CFG.DEMO)return show(demoData());
+rpc('wlp_member_view',{p_token:token}).then(function(d){if(!d)return notFound();show(d)},notFound);   // 틀림·폐기·오류 모두 같은 화면
+})();
+</script>
+</body>
+</html>
