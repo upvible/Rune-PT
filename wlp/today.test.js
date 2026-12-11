@@ -1,0 +1,16 @@
+const T = require('./today.js'); let f = 0; const ok = (n, c) => { if (!c) { f++; console.log('실패', n) } else console.log('통과', n) };
+global.WLP_EX = { chest0: { part: 'chest', name: '벤치' }, leg0: { part: 'leg', name: '스쿼트' }, leg1: { part: 'leg', name: '레그프레스' }, core0: { part: 'core', name: '플랭크' } };
+const T2 = (delete require.cache[require.resolve('./today.js')], require('./today.js'));
+ok('부위 다수결 하체', T2.tdTag([{ id: 'leg0' }, { id: 'leg1' }, { id: 'chest0' }]) === '하체');
+ok('같으면 먼저 담은 쪽', T2.tdTag([{ id: 'chest0' }, { id: 'leg0' }]) === '상체');
+ok('빈 칸은 빈 문자열', T2.tdTag([null, {}]) === '');
+ok('도전 나누기', JSON.stringify(T2.tdSplit('스쿼트 / 60kg 8회')) === '{"ex":"스쿼트","goal":"60kg 8회"}');
+ok('구분자 없으면 사항만', T2.tdSplit('코어 단단히').goal === '코어 단단히');
+ok('합치기', T2.tdJoin('스쿼트', '60kg') === '스쿼트 / 60kg' && T2.tdJoin('', '60kg') === '60kg');
+const h = [{ day: '2026-12-01', slots: [{ id: 'leg0', sets: [{ w: 60, r: 8, done: true }, { w: 70, r: 5, done: true }, { w: 90, r: 3, done: false }] }] }, { day: '2026-12-08', slots: [{ id: 'chest0', sets: [{ w: 40, r: 10, done: true }] }] }];
+const b = T2.tdBest(h);
+ok('최고 무게(완료 세트만)', b.bw.w === 70 && b.bw.r === 5);
+ok('최고 볼륨', b.bv.v === 830 && b.bv.day === '2026-12-01');
+ok('빠른 입력용 최고 세트', T2.tdLastTop(h[0]).w === 70);
+ok('기록 없음', T2.tdBest([]).bw === null);
+console.log(f ? '실패 ' + f : '모두 통과'); process.exit(f ? 1 : 0);

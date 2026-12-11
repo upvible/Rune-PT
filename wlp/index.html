@@ -26,6 +26,7 @@
 <script src="./freeui.js"></script>
 <script src="./highlight.js"></script>
 <script src="./people.js"></script>
+<script src="./today.js"></script>
 <script src="./pass-import.js"></script>
 <script src="./terms.js"></script>
 <script src="./stats.js"></script>
@@ -608,11 +609,12 @@ async function loadDetail(id){
 function vTrainer(){
   const t=S.tr;
   const head=`<div class="tbar"><div class="row" style="justify-content:space-between"><b style="font-size:15px">WLP 관리 · ${esc(S.staffName||'')} ${esc(S.title||'')}</b><span class="row" style="gap:12px"><button class="link" style="color:#E8E1D6" data-a="toMap">여정 지도 ▸</button><button class="link" style="color:#B9AE9F" data-a="logout">로그아웃</button></span></div>
-  <div class="tabs"><button class="tab${t.tab==='ot'?' on':''}" data-a="trTab" data-v="ot">OT 배정${S.newCases?' '+S.newCases:''}</button><button class="tab${t.tab==='members'?' on':''}" data-a="trTab" data-v="members">회원</button><button class="tab${t.tab==='sched'?' on':''}" data-a="trTab" data-v="sched">스케줄</button><button class="tab${t.tab==='codes'?' on':''}" data-a="trTab" data-v="codes">OT/PT 마법사</button></div></div>`;
+  <div class="tabs"><button class="tab${t.tab==='today'?' on':''}" data-a="trTab" data-v="today">오늘 수업</button><button class="tab${t.tab==='ot'?' on':''}" data-a="trTab" data-v="ot">OT 배정${S.newCases?' '+S.newCases:''}</button><button class="tab${t.tab==='members'?' on':''}" data-a="trTab" data-v="members">회원</button><button class="tab${t.tab==='sched'?' on':''}" data-a="trTab" data-v="sched">스케줄</button><button class="tab${t.tab==='codes'?' on':''}" data-a="trTab" data-v="codes">OT/PT 마법사</button></div></div>`;
   const wb='flex:1 1 220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;text-align:center;line-height:1.35;padding:10px 12px;min-height:88px',gd='font-size:13px;font-weight:400;opacity:.8',tg='font-size:13px;font-weight:700';
   const links=`<div class="row" style="flex-wrap:wrap"><a class="btn" style="${wb};background:var(--ok)" href="./pre.html"><span>OT 마법사 · 가입 코드</span><span style="${gd}">회원의 운동이 처음이라면?</span><span style="${tg}">[센터 신규 회원은 여기로]</span></a><a class="btn ghost" style="${wb}" href="./ptwizard.html"><span>피티 마법사</span><span style="${gd}">피티 회원의 운동을 점검하려면?</span></a></div><div class="row"><a class="btn ghost" style="${wb}" href="./reot.html"><span>리오티 마법사</span><span style="${gd}">운동은 계속 혼자 했지만 점검하려면?</span><span style="${tg}">[센터 재등록 회원은 여기로]</span></a></div>${S.role==='center'||!LEGACY?'<a class="btn ghost" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="./center.html">센터 화면</a>':''}`;
   if(t.err)return head+`<div class="wrap"><div class="card"><p class="sub">${esc(t.err)}</p></div>${links}</div>`;
   if(!t.list)return head+`<div class="wrap"><p class="sub">불러오는 중…</p></div>`;
+  if(t.tab==='today')return head+vToday();
   if(t.tab==='codes')return head+(t.dx?vDx():vDxList(links));
   if(t.tab==='ot')return head+vTrOt()+(t.win?winPop(t.win):'');
   if(t.tab==='sched')return head+(S.ls&&S.ls.sid?vLesson():vTrSched());
@@ -880,7 +882,7 @@ document.addEventListener('click',async e=>{
     saveLife:()=>{const t=val('lf').trim();if(t)addFb({kind:'life',data:{text:t}})},
     saveQgoal:()=>{const t=val('qg').trim();if(t)addFb({kind:'qgoal',data:{text:t}})},
     saveRetro:()=>addFb({kind:'retro',data:{good:val('r1'),learn:val('r2'),next:val('r3')}}),
-    trTab:()=>{S.tr.tab=v;S.tr.sel=null;S.tr.openCase=null;S.tr.dx=null;render()},
+    trTab:()=>{if(v==='today'&&S.td)S.td.loaded=false;S.tr.tab=v;S.tr.sel=null;S.tr.openCase=null;S.tr.dx=null;render()},
     dxF:()=>{S.tr.dxf=v;render()},
     dxOpen:()=>openDx(+v),
     dxBack:()=>{S.tr.dx=null;render()},
@@ -954,6 +956,7 @@ document.addEventListener('click',async e=>{
   if(A[a]){e.preventDefault();await A[a]()}
   else if(typeof RA!=='undefined'&&RA[a]){e.preventDefault();await RA[a](b,v)}
   else if(typeof SCH_A!=='undefined'&&SCH_A[a]){e.preventDefault();await SCH_A[a](b,v)}
+  else if(typeof TD_A!=='undefined'&&TD_A[a]){e.preventDefault();await TD_A[a](b,v)}
   else if(typeof LS_A!=='undefined'&&LS_A[a]){e.preventDefault();await LS_A[a](b,v)}
   else if(typeof PP_A!=='undefined'&&PP_A[a]){e.preventDefault();await PP_A[a](b,v)}
   else if(typeof ST_A!=='undefined'&&ST_A[a]){e.preventDefault();await ST_A[a](b,v)}
