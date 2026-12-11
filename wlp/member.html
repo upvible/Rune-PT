@@ -172,6 +172,7 @@ var ov=$('ov'),ask=$('askBtn'),ok=$('okBtn');
 function openPop(){ov.classList.add('on');ok.focus()}function closePop(){ov.classList.remove('on');ask.focus()}
 ask.onclick=openPop;ok.onclick=closePop;ov.addEventListener('click',function(e){if(e.target===ov)closePop()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&ov.classList.contains('on'))closePop()});
+window.addEventListener('hashchange',function(){location.reload()});   // 주소의 토큰이 바뀌면 이전 회원 화면이 남지 않게
 if(!token)return notFound();
 if(token===DEMO_TOKEN&&CFG.DEMO)return show(demoData());
 rpc('wlp_member_view',{p_token:token}).then(function(d){if(!d)return notFound();show(d)},notFound);   // 틀림·폐기·오류 모두 같은 화면
