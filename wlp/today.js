@@ -10,6 +10,7 @@ const TD_IC = {
   hist: '<svg class="tdi" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>',
   target: '<svg class="tdi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
   check: '<svg class="tdi" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+  link: '<svg class="tdi" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
   warn: '<svg class="tdi" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>'
 };
 const { tdTag, tdSplit, tdJoin, tdBest, tdLastTop, tdHm, tdPerson } = window.WLP_TODAY;   // 순수 계산은 today-core.js
@@ -53,7 +54,7 @@ function vToday() {
     const p = tdPerson(it, o.people, o.les), done = it.status === '완료', isPT = it.kind === 'PT';
     const kind = isPT ? 'PT' : /OT/.test(it.kind) ? 'OT' : '서비스', left = p && p.pass_left != null && isPT ? ` · 잔여 ${p.pass_left}회` : '';
     const chip = it.status === '노쇼' ? '<span class="tdchip" style="background:#b4441c;color:#fff">노쇼</span>' : it.status === '취소' ? '<span class="tdchip" style="background:#b4441c;color:#fff">취소</span>' : done ? `<span class="tdchip" style="background:#1F6F5C;color:#fff">${TD_IC.check}완료</span>` : '';
-    const btns = !p ? '<span class="sub">회원 카드를 연결해 주세요</span>' :
+    const btns = !p ? `<button class="tdb ye" data-a="tdLink" data-v="${it.id}">${TD_IC.link}회원 연결</button>` :
       `<button class="tdb ye" data-a="tdPop" data-v="hw:${it.id}">${TD_IC.hist}지난과제</button>` +
       (isPT && !done ? `<button class="tdb bl" data-a="tdPop" data-v="ch:${it.id}">${TD_IC.target}오늘 도전</button><button class="tdb gr" data-a="tdDone" data-v="${it.id}">${TD_IC.check}수업 완료</button>` : '');
     return `<div class="card" style="gap:10px${done ? ';opacity:.75' : ''}"><div class="row" style="justify-content:space-between;gap:8px"><span><b style="font-size:17px">${tdHm(it.start_min)}</b> <b style="font-size:17px">${tdEsc(it.member_name || '')}</b></span>${chip}</div>
@@ -67,7 +68,14 @@ function tdSheet() {
   let body = '';
   if (p.loading) body = '<p class="sub">불러오는 중…</p>';
   else if (p.err) body = `<p class="sub">${tdEsc(p.err)}</p>`;
-  else if (p.kind === 'hw') {
+  else if (p.kind === 'link') {
+    const nm = String(p.it.member_name || '').replace(/\s+/g, ''), score = x => { const n = x.name.replace(/\s+/g, ''); return n === nm ? 0 : (nm && (n.includes(nm) || nm.includes(n))) ? 1 : nm && n.slice(-nm.length) === nm ? 1 : 2 };
+    const list = o.people.filter(x => !x.merged_into).slice().sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name, 'ko'));
+    body = `<h2 class="tdh">회원 연결 · ${tdEsc(p.it.member_name || '')}</h2>
+      <input id="tdQ" type="text" placeholder="회원 이름 검색" autocomplete="off" oninput="TD_A.tdQ(this.value)" style="margin:4px 0 8px">
+      <div id="tdLinkList">${list.map(x => `<div class="row" data-nm="${tdEsc(x.name)}" style="justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid rgba(127,127,127,.2)"><span style="min-width:0"><b>${tdEsc(x.name)}</b>${x.temp ? ' <span class="sub">임시</span>' : ''}${x.pass_left != null && x.kind !== 'OT' ? ` <span class="sub">잔여 ${x.pass_left}회</span>` : ''}</span><button class="tdb bl" style="min-height:44px;flex:none" data-a="tdLinkTo" data-v="${tdEsc(x.id)}">연결</button></div>`).join('') || '<p class="sub">담당 회원이 없어요</p>'}</div>
+      <div class="row" style="gap:8px;margin-top:12px"><button class="btn" style="flex:1" data-a="tdClose">닫기</button><button class="btn pri" style="flex:2" data-a="tdLinkNew">새 회원 카드 만들기</button></div>`;
+  } else if (p.kind === 'hw') {
     const h = p.hist, last = h[0], ladder = last ? tdLadder(last) : '';
     body = `<h2 class="tdh">지난과제 · ${tdEsc(p.person.name)}</h2>` +
       (last ? `<div class="tdhw">${tdEsc(last.hw || '').split('\n').filter(Boolean).map(x => `<div>${tdEsc(x)}</div>`).join('') || '<span class="sub">적힌 과제가 없어요</span>'}</div>` : '<p class="sub">지난 수업 기록이 없어요</p>') +
@@ -105,6 +113,36 @@ const TD_CSS = `<style>.tdi{width:16px;height:16px;fill:none;stroke:currentColor
 
 /* ---------- 동작 ---------- */
 const TD_A = {
+  tdLink: (b, v) => { const o = TD(), it = o.items.find(x => String(x.id) === String(v)); if (!it) return; o.pop = { kind: 'link', it }; render() },
+  tdQ: v => {   // 글자를 칠 때 목록만 걸러요 (다시 그리지 않아서 입력이 끊기지 않아요)
+    const q = String(v || '').replace(/\s+/g, '');
+    document.querySelectorAll('#tdLinkList [data-nm]').forEach(r => { r.style.display = !q || r.dataset.nm.replace(/\s+/g, '').includes(q) ? '' : 'none' });
+  },
+  tdLinkTo: async (b, v) => {   // 이 수업을 고른 회원 카드에 연결 (수업일지 칸에 회원만 이어 둬요 · 오늘 도전 저장과 같은 함수)
+    const o = TD(), p = o.pop; if (!p || p.kind !== 'link') return;
+    const person = o.people.find(x => x.id === v); if (!person) return;
+    if (!DEMO && sb) {
+      const r = await sb.rpc('wlp_lesson_goal_set', { p_schedule: p.it.id, p_person: person.id, p_goal: null });
+      if (r.error) { toast(/function .*wlp_lesson_goal_set|schema cache/i.test(r.error.message) ? '서버 설정(SQL 17)을 먼저 실행해 주세요' : '연결하지 못했어요: ' + r.error.message.slice(0, 50)); return }
+    }
+    o.les[p.it.id] = Object.assign(o.les[p.it.id] || { schedule_id: p.it.id }, { person_id: person.id });
+    o.pop = null; toast(person.name + ' 회원에 연결했어요'); render();
+  },
+  tdLinkNew: async () => {   // 일정 이름 그대로 정식 이름 PT 회원 카드를 만들고 연결
+    const o = TD(), p = o.pop; if (!p || p.kind !== 'link') return;
+    const name = String(p.it.member_name || '').trim(); if (!name) { toast('일정에 이름이 없어요'); return }
+    if (o.people.some(x => !x.merged_into && x.name === name && !x.temp) && !window.confirm(name + ' 정식 카드가 이미 있어요. 그래도 새로 만들까요?')) return;
+    const row = { name, kind: /OT/.test(p.it.kind) ? 'OT' : 'PT', temp: false, owner_id: schMe(), source: 'manual' };
+    let person;
+    if (DEMO || !sb) { person = Object.assign({ id: 'dp' + Date.now() }, row) }
+    else {
+      const r = await sb.from('wlp_people').insert(row).select('*').single();
+      if (r.error) { toast('카드를 만들지 못했어요: ' + r.error.message.slice(0, 40)); return }
+      person = r.data;
+    }
+    o.people.push(person);
+    await TD_A.tdLinkTo(null, person.id);
+  },
   tdPop: async (b, v) => {
     const [kind, id] = String(v).split(':'), o = TD(), it = o.items.find(x => String(x.id) === id); if (!it) return;
     const person = tdPerson(it, o.people, o.les); if (!person) { toast('회원 카드를 먼저 연결해 주세요'); return }
