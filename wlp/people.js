@@ -63,7 +63,8 @@ function ppExtra(p, s) {   // 잔여 막대 · 재등록 안내 칩 · 링크 �
   if (!WLP_MLIST.eligible(p)) return '';
   const l = ppLeft(p, s), b = WLP_MLIST.bar(l, p.pass_left), lk = WLP_MLIST.linkText((PP().links || {})[p.id]);
   const bar = b ? `<div style="height:6px;border-radius:99px;background:rgba(127,127,127,.2);margin:6px 0 2px" role="img" aria-label="잔여 ${l}회"><div style="width:${b.pct}%;height:100%;border-radius:99px;background:${b.warn ? '#b4441c' : '#1F6F5C'}"></div></div>` : '';
-  const chips = (b && b.warn ? `<span class="tag" style="background:#b4441c;color:#fff">${PP_IC.renew} 재등록 안내</span>` : '') + (lk ? ` <span class="tag" style="background:#F3F4F6;color:#6B6155">${PP_IC.link} ${lk}</span>` : '');
+  const quick = b ? '' : `<span role="button" tabindex="0" class="tag" style="background:#FDECC8;color:#7C3D06;min-height:32px;display:inline-flex;align-items:center;cursor:pointer" data-a="ppQuick" data-v="${lsEsc(p.id)}">잔여 입력</span>`;
+  const chips = quick + (b && b.warn ? `<span class="tag" style="background:#b4441c;color:#fff">${PP_IC.renew} 재등록 안내</span>` : '') + (lk ? ` <span class="tag" style="background:#F3F4F6;color:#6B6155">${PP_IC.link} ${lk}</span>` : '');
   return bar + (chips ? `<div style="margin-top:4px">${chips}</div>` : '');
 }
 async function ppLoadLessons(pid) {
@@ -154,6 +155,12 @@ document.addEventListener('change', async e => {
 
 /* ---------- 동작 ---------- */
 const PP_A = {
+  ppQuick: async (b, v) => {   // 목록에서 바로 잔여수업 입력 (상세 화면 입력과 같은 저장: 잔여 + 그때까지 완료한 수업 수)
+    const pp = PP(), p = LS().people.find(x => x.id === v); if (!p) return;
+    const t = window.prompt(p.name + ' 잔여수업 (회)', ''); if (t === null || String(t).trim() === '') return;
+    const n = Math.floor(+t); if (!isFinite(n) || n < 0) { toast('숫자로 넣어 주세요'); return }
+    await lsPersonSave(p, { pass_left: n, pass_n: (pp.stats[p.id] || {}).n || 0 }); toast('잔여수업 ' + n + '회로 저장했어요'); render();
+  },
   ppSort: (b, v) => { const pp = PP(); if (pp.sk === v) pp.dir = pp.dir === 'asc' ? 'desc' : 'asc'; else { pp.sk = v; pp.dir = v === 'last' ? 'desc' : 'asc' } render() },
   ppSub: (b, v) => { PP().sub = v; S.tr.sel = null; render() },
   ppSel: (b, v) => { const pp = PP(); pp.tab = 'log'; pp.mode = 'last4'; pp.progs = {}; pp.read = null; pp.sel = v; pp.lessons = null; pp.lessonsFor = null; pp.merge = null; pp.relink = null; render(); window.scrollTo(0, 0) },
