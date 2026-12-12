@@ -21,6 +21,7 @@ async function ppLoad(force) {
     await ppSyncNames();
     await ppLoadStats();
     pp.loaded = true;
+    ppLoadLinks();   // 링크 상태는 따로 불러와요 (실패해도 목록은 그대로)
   } catch (e) { toast('회원 리스트를 불러오지 못했어요: ' + String((e && e.message) || e).slice(0, 60)) }
   pp.loading = false; render();
 }
@@ -46,6 +47,24 @@ async function ppLoadStats() {
   const r = await sb.from('wlp_lessons').select('person_id,kind,status,day').order('day', { ascending: false }).limit(4000);
   if (r.error) throw r.error;
   (r.data || []).forEach(l => { const s = st[l.person_id] || (st[l.person_id] = { n: 0, last: null, ot: 0 }); if (l.status === '완료') { if (l.kind === 'OT') s.ot++; else s.n++; if (!s.last) s.last = l.day } });
+}
+/* 링크 상태: 정식 PT 회원마다 wlp_member_link_state 를 불러와요. SQL 16 이 없거나 실패하면 칩만 안 보여요 */
+async function ppLoadLinks() {
+  const pp = PP(); if (DEMO || !sb) { pp.links = {}; LS().people.filter(WLP_MLIST.eligible).forEach((p, i) => { pp.links[p.id] = i % 3 === 0 ? { active: false } : i % 3 === 1 ? { active: true } : { active: true, last_used_at: 'x' } }); render(); return }
+  const links = {}; let bad = false;
+  await Promise.all(LS().people.filter(WLP_MLIST.eligible).map(async p => { try { const r = await sb.rpc('wlp_member_link_state', { p_person: p.id }); if (r.error) bad = true; else links[p.id] = r.data } catch (e) { bad = true } }));
+  pp.links = bad && !Object.keys(links).length ? null : links; render();
+}
+const PP_IC = {
+  renew: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>',
+  link: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>'
+};
+function ppExtra(p, s) {   // 잔여 막대 · 재등록 안내 칩 · 링크 상태 칩 (정식 PT 회원만)
+  if (!WLP_MLIST.eligible(p)) return '';
+  const l = ppLeft(p, s), b = WLP_MLIST.bar(l, p.pass_left), lk = WLP_MLIST.linkText((PP().links || {})[p.id]);
+  const bar = b ? `<div style="height:6px;border-radius:99px;background:rgba(127,127,127,.2);margin:6px 0 2px" role="img" aria-label="잔여 ${l}회"><div style="width:${b.pct}%;height:100%;border-radius:99px;background:${b.warn ? '#b4441c' : '#1F6F5C'}"></div></div>` : '';
+  const chips = (b && b.warn ? `<span class="tag" style="background:#b4441c;color:#fff">${PP_IC.renew} 재등록 안내</span>` : '') + (lk ? ` <span class="tag" style="background:#F3F4F6;color:#6B6155">${PP_IC.link} ${lk}</span>` : '');
+  return bar + (chips ? `<div style="margin-top:4px">${chips}</div>` : '');
 }
 async function ppLoadLessons(pid) {
   const pp = PP(); pp.lessons = null;
@@ -89,7 +108,7 @@ function ppListHtml() {
     const s = st[p.id] || { n: 0, ot: 0, last: null }, js = ppJudged(p), us = ppUsual(p);
     return `<button class="mrow" style="min-height:64px" data-a="ppSel" data-v="${lsEsc(p.id)}"><span style="min-width:0"><b style="font-size:16px">${lsEsc(p.name)}</b>
       <span class="tag" style="background:${p.kind === 'OT' ? '#DBEAFE;color:#1D4ED8' : '#FDECC8;color:#7C3D06'}">${ppKind(p)}</span>${p.temp ? ' <span class="tag" style="background:#F3F4F6;color:#6B6155">임시</span>' : ''}${js ? ` <span class="tag" style="background:#1D4ED8;color:#fff">lv${js} ${LS_JNM[js]}</span>` : ''}
-      <br><span class="sub">수업 ${p.kind === 'OT' ? (s.ot || 0) + '/4' : s.n + '회'}${ppLeftTag(p, s)}${s.last ? ' · 마지막 ' + ppMD(s.last) : ''}${us ? ' · 평소 ' + us : ''}${p.phone ? ' · ' + lsEsc(p.phone) : ''}</span>${p.note ? `<br><span class="sub" style="color:var(--ac2)">${lsEsc(p.note).slice(0, 40)}</span>` : ''}</span><span class="sub">▸</span></button>`;
+      <br><span class="sub">수업 ${p.kind === 'OT' ? (s.ot || 0) + '/4' : s.n + '회'}${ppLeftTag(p, s)}${s.last ? ' · 마지막 ' + ppMD(s.last) : ''}${us ? ' · 평소 ' + us : ''}${p.phone ? ' · ' + lsEsc(p.phone) : ''}</span>${ppExtra(p, s)}${p.note ? `<br><span class="sub" style="color:var(--ac2)">${lsEsc(p.note).slice(0, 40)}</span>` : ''}</span><span class="sub">▸</span></button>`;
   }).join('');
 }
 function vPersonCard(p) {
