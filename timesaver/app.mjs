@@ -664,5 +664,5 @@ $('btn-renew').innerHTML = ic('calendar') + '재등록 예상';
 $('btn-exp-db').innerHTML = ic('download') + '기록 내보내기';
 $('btn-imp-db').innerHTML = ic('upload') + '기록 가져오기';
 $('droptxt').innerHTML = ic('upload') + '.ics 파일 선택 또는 끌어놓기';
-initStorage().catch(() => { syncState = { kind: 'error' }; drawStat(); }).finally(() => SCHD.openPanel());   // 메인 화면은 스케줄러부터
+initStorage().catch(() => { syncState = { kind: 'error' }; drawStat(); }).finally(() => { SCHD.openPanel(); if (sb && sbUid && syncState.kind === 'server') import('./home.mjs').then(m => m.initHome({ sb, uid: sbUid })).catch(() => {}); });   // 메인 화면은 스케줄러부터, 로그인했으면 오늘 수업이 위에
 window.__ts = { S, get DB() { return DB; } };

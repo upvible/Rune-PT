@@ -12,38 +12,7 @@ const TD_IC = {
   check: '<svg class="tdi" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
   warn: '<svg class="tdi" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>'
 };
-const TD_UP = { chest: '상체', back: '상체', shoulder: '상체', arm: '상체', leg: '하체', core: '코어', cardio: '유산소' };
-
-/* ---------- 순수 계산 (화면 없이 테스트 가능) ---------- */
-function tdTag(slots) {   // 담은 종목의 부위 다수결 → 상체/하체/코어/유산소. 같으면 먼저 담은 쪽
-  const c = {}, order = [];
-  (slots || []).forEach(x => { const e = x && x.id && typeof WLP_EX !== 'undefined' ? WLP_EX[x.id] : null; const t = e && TD_UP[e.part]; if (t) { if (!(t in c)) { c[t] = 0; order.push(t) } c[t]++ } });
-  return order.sort((a, b) => c[b] - c[a])[0] || '';
-}
-function tdSplit(t) { const s = String(t || ''), i = s.indexOf(' / '); return i < 0 ? { ex: '', goal: s.trim() } : { ex: s.slice(0, i).trim(), goal: s.slice(i + 3).trim() } }
-const tdJoin = (ex, goal) => [String(ex || '').trim(), String(goal || '').trim()].filter(Boolean).join(' / ');
-function tdBest(hist) {   // 세트 기록에서 최고 무게(kg×회) · 최고 볼륨(한 수업 합)
-  let bw = null, bv = null;
-  (hist || []).forEach(h => {
-    let vol = 0;
-    (h.slots || []).forEach(x => (x && x.sets || []).forEach(s => {
-      const w = Number(s.w), r = Number(s.r); if (!s.done || !(w > 0) || !(r > 0)) return;
-      vol += w * r; if (!bw || w > bw.w || (w === bw.w && r > bw.r)) bw = { w, r, name: (typeof WLP_EX !== 'undefined' && x.id && WLP_EX[x.id] ? WLP_EX[x.id].name : x.name) || '' };
-    }));
-    if (vol > 0 && (!bv || vol > bv.v)) bv = { v: Math.round(vol), day: h.day };
-  });
-  return { bw, bv };
-}
-function tdLastTop(h) {   // 그 수업 첫 종목의 가장 무거운 완료 세트 → 빠른 입력 버튼용
-  const x = (h.slots || []).find(s => s && s.id && (s.sets || []).some(t => t.done && t.w > 0 && t.r > 0)); if (!x) return null;
-  const t = x.sets.filter(s => s.done && s.w > 0 && s.r > 0).sort((a, b) => b.w - a.w || b.r - a.r)[0];
-  return { name: (typeof WLP_EX !== 'undefined' && WLP_EX[x.id] ? WLP_EX[x.id].name : x.name) || '', w: Number(t.w), r: Number(t.r) };
-}
-const tdHm = m => m == null ? '' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-function tdPerson(it, people, les) {
-  const l = les[it.id]; if (l && l.person_id) { const p = people.find(x => x.id === l.person_id); if (p) return p }
-  const m = people.filter(p => p.name === it.member_name); return m.find(p => !p.temp) || m[0] || null;
-}
+const { tdTag, tdSplit, tdJoin, tdBest, tdLastTop, tdHm, tdPerson } = window.WLP_TODAY;   // 순수 계산은 today-core.js
 
 /* ---------- 불러오기 ---------- */
 async function tdLoad() {
@@ -122,7 +91,7 @@ function tdSheet() {
   return `<div class="tdov" data-a="tdClose"></div><div class="tdsh" role="dialog" aria-modal="true">${body}${p.kind === 'hw' ? `<div class="row" style="margin-top:12px">${close}</div>` : ''}</div>`;
 }
 function tdLadder(l) {
-  const xs = (l.slots || []).filter(x => x && x.id).map(x => (typeof WLP_EX !== 'undefined' && WLP_EX[x.id] ? WLP_EX[x.id].name : x.name) || '');
+  const xs = (l.slots || []).filter(x => x && x.id).map(x => ((typeof WLP_EX !== 'undefined' && WLP_EX[x.id]) ? WLP_EX[x.id].name : x.name) || '');
   return xs.length ? xs.map((n, i) => `<div class="tdl"><i>${i + 1}</i><span>${tdEsc(n)}</span></div>`).join('') : '<span class="sub">담은 운동이 없어요</span>';
 }
 const TD_CSS = `<style>.tdi{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:4px}
@@ -175,4 +144,3 @@ const TD_A = {
     S.tr.tab = 'sched'; render(); await lsOpen(it.id);
   }
 };
-if (typeof module !== 'undefined') module.exports = { tdTag, tdSplit, tdJoin, tdBest, tdLastTop };

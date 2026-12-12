@@ -1,6 +1,6 @@
-const T = require('./today.js'); let f = 0; const ok = (n, c) => { if (!c) { f++; console.log('실패', n) } else console.log('통과', n) };
+const T = require('./today-core.js'); let f = 0; const ok = (n, c) => { if (!c) { f++; console.log('실패', n) } else console.log('통과', n) };
 global.WLP_EX = { chest0: { part: 'chest', name: '벤치' }, leg0: { part: 'leg', name: '스쿼트' }, leg1: { part: 'leg', name: '레그프레스' }, core0: { part: 'core', name: '플랭크' } };
-const T2 = (delete require.cache[require.resolve('./today.js')], require('./today.js'));
+const T2 = (delete require.cache[require.resolve('./today-core.js')], require('./today-core.js'));
 ok('부위 다수결 하체', T2.tdTag([{ id: 'leg0' }, { id: 'leg1' }, { id: 'chest0' }]) === '하체');
 ok('같으면 먼저 담은 쪽', T2.tdTag([{ id: 'chest0' }, { id: 'leg0' }]) === '상체');
 ok('빈 칸은 빈 문자열', T2.tdTag([null, {}]) === '');
