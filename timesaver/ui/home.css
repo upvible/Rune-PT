@@ -1,0 +1,18 @@
+/* 타임세이버 첫 화면(오늘 수업) · 하단 메뉴. 색은 style.css 의 변수를 그대로 써요 */
+.hm{position:fixed;inset:0 0 calc(64px + env(safe-area-inset-bottom)) 0;z-index:50;background:var(--bg);overflow-y:auto}
+.hm[hidden]{display:none}
+.hm-in{max-width:720px;margin:0 auto;padding:16px 16px 24px}
+.hm-head{margin-bottom:12px}.hm-d{color:var(--muted);font-size:14px}
+.hm .wrap{padding:0;max-width:none;gap:10px}
+.hm .card{margin:0}
+.hm .sub{color:var(--muted);font-size:14px;margin:0}
+.hm .row{display:flex;align-items:center}
+.hm .btn{min-height:44px}
+.hm input[type=text]{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.hm button{min-height:44px}
+.hnav{position:fixed;left:0;right:0;bottom:0;z-index:45;display:flex;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.hnav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:0;background:none;min-height:64px;padding:8px 4px;font-size:13px;font-weight:600;color:var(--muted)}
+.hnav button.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--ink)}
+.hmi{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hm-toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px}
+body.hm-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
