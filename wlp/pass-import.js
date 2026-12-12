@@ -1,7 +1,7 @@
 /* WLP 수업 현황 가져오기 (일회성): 엑셀(회원·진행일·마지막 회차·월말 정규·월말 서비스)을 붙여넣어 회원 카드를 갱신해요.
    정규 → 잔여수업(pass_left, 이후 완료분만큼 줄어요) · 서비스 → pass_svc(회색 괄호로만 표시) · 회차 → seq_base(서버 wlp-schema-14.sql 필요)
    붙여넣은 글은 이 기기 화면에서만 쓰고 저장소로 보내지 않아요. 빈 칸은 건드리지 않아요. 필요: people.js · lesson.js (lsPersonSave) · 서버 wlp-schema-14.sql */
-const PS = () => S.pass || (S.pass = { open: false, text: '', pre: null, msg: '', busy: false });
+const PS = () => S.pass || (S.pass = { open: false, text: '', pre: null, msg: '', busy: false, pick: {} });
 const PS_LAST = '2026-11-30';
 const psNorm = n => String(n || '').replace(/\s+/g, '').replace(/님$/, '');
 const psNum = v => { const m = String(v == null ? '' : v).trim().match(/^\d+/); return m ? +m[0] : null };
@@ -25,13 +25,17 @@ async function psDoneUntil() {
   (r.data || []).forEach(l => { o[l.person_id] = (o[l.person_id] || 0) + 1 });
   return o;
 }
-function psPlan(rows, done) {
+function psPlan(rows, done, pick) {
   const people = LS().people.filter(p => !p.merged_into), res = { ok: [], none: [], multi: [], skip: [] };
   rows.forEach(r => {
     if (r.no == null && r.reg == null && r.svc == null) { res.skip.push(r); return }
-    const hit = people.filter(p => psNorm(p.name) === psNorm(r.name));
+    let hit = people.filter(p => psNorm(p.name) === psNorm(r.name));
     if (!hit.length) { res.none.push(r); return }
-    if (hit.length > 1) { res.multi.push(r); return }
+    if (hit.length > 1) {   // 같은 이름이 둘 이상이면 선생님이 고른 카드만 써요
+      const chosen = hit.find(p => p.id === (pick || {})[psNorm(r.name)]);
+      if (!chosen) { res.multi.push(Object.assign({}, r, { cands: hit })); return }
+      hit = [chosen];
+    }
     const p = hit[0], c = done[p.id] || 0, warns = [], o = { r, p, left: null, n: null, svc: null, base: null, warns };
     if (r.reg != null) {
       o.left = r.reg; o.n = c;
@@ -64,20 +68,44 @@ function vPassPanel() {
   if (!psSchemaOk()) h += '<p class="sub" style="color:#B91C1C;margin-top:8px">서버에 wlp-schema-14.sql을 먼저 넣어 주세요</p>';
   if (ps.msg) h += `<p style="margin:8px 0 0;font-weight:700;color:#1F6F5C">${lsEsc(ps.msg)}</p>`;
   if (p) h += `<p style="margin:10px 0 2px;font-weight:700">갱신 ${p.ok.length} · 이름 없음 ${p.none.length} · 이름 중복 ${p.multi.length} · 빈 줄 ${p.skip.length}</p>${p.ok.map(psRow).join('')}` +
-    (p.none.length ? `<p class="sub" style="margin:10px 0 2px">앱에 없는 이름</p>${p.none.map(r => `<div style="padding:4px 0"><b>${lsEsc(r.name)}</b></div>`).join('')}` : '') +
-    (p.multi.length ? `<p class="sub" style="margin:10px 0 2px">같은 이름이 둘 이상</p>${p.multi.map(r => `<div style="padding:4px 0"><b>${lsEsc(r.name)}</b></div>`).join('')}` : '');
+    (p.none.length ? `<div class="row" style="justify-content:space-between;margin:10px 0 2px"><p class="sub" style="margin:0">앱에 없는 이름</p><button class="btn sm" style="min-height:44px" data-a="psMake" data-v="*"${ps.busy ? ' disabled' : ''}>모두 카드 만들기</button></div>${p.none.map(r => `<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0"><b>${lsEsc(r.name)}</b><button class="btn sm" style="min-height:44px" data-a="psMake" data-v="${lsEsc(r.name)}"${ps.busy ? ' disabled' : ''}>카드 만들기</button></div>`).join('')}` : '') +
+    (p.multi.length ? `<p class="sub" style="margin:10px 0 2px">같은 이름이 둘 이상</p>${p.multi.map(r => `<div style="padding:6px 0;border-top:1px solid var(--ln,#e5e0d6)"><b style="font-size:16px">${lsEsc(r.name)}</b>${(r.cands || []).map(psCand).join('')}</div>`).join('')}` : '');
   return `<div class="wrap">${h}</div></div>`;
 }
 function psRead() { const t = document.getElementById('pstext'); if (t) PS().text = t.value }
-async function psBuild() { const ps = PS(); ps.pre = psPlan(psParse(ps.text), await psDoneUntil()) }
+async function psBuild() { const ps = PS(); ps.pre = psPlan(psParse(ps.text), await psDoneUntil(), ps.pick || {}) }
+/* 앱에 없는 이름 → 정식 이름 PT 회원 카드를 새로 만들어요 (엑셀의 이름은 정식 이름이라 임시가 아니에요) */
+async function psMake(name) {
+  const row = { name: String(name).trim(), kind: 'PT', temp: false, owner_id: lsMe(), source: 'manual' }, o = LS();
+  if (DEMO || !sb) { row.id = 'dp' + Date.now() + Math.random().toString(36).slice(2, 5); row.usual_slots = {}; row.usual_dows = {}; o.people.push(row); return row }
+  const r = await sb.from('wlp_people').insert(row).select('*').single(); if (r.error) throw r.error;
+  o.people.push(r.data); return r.data;
+}
+function psCand(p) {
+  const s = PP().stats[p.id] || { n: 0, last: null };
+  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0"><span style="min-width:0"><b>${lsEsc(p.name)}</b>${p.temp ? ' <span class="tag" style="background:#F3F4F6;color:#6B6155">임시</span>' : ''}<br><span class="sub">수업 ${p.kind === 'OT' ? (s.ot || 0) + '/4' : s.n + '회'}${ppLeftTag(p, s)}${s.last ? ' · 마지막 ' + ppMD(s.last) : ''}${p.phone ? ' · ' + lsEsc(p.phone) : ''}</span></span><button class="btn sm" style="min-height:44px;flex:none" data-a="psPick" data-v="${lsEsc(psNorm(p.name))}|${lsEsc(p.id)}">이 카드에 적용</button></div>`;
+}
 
 const PASS_A = {
-  psOpen: () => { const ps = PS(); ps.open = true; ps.pre = null; ps.msg = ''; render() },
+  psOpen: () => { const ps = PS(); ps.open = true; ps.pre = null; ps.msg = ''; ps.pick = {}; render() },
   psClose: () => { PS().open = false; ppLoadStats().then(render); render() },
   psPre: async () => {
     const ps = PS(); psRead(); ps.msg = ''; ps.busy = true; render();
     try { await psBuild() } catch (e) { ps.msg = '미리보기를 만들지 못했어요' }
     ps.busy = false; render();
+  },
+  psMake: async (b, v) => {
+    const ps = PS(); psRead(); if (!ps.pre) return; ps.busy = true; render();
+    try {
+      const names = v === '*' ? ps.pre.none.map(r => r.name) : [v];
+      for (const n of names) await psMake(n);
+      await psBuild(); ps.msg = names.length + '명 카드를 만들었어요';
+    } catch (e) { ps.msg = '카드를 만들지 못했어요' + (e && e.message ? ' · ' + String(e.message).slice(0, 40) : '') }
+    ps.busy = false; render();
+  },
+  psPick: async (b, v) => {
+    const ps = PS(), [nm, id] = String(v).split('|'); psRead(); (ps.pick = ps.pick || {})[nm] = id;
+    ps.busy = true; render(); try { await psBuild() } catch (e) { ps.msg = '미리보기를 만들지 못했어요' } ps.busy = false; render();
   },
   psApply: async () => {
     const ps = PS(); psRead(); if (!psSchemaOk()) return;
