@@ -1,0 +1,10 @@
+const M = require('./member-list-core.js'); let f = 0; const ok = (n, c) => { if (!c) { f++; console.log('실패', n) } else console.log('통과', n) };
+ok('3회 이하 재등록', M.needRenew(3) && M.needRenew(0) && !M.needRenew(4) && !M.needRenew(null));
+ok('막대 비율', M.bar(6, 12).pct === 50 && !M.bar(6, 12).warn);
+ok('막대 경고', M.bar(2, 10).warn === true);
+ok('총합보다 잔여가 크면 100%', M.bar(15, 10).pct === 100);
+ok('잔여 없음은 막대 없음', M.bar(null, 10) === null);
+ok('0회', M.bar(0, 0).pct === 0);
+ok('링크 문구', M.linkText(null) === '' && M.linkText({ active: false }) === '링크 없음' && M.linkText({ active: true }) === '링크 보냄' && M.linkText({ active: true, last_used_at: 'x' }) === '링크 사용 중');
+ok('대상: 정식 PT만', M.eligible({ kind: 'PT', temp: false }) && !M.eligible({ kind: 'PT', temp: true }) && !M.eligible({ kind: 'OT', temp: false }));
+console.log(f ? '실패 ' + f : '모두 통과'); process.exit(f ? 1 : 0);
