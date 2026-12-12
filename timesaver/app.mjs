@@ -666,7 +666,7 @@ $('btn-imp-db').innerHTML = ic('upload') + '기록 가져오기';
 $('droptxt').innerHTML = ic('upload') + '.ics 파일 선택 또는 끌어놓기';
 initStorage().catch(() => { syncState = { kind: 'error' }; drawStat(); }).finally(() => {
   if (sb && sbUid && syncState.kind === 'server') {   // 오늘 수업 첫 화면 (실패하면 이유를 화면 아래에 보여 줘요)
-    import('./home.mjs?v=4').then(m => m.initHome({ sb, uid: sbUid })).catch(e => {
+    import('./home.mjs?v=5').then(m => m.initHome({ sb, uid: sbUid })).catch(e => {
       const d = document.createElement('div'); d.setAttribute('role', 'alert');
       d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#b3261e;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px';
       d.textContent = '오늘 수업 화면을 열지 못했어요: ' + String((e && e.message) || e).slice(0, 120); document.body.append(d);
