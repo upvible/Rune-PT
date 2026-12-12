@@ -22,7 +22,7 @@ export function initHome({ sb, uid }) {
     schMe: () => uid, schToday: kstToday, SC_: () => sc,
     esc: x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])),
     toast: t => { const e = document.getElementById('hm-toast'); e.textContent = t; e.hidden = false; clearTimeout(window.__hmT); window.__hmT = setTimeout(() => { e.hidden = true; }, 3200); },
-    lsOpen: async () => { window.location.href = '../wlp/sign.html'; }   // 수업 완료(서명) 연결 전까지는 서명 화면으로
+    lsOpen: async () => {}
   });
   const d = new Date(Date.now() + KST);
   const host = document.createElement('div');
@@ -34,6 +34,7 @@ export function initHome({ sb, uid }) {
   document.body.append(host, nav);
   document.body.classList.add('hm-on', 'hm-lock');   // 오늘 수업이 보이는 동안은 뒤의 페이지가 따로 스크롤되지 않게
 
+  TD_A.tdDone = (b, v) => window.WLP_COMPLETE.open(v);   // 수업 완료 = 과제 → 서명 (complete.js)
   const body = host.querySelector('#hm-body');
   window.render = () => { if (document.getElementById('hm-body')) body.innerHTML = window.vToday(); };
   window.render();
