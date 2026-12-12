@@ -32,7 +32,7 @@ export function initHome({ sb, uid }) {
   nav.id = 'hnav'; nav.className = 'hnav'; nav.setAttribute('aria-label', '메뉴');
   nav.innerHTML = TABS.map(([k, l], i) => '<button type="button" data-hm="' + k + '" class="' + (i === 0 ? 'on' : '') + '"' + (i === 0 ? ' aria-current="page"' : '') + '>' + IC[k] + '<span>' + l + '</span></button>').join('');
   document.body.append(host, nav);
-  document.body.classList.add('hm-on');
+  document.body.classList.add('hm-on', 'hm-lock');   // 오늘 수업이 보이는 동안은 뒤의 페이지가 따로 스크롤되지 않게
 
   const body = host.querySelector('#hm-body');
   window.render = () => { if (document.getElementById('hm-body')) body.innerHTML = window.vToday(); };
@@ -49,6 +49,7 @@ export function initHome({ sb, uid }) {
     if (k === 'members') { window.location.href = '../wlp/trainer/'; return; }
     nav.querySelectorAll('button').forEach(x => { const on = x === b; x.classList.toggle('on', on); if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
     host.hidden = k !== 'today';
+    document.body.classList.toggle('hm-lock', k === 'today');
     if (k === 'today') { if (window.S.td) window.S.td.loaded = false; window.render(); }
     else window.scrollTo(0, 0);
   });
