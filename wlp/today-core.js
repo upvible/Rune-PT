@@ -30,13 +30,15 @@ function tdLastTop(h) {   // 그 수업 첫 종목의 가장 무거운 완료 �
   return { name: (EX() && EX()[x.id] ? EX()[x.id].name : x.name) || '', w: Number(t.w), r: Number(t.r) };
 }
 const tdHm = m => m == null ? '' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+/* 수업 날 00:00 한국시간(= 전날 밤 12시) 전이면 true: 이때까지 바꾼 노쇼·취소는 차감하지 않아요 */
+function tdFree(day, nowMs) { return nowMs < new Date(String(day).slice(0, 10) + 'T00:00:00+09:00').getTime() }
 function tdPerson(it, people, les) {
   const l = les[it.id]; if (l && l.person_id) { const p = people.find(x => x.id === l.person_id); if (p) return p }
   const m = people.filter(p => p.name === it.member_name); return m.find(p => !p.temp) || m[0] || null;
 }
 
 
-  const api = { tdTag, tdSplit, tdJoin, tdBest, tdLastTop, tdHm, tdPerson, TD_UP };
+  const api = { tdTag, tdSplit, tdJoin, tdBest, tdLastTop, tdHm, tdPerson, tdFree, TD_UP };
   root.WLP_TODAY = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

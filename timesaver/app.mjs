@@ -18,7 +18,7 @@ let DB = emptyDB(), persist = { touch() {}, touchAll() {}, flush() {} }, server 
 const S = {
   wk: null, sel: null, raw: [], fileName: '', allDay: 0, warns: [], month: null, months: [], imp: null, nsInPT: true,
   src: 'ics', cellEv: [], cellOv: {}, tab: 'members', sensors: true, sim: null, calcBase: [], hideOT: false, ptOnly: false, setQ: '', open: new Set(), res: [], groups: [], clusters: [], calc: [], keepSel: {}, sq: '', sSel: null, sAll: false, sv: 'list', swk: null,
-  axF: new Set(['pt', 'unk']), rvOnly: false, uncOnly: true, gf: 'all', notice: null, preview: '',
+  cancels: {}, cancelsMonth: null, axF: new Set(['pt', 'unk']), rvOnly: false, uncOnly: true, gf: 'all', notice: null, preview: '',
 };
 
 /* ---------- 저장 ---------- */
@@ -67,7 +67,29 @@ async function initStorage() {
 
 /* ---------- 상태 계산 ---------- */
 const mergeOv = (base, mine) => { const o = Object.assign({}, base); Object.keys(mine || {}).forEach(id => { o[id] = Object.assign({}, base[id], mine[id]); }); return o; };
-function recalc() { S.calc = computeAll(S.res, DB.cfg.members, store(), { nsInPT: S.nsInPT, nsDefaultDed: dedDefault() }); }
+function recalc() { S.calc = computeAll(S.res, DB.cfg.members, store(), { nsInPT: S.nsInPT, nsDefaultDed: dedDefault(), cancels: S.cancels }); }
+/* 앱에서 취소로 바꾼 기록을 읽어 정산표의 잔여에 반영해요 (전날 밤 12시 전 변경은 차감 없음 · 보상은 서비스권 +1). 일정 제목만으로는 취소한 시각을 몰라서 서버 기록을 써요 */
+async function loadCancels() {
+  const mon = S.month; if (!sb || !sbUid || !mon || S.cancelsMonth === mon) return;
+  S.cancelsMonth = mon;
+  try {
+    const [rs, re] = monthRange(mon), d0 = new Date(rs).toISOString().slice(0, 10), d1 = new Date(re).toISOString().slice(0, 10);
+    const a = await sb.from('wlp_lessons').select('person_id,day,status_set_at,cancel_comp').eq('staff_id', sbUid).eq('kind', 'PT').eq('status', '취소').gte('day', d0).lt('day', d1);
+    if (a.error) { S.cancelsMonth = null; return; }
+    const out = {};
+    if (a.data && a.data.length) {
+      const b = await sb.from('wlp_people').select('id,name').in('id', [...new Set(a.data.map(x => x.person_id))]), nm = {};
+      ((b && b.data) || []).forEach(p => { nm[p.id] = p.name; });
+      a.data.forEach(l => {
+        const n = nm[l.person_id]; if (!n) return;
+        const free = l.status_set_at && new Date(l.status_set_at).getTime() < new Date(l.day + 'T00:00:00+09:00').getTime();   // 수업 날 00:00(한국) = 전날 밤 12시
+        if (free) return; const x = out[n] || (out[n] = { ded: 0, comp: 0 }); x.ded++; if (l.cancel_comp) x.comp++;
+      });
+    }
+    if (S.cancelsMonth !== mon || S.month !== mon) return;
+    S.cancels = out; recalc(); render();
+  } catch (e) { S.cancelsMonth = null; }
+}
 function recompute() {
   if (!S.month) return;
   const [rs, re] = monthRange(S.month), st = store();
@@ -78,7 +100,7 @@ function recompute() {
   S.res = A.res; S.sim = A.sim;
   S.groups = buildGroups(S.res);
   S.clusters = buildClusters(S.res, stV);
-  recalc();
+  recalc(); loadCancels();
   S.calcBase = S.sim ? computeAll(A.base, DB.cfg.members, st, { nsInPT: S.nsInPT, nsDefaultDed: dedDefault() }) : [];
   const names = new Set(DB.cfg.members);
   S.res.forEach(e => { if (e.member) names.add(e.member); }); Object.values(DB.alias).forEach(n => names.add(n));
@@ -666,7 +688,7 @@ $('btn-exp-db').innerHTML = ic('download') + '기록 내보내기';
 $('btn-imp-db').innerHTML = ic('upload') + '기록 가져오기';
 $('droptxt').innerHTML = ic('upload') + '.ics 파일 선택 또는 끌어놓기';
 function startHome() {   // 오늘 수업 첫 화면 (실패하면 이유를 화면 아래에 보여 줘요)
-  import('./home.mjs?v=7').then(m => m.initHome({ sb, uid: sbUid })).catch(e => {
+  import('./home.mjs?v=8').then(m => m.initHome({ sb, uid: sbUid })).catch(e => {
     const d = document.createElement('div'); d.setAttribute('role', 'alert');
     d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#b3261e;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px';
     d.textContent = '오늘 수업 화면을 열지 못했어요: ' + String((e && e.message) || e).slice(0, 120); document.body.append(d);

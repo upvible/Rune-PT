@@ -11,9 +11,10 @@ const TD_IC = {
   target: '<svg class="tdi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
   check: '<svg class="tdi" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
   link: '<svg class="tdi" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+  more: '<svg class="tdi" style="margin:0" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>',
   warn: '<svg class="tdi" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>'
 };
-const { tdTag, tdSplit, tdJoin, tdBest, tdLastTop, tdHm, tdPerson } = window.WLP_TODAY;   // 순수 계산은 today-core.js
+const { tdTag, tdSplit, tdJoin, tdBest, tdLastTop, tdHm, tdPerson, tdFree } = window.WLP_TODAY;   // 순수 계산은 today-core.js
 
 /* ---------- 불러오기 ---------- */
 async function tdLoad() {
@@ -37,7 +38,11 @@ async function tdLoad() {
       sb.from('wlp_people').select('id,name,kind,temp,merged_into,pass_left').eq('owner_id', me).is('merged_into', null).order('name'),
       sb.from('wlp_lessons').select('id,schedule_id,person_id,status,goal,hw,special,next_topic').eq('staff_id', me).eq('day', t)]);
     const bad = [a, b, c].find(x => x.error); if (bad) throw bad.error;
-    o.items = a.data || []; o.people = b.data || []; o.les = {}; (c.data || []).forEach(l => { o.les[l.schedule_id] = l }); o.loaded = true;
+    o.items = a.data || []; o.people = b.data || []; o.les = {}; (c.data || []).forEach(l => { o.les[l.schedule_id] = l });
+    o.remain = {};   // 카드의 잔여는 서버 계산(노쇼·취소 규칙 포함)을 써요. 못 읽으면 입력해 둔 값을 그대로 보여요
+    const ids = [...new Set(o.items.filter(i => i.kind === 'PT').map(i => { const p = tdPerson(i, o.people, o.les); return p && p.id }).filter(Boolean))];
+    await Promise.all(ids.map(async id => { try { const r = await sb.rpc('wlp_person_remain', { p_person: id }); if (!r.error && r.data && r.data.left != null) o.remain[id] = r.data.left } catch (e) { } }));
+    o.loaded = true;
   } catch (e) { o.err = String((e && e.message) || e).slice(0, 80); o.loaded = true }
   render();
 }
@@ -53,11 +58,12 @@ function vToday() {
   if (!o.loaded) { if (!o.busy) { o.busy = true; setTimeout(() => tdLoad().finally(() => { o.busy = false }), 0) } return '<div class="wrap"><p class="sub">불러오는 중…</p></div>' }
   const cards = o.items.map(it => {
     const p = tdPerson(it, o.people, o.les), done = it.status === '완료', isPT = it.kind === 'PT';
-    const kind = isPT ? 'PT' : /OT/.test(it.kind) ? 'OT' : '서비스', left = p && p.pass_left != null && isPT ? ` · 잔여 ${p.pass_left}회` : '';
+    const kind = isPT ? 'PT' : /OT/.test(it.kind) ? 'OT' : '서비스', rm = p && o.remain && o.remain[p.id] != null ? o.remain[p.id] : p && p.pass_left, left = rm != null && isPT ? ` · 잔여 ${rm}회` : '';
     const chip = it.status === '노쇼' ? '<span class="tdchip" style="background:#b4441c;color:#fff">노쇼</span>' : it.status === '취소' ? '<span class="tdchip" style="background:#b4441c;color:#fff">취소</span>' : done ? `<span class="tdchip" style="background:#1F6F5C;color:#fff">${TD_IC.check}완료</span>` : '';
-    const btns = !p ? `<button class="tdb ye" data-a="tdLink" data-v="${it.id}">${TD_IC.link}회원 연결</button>` :
+    const more = done ? '' : `<button class="tdb" data-a="tdMore" data-v="${it.id}" aria-label="더 보기">${TD_IC.more}</button>`;
+    const btns = (!p ? `<button class="tdb ye" data-a="tdLink" data-v="${it.id}">${TD_IC.link}회원 연결</button>` :
       `<button class="tdb ye" data-a="tdPop" data-v="hw:${it.id}">${TD_IC.hist}지난과제</button>` +
-      (isPT && !done ? `<button class="tdb bl" data-a="tdPop" data-v="ch:${it.id}">${TD_IC.target}오늘 도전</button><button class="tdb gr" data-a="tdDone" data-v="${it.id}">${TD_IC.check}수업 완료</button>` : '');
+      (isPT && it.status === '예정' ? `<button class="tdb bl" data-a="tdPop" data-v="ch:${it.id}">${TD_IC.target}오늘 도전</button><button class="tdb gr" data-a="tdDone" data-v="${it.id}">${TD_IC.check}수업 완료</button>` : '')) + more;
     return `<div class="card" style="gap:10px${done ? ';opacity:.75' : ''}"><div class="row" style="justify-content:space-between;gap:8px"><span><b style="font-size:17px">${tdHm(it.start_min)}</b> <b style="font-size:17px">${tdEsc(it.member_name || '')}</b></span>${chip}</div>
       <div class="sub">${kind}${p && p.temp ? ' · 임시 이름' : ''}${left}</div><div class="row" style="gap:8px;flex-wrap:wrap">${btns}</div></div>`;
   }).join('');
@@ -69,7 +75,15 @@ function tdSheet() {
   let body = '';
   if (p.loading) body = '<p class="sub">불러오는 중…</p>';
   else if (p.err) body = `<p class="sub">${tdEsc(p.err)}</p>`;
-  else if (p.kind === 'link') {
+  else if (p.kind === 'more') {
+    const st = p.it.status, nm = tdEsc(p.it.member_name || '');
+    body = `<h2 class="tdh">${tdHm(p.it.start_min)} ${nm}</h2>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+      ${st === '예정' ? `<button class="btn" style="min-height:52px" data-a="tdMark" data-v="노쇼">노쇼</button>
+      <div class="row" style="gap:8px"><button class="tdq${p.comp ? ' on' : ''}" style="min-height:52px;flex:1" data-a="tdComp" aria-pressed="${p.comp ? 'true' : 'false'}">보상 서비스권 +1</button><button class="btn" style="min-height:52px;flex:1" data-a="tdMark" data-v="취소">취소</button></div>`
+      : `<button class="btn" style="min-height:52px" data-a="tdMark" data-v="예정">예정으로 되돌리기</button>`}
+      <button class="btn" style="min-height:48px" data-a="tdClose">닫기</button></div>`;
+  } else if (p.kind === 'link') {
     const nm = String(p.it.member_name || '').replace(/\s+/g, ''), score = x => { const n = x.name.replace(/\s+/g, ''); return n === nm ? 0 : (nm && (n.includes(nm) || nm.includes(n))) ? 1 : nm && n.slice(-nm.length) === nm ? 1 : 2 };
     const list = o.people.filter(x => !x.merged_into).slice().sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name, 'ko'));
     body = `<h2 class="tdh">회원 연결 · ${tdEsc(p.it.member_name || '')}</h2>
@@ -106,7 +120,7 @@ function tdLadder(l) {
 const TD_CSS = `<style>.tdi{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:4px}
 .tdb{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid transparent;font-weight:700;font-size:14px;cursor:pointer}.tdb.ye{background:#FEF3C7;color:#92600A;border-color:#F3D98B}.tdb.bl{background:#DBEAFE;color:#1D4ED8;border-color:#B9D2F8}.tdb.gr{background:#1F6F5C;color:#fff}
 .tdchip{display:inline-flex;align-items:center;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700}
-.tdov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60}.tdsh{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--bg,#fff);color:inherit;z-index:61;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+.tdq.on{background:#1F6F5C;color:#fff;border-color:#1F6F5C}.tdov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60}.tdsh{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--bg,#fff);color:inherit;z-index:61;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25)}
 .tdh{font-size:18px;margin:0 0 8px}.tdbox{border-radius:12px;padding:12px;margin-top:10px}.tdbox.ye{background:#FEF9E7;color:#5B4A12}.tdbox.bl{background:#EAF2FE;color:#10306B;display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .tdhw div{padding:6px 0;border-bottom:1px solid rgba(0,0,0,.08);font-size:16px}.tdc{width:78px;min-height:64px;border-radius:14px;border:2px solid rgba(0,0,0,.15);background:transparent;color:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}.tdc b{font-size:20px}.tdc span{font-size:12px}.tdc.on{border-color:#1D4ED8;background:#DBEAFE;color:#1D4ED8}.tdc:disabled{opacity:.35;cursor:default}
 .tdq{min-height:40px;padding:0 10px;border-radius:99px;border:1px solid #B9D2F8;background:#fff;color:#1D4ED8;font-size:13px;font-weight:700;cursor:pointer}.tdwarn{margin-top:8px;color:#b4441c;font-weight:700;font-size:14px}
@@ -114,6 +128,22 @@ const TD_CSS = `<style>.tdi{width:16px;height:16px;fill:none;stroke:currentColor
 
 /* ---------- 동작 ---------- */
 const TD_A = {
+  tdMore: (b, v) => { const o = TD(), it = o.items.find(x => String(x.id) === String(v)); if (!it) return; o.pop = { kind: 'more', it, comp: true }; render() },   // 취소 보상은 켜 둔 채로 시작
+  tdComp: () => { const p = TD().pop; if (p && p.kind === 'more') { p.comp = !p.comp; render() } },
+  tdMark: async (b, v) => {   // 노쇼·취소로 바꾸기 / 예정으로 되돌리기 (서버 함수 wlp_lesson_mark, SQL 18)
+    const o = TD(), p = o.pop; if (!p || p.kind !== 'more') return;
+    const it = p.it, person = tdPerson(it, o.people, o.les), comp = v === '취소' && p.comp;
+    let left = null;
+    if (!DEMO && sb) {
+      const r = await sb.rpc('wlp_lesson_mark', { p_schedule: it.id, p_person: person ? person.id : null, p_status: v, p_comp: comp });
+      if (r.error) { toast(/wlp_lesson_mark|schema cache/i.test(r.error.message) ? '서버 설정(SQL 18)을 먼저 실행해 주세요' : '바꾸지 못했어요: ' + r.error.message.slice(0, 50)); return }
+      left = r.data && r.data.remain && r.data.remain.left;
+    }
+    it.status = v; o.pop = null;
+    const free = v !== '예정' && it.kind === 'PT' && tdFree(it.day, Date.now());
+    toast(v === '예정' ? '예정으로 되돌렸어요' : v + '로 바꿨어요' + (it.kind !== 'PT' ? '' : free ? ' · 전날 밤 12시 전이라 차감하지 않아요' : (left != null ? ' · 잔여 ' + left + '회' : '') + (comp ? ' · 서비스권 +1' : '')));
+    o.loaded = false; render();
+  },
   tdLink: (b, v) => { const o = TD(), it = o.items.find(x => String(x.id) === String(v)); if (!it) return; o.pop = { kind: 'link', it }; render() },
   tdQ: v => {   // 글자를 칠 때 목록만 걸러요 (다시 그리지 않아서 입력이 끊기지 않아요)
     const q = String(v || '').replace(/\s+/g, '');
