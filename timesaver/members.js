@@ -46,8 +46,9 @@
       <div class="mb-sub">${l == null ? '잔여 미입력' : '잔여 ' + l + '회'}${p.pass_svc ? ' · 서비스 ' + p.pass_svc + '회' : ''}${M.last[p.id] ? ' · 마지막 ' + md(M.last[p.id]) : ''}</div>`}
       <div class="mb-acts">${p.kind === 'OT' ? '' : `<button type="button" class="mb-b" data-m="pass" data-v="${E(p.id)}">${ic('pen')}잔여 입력</button>`}${WLP_MLIST.eligible(p) ? `<button type="button" class="mb-b" data-m="link" data-v="${E(p.id)}">${ic('link')}링크</button>` : ''}</div></div>`;
   }
+  const hasLeft = p => p.kind !== 'OT' && (left(p) || 0) > 0;
   function rowsHtml() {
-    const q = M.q.replace(/\s+/g, ''), list = M.people.filter(p => !q || p.name.replace(/\s+/g, '').includes(q));
+    const q = M.q.replace(/\s+/g, ''), list = M.people.filter(p => (!q || p.name.replace(/\s+/g, '').includes(q)) && (!M.pass || hasLeft(p)));
     return !M.loaded ? '<p class="sub">불러오는 중…</p>' : list.length ? list.map(row).join('') : `<div class="card"><p class="sub">${q ? '찾는 회원이 없어요' : '아직 회원이 없어요'}</p></div>`;
   }
   function draw() {
@@ -56,6 +57,7 @@
     M.el.innerHTML = `<div class="hm-in"><div class="hm-head"><h1>회원</h1></div>
       <div class="mb-tool"><label class="mb-q">${ic('search')}<input id="mb-q" type="text" placeholder="이름 검색" value="${E(M.q)}" autocomplete="off" aria-label="이름 검색"></label>
         <button type="button" class="mb-b pri" data-m="new">${ic('plus')}회원 등록</button></div>
+      <div class="mb-flt"><button type="button" class="mb-fb${M.pass ? '' : ' on'}" data-m="flt" data-v="all">전체 ${M.people.length}</button><button type="button" class="mb-fb${M.pass ? ' on' : ''}" data-m="flt" data-v="pass">수업권 있는 회원 ${M.people.filter(hasLeft).length}</button></div>
       ${M.err ? `<div class="card"><p class="sub">${E(M.err)}</p></div>` : ''}
       <div id="mb-rows">${rowsHtml()}</div>
       <a class="mb-more" href="../wlp/trainer/">${ic('ext')}수업 기록·합치기는 WLP에서</a></div>${sheet}`;
@@ -72,6 +74,7 @@
     return '';
   }
   const A = {
+    flt: v => { M.pass = v === 'pass'; draw() },
     x: () => { M.sheet = null; draw() },
     pass: (v) => { M.sheet = { kind: 'pass', id: v }; draw(); setTimeout(() => { const i = document.getElementById('mb-n'); i && i.focus() }, 30) },
     new: () => { M.sheet = { kind: 'new' }; draw(); setTimeout(() => { const i = document.getElementById('mb-nm'); i && i.focus() }, 30) },

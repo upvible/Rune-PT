@@ -84,3 +84,8 @@ body.hm-lock{overflow:hidden}
 .hl-in .hmi{width:40px;height:40px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .hl-in h1{margin:0}
 .hl-b{display:inline-flex;align-items:center;justify-content:center;min-width:180px;min-height:48px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:600;text-decoration:none}
+
+/* 회원 탭 필터 */
+.mb-flt{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+.mb-fb{min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.mb-fb.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}

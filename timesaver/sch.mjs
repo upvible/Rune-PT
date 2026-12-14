@@ -1,12 +1,12 @@
 // 스케줄러 화면: 월간·주간·일별 전환, 일정 수정, 룬PT·WLP 가져오기, 다른 선생님의 일일 스케줄(시간 블록만).
 // 저장은 lib/cellstore.mjs(브라우저/서버 어댑터)에 맡긴다. 이 파일은 화면과 이벤트만 다룬다.
 import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
-import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=15';
+import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=16';
 import { KINDS, STATUSES, CAT_CHIPS, catOf, catPatch, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
-import { decide, livePeople, hasPass } from './lib/people-match.mjs?v=15';
-import { HOURPX } from './ui/calendar.mjs?v=15';
+import { decide, livePeople, hasPass } from './lib/people-match.mjs?v=16';
+import { HOURPX } from './ui/calendar.mjs?v=16';
 import { HOLD_MS, SNAP_MIN, dropTarget, sameSpot, edgeScroll } from './lib/drag.mjs';
 import { normalizeFeedUrl } from './lib/feed.mjs';
 import { feedApi, runSync } from './lib/feedstore.mjs';
@@ -84,7 +84,13 @@ export function createScheduler(ctx) {
   /* ---------- 회원 확인 (가져온 일정 → 어느 회원인지) ---------- */
   async function loadPeople() {
     const s = getSb(); if (!s || SC.peopleBusy) return; SC.peopleBusy = true;
-    try { const r = await s.sb.from('wlp_people').select('*').eq('owner_id', s.uid); if (!r.error) SC.people = r.data || []; } catch (e) { /* 못 읽으면 카드를 띄우지 않아요 (모두 모르는 사람으로 묻지 않게) */ }
+    try {
+      const [r, l] = await Promise.all([s.sb.from('wlp_people').select('*').eq('owner_id', s.uid), s.sb.from('wlp_lessons').select('person_id,kind,status').eq('staff_id', s.uid).eq('status', '완료').limit(4000)]);
+      if (!r.error) {   // 남은 횟수 = 입력한 잔여 − (그 뒤로 완료한 수업 수). 입력한 숫자만 보면 이미 다 쓴 회원도 수업권이 있는 걸로 보여요
+        const done = {}; ((l && l.data) || []).forEach(x => { if (x.kind !== 'OT') done[x.person_id] = (done[x.person_id] || 0) + 1; });
+        SC.people = (r.data || []).map(p => Object.assign({}, p, { left: p.pass_left == null ? null : Math.max(p.pass_left - Math.max((done[p.id] || 0) - (p.pass_n || 0), 0), 0) }));
+      }
+    } catch (e) { /* 못 읽으면 카드를 띄우지 않아요 (모두 모르는 사람으로 묻지 않게) */ }
     SC.peopleBusy = false;
   }
   const pendRaw = () => {
@@ -105,11 +111,11 @@ export function createScheduler(ctx) {
     const L = pendRaw().filter(x => x.d.state !== 'auto'); if (!L.length) return '';
     const bt = (id, op, label) => '<button type="button" class="sm" data-sch="pend" data-id="' + esc(id) + '" data-op="' + esc(op) + '">' + label + '</button>';
     const all = livePeople(SC.people).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-    const opts = '<option value="">회원 직접 고르기</option>' + all.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + (hasPass(p) ? ' (잔여 ' + (Number(p.pass_left) || 0) + '회)' : '') + '</option>').join('');
+    const opts = '<option value="">회원 직접 고르기</option>' + all.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + (hasPass(p) ? ' (잔여 ' + (Number(p.left != null ? p.left : p.pass_left) || 0) + '회)' : '') + '</option>').join('');
     return '<div class="card pend"><div class="bar" style="margin-bottom:8px"><b>' + ic('alert', 14) + '확인이 필요한 일정</b><span class="badge c-warn">' + L.length + '</span></div>'
       + L.slice(0, 6).map(({ e, d }) => {
         const q = d.state === 'pick' || d.picks.length ? esc(d.name) + '님은 누구인가요?' : esc(d.name) + '님은 OT 회원인가요?';
-        const btns = d.state === 'pick' ? d.picks.map(p => bt(e.id, 'p:' + p.id, esc(p.name) + ' <span class="muted">잔여 ' + (Number(p.pass_left) || 0) + '회</span>')).join('')
+        const btns = d.state === 'pick' ? d.picks.map(p => bt(e.id, 'p:' + p.id, esc(p.name) + ' <span class="muted">잔여 ' + (Number(p.left != null ? p.left : p.pass_left) || 0) + '회</span>')).join('')
           : d.picks.map(p => bt(e.id, 'p:' + p.id, esc(p.name) + ' <span class="muted">수업권 없음</span>')).join('') + bt(e.id, 'ot', 'OT 회원');
         return '<div class="pend-i"><div><b>' + esc(e.day.slice(5).replace('-', '/') + ' ' + hmOf(e.startMin)) + '</b> <span class="muted">' + esc(e.title) + '</span></div><div class="pend-q">' + q + '</div>'
           + '<div class="bar" style="gap:6px">' + btns + '<select class="pend-sel" data-id="' + esc(e.id) + '" aria-label="회원 직접 고르기">' + opts + '</select>' + bt(e.id, 'no', '수업 아님') + '</div></div>';

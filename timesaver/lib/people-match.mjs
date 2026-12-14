@@ -5,7 +5,8 @@ import { findPerson, emptyCfg } from './classify.mjs';
 const CFG = emptyCfg();
 const sq = s => String(s || '').replace(/\s+/g, '');
 export const nameOf = title => { const p = findPerson(title || '', CFG); return p ? p.name : null; };
-export const hasPass = p => (Number(p.pass_left) || 0) > 0;
+// 남은 횟수: 화면에서 계산해 둔 left 가 있으면 그것, 없으면 입력해 둔 pass_left
+export const hasPass = p => (Number(p.left != null ? p.left : p.pass_left) || 0) > 0;
 export const livePeople = ps => (ps || []).filter(p => p && p.name && !p.merged_into && !p.ended && !p.temp);
 
 // 이름(두 글자면 성 뺀 이름, 세 글자 이상이면 같거나 포함)이 맞는 회원. 수업권 있는 사람이 먼저.
