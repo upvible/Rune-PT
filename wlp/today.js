@@ -22,7 +22,7 @@ async function tdLoad() {
   try {
     if (typeof schFeedRun === 'function' && !DEMO && sb) { const f = SC_().feed; if (f && f.info && !f.busy) schFeedRun('') }   // 연결된 캘린더가 있으면 최신으로
     if (!DEMO && sb && typeof wlpCatLoad === 'function') wlpCatLoad(sb).then(ch => { if (ch) render() });   // 커스텀 종목 이름
-    const t = schToday();
+    const t = o.day || schToday();   // 오늘 수업 화면에서 다른 날을 골랐으면 그날
     if (DEMO || !sb) {
       o.people = [{ id: 'd1', name: '김영희', kind: 'PT', temp: false, pass_left: 12 }, { id: 'd2', name: '이철수', kind: 'PT', temp: false, pass_left: 4 }];
       o.items = [{ id: 1, kind: 'PT', day: t, start_min: 420, member_name: '김영희', status: '예정' }, { id: 2, kind: 'PT', day: t, start_min: 540, member_name: '이철수', status: '완료' }, { id: 3, kind: 'OT1', day: t, start_min: 660, member_name: '박오티', status: '예정' }];
@@ -63,7 +63,7 @@ function vToday() {
     const more = done ? '' : `<button class="tdb" data-a="tdMore" data-v="${it.id}" aria-label="더 보기">${TD_IC.more}</button>`;
     const btns = (!p ? `<button class="tdb ye" data-a="tdLink" data-v="${it.id}">${TD_IC.link}회원 연결</button>` :
       `<button class="tdb ye" data-a="tdPop" data-v="hw:${it.id}">${TD_IC.hist}지난과제</button>` +
-      (isPT && it.status === '예정' ? `<button class="tdb bl" data-a="tdPop" data-v="ch:${it.id}">${TD_IC.target}오늘 도전</button><button class="tdb gr" data-a="tdDone" data-v="${it.id}">${TD_IC.check}수업 완료</button>` : '')) + more;
+      (isPT && it.status === '예정' ? `<button class="tdb bl" data-a="tdPop" data-v="ch:${it.id}">${TD_IC.target}오늘 도전</button>` + (String(it.day).slice(0, 10) <= schToday() ? `<button class="tdb gr" data-a="tdDone" data-v="${it.id}">${TD_IC.check}수업 완료</button>` : '') : '')) + more;
     return `<div class="card" style="gap:10px${done ? ';opacity:.75' : ''}"><div class="row" style="justify-content:space-between;gap:8px"><span><b style="font-size:17px">${tdHm(it.start_min)}</b> <b style="font-size:17px">${tdEsc(it.member_name || '')}</b></span>${chip}</div>
       <div class="sub">${kind}${p && p.temp ? ' · 임시 이름' : ''}${left}</div><div class="row" style="gap:8px;flex-wrap:wrap">${btns}</div></div>`;
   }).join('');

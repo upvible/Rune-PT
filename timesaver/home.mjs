@@ -12,6 +12,7 @@ const IC = {
 const TABS = [['today', '오늘 수업'], ['cal', '캘린더'], ['members', '회원'], ['stats', '내 실적']];
 const kstToday = () => new Date(Date.now() + KST).toISOString().slice(0, 10);
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+const addDay = (day, n) => new Date(new Date(day + 'T00:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
 
 export function initHome({ sb, uid }) {
   if (document.getElementById('hnav') || !sb || !uid) return;
@@ -27,7 +28,7 @@ export function initHome({ sb, uid }) {
   const d = new Date(Date.now() + KST);
   const host = document.createElement('div');
   host.id = 'home'; host.className = 'hm';
-  host.innerHTML = '<div class="hm-in"><div class="hm-head"><h1>오늘 수업</h1><div class="hm-d">' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + DOW[d.getUTCDay()] + '요일</div></div><div id="hm-body"></div></div><div id="hm-toast" class="hm-toast" role="status" hidden></div>';
+  host.innerHTML = '<div class="hm-in"><div class="hm-head"><div class="hm-hr"><h1 id="hm-t">오늘 수업</h1><div class="hm-dn"><button type="button" data-day="-1" aria-label="전날">' + SVG('<path d="m15 18-6-6 6-6"/>') + '</button><button type="button" data-day="0" class="hm-td">오늘</button><button type="button" data-day="1" aria-label="다음 날">' + SVG('<path d="m9 18 6-6-6-6"/>') + '</button></div></div><div class="hm-d" id="hm-dd">' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + DOW[d.getUTCDay()] + '요일</div></div><div id="hm-body"></div></div><div id="hm-toast" class="hm-toast" role="status" hidden></div>';
   const nav = document.createElement('nav');
   nav.id = 'hnav'; nav.className = 'hnav'; nav.setAttribute('aria-label', '메뉴');
   nav.innerHTML = TABS.map(([k, l], i) => '<button type="button" data-hm="' + k + '" class="' + (i === 0 ? 'on' : '') + '"' + (i === 0 ? ' aria-current="page"' : '') + '>' + IC[k] + '<span>' + l + '</span></button>').join('');
@@ -39,7 +40,18 @@ export function initHome({ sb, uid }) {
   const body = host.querySelector('#hm-body');
   window.render = () => { if (document.getElementById('hm-body')) body.innerHTML = window.vToday(); };
   window.render();
+  const shownDay = () => (TD().day || kstToday());
+  const setDay = day => {   // 오늘 수업 화면의 날짜 넘기기
+    const o = TD(), t = kstToday(); o.day = day === t ? null : day; o.loaded = false; o.pop = null;
+    const x = new Date(day + 'T00:00:00Z'), rel = day === t ? '오늘 ' : day === addDay(t, 1) ? '내일 ' : day === addDay(t, -1) ? '어제 ' : '';
+    host.querySelector('#hm-t').textContent = day === t ? '오늘 수업' : '수업';
+    host.querySelector('#hm-dd').textContent = rel + (x.getUTCMonth() + 1) + '월 ' + x.getUTCDate() + '일 ' + DOW[x.getUTCDay()] + '요일';
+    host.querySelector('.hm-td').classList.toggle('on', day === t);
+    window.render();
+  };
   host.addEventListener('click', async e => {
+    const dn = e.target.closest('[data-day]');
+    if (dn) { const s = Number(dn.dataset.day); setDay(s === 0 ? kstToday() : addDay(shownDay(), s)); return; }
     const b = e.target.closest('[data-a]'); if (!b) return;
     const acts = typeof TD_A !== 'undefined' ? TD_A : null, f = acts && acts[b.dataset.a]; if (!f) return;   // TD_A 는 today.js 의 const 라 window 에는 없어요
     e.preventDefault();
