@@ -370,8 +370,34 @@ function has(name) { try { return Function('return typeof ' + name)() === 'funct
     }
   }
 
+  /* ---------- 5. 마지막으로 보던 탭 기억: 휴대폰이 백그라운드 앱을 종료했다가 다시 열어도 그 탭으로 돌아가요 ---------- */
+  var LT_KEY = 'rl-last-tab', LT_OK = { member: ['home', 'today', 'cal', 'stat', 'me'], admin: ['acal', 'day', 'quest', 'mem', 'rec', 'cat'] };
+  function wrapLastTab() {
+    if (!has('render')) { warn('마지막 탭 기억: render 없음'); return; }
+    var prev = render, restored = false;
+    render = function () {
+      try {
+        var app = typeof SCR !== 'undefined' && SCR === 'app', mode = typeof S === 'object' && S.mode === 'admin' ? 'admin' : 'member';
+        if (app && !restored) {
+          restored = true;
+          var v = JSON.parse(localStorage.getItem(LT_KEY) || 'null');
+          if (v && v.mode === mode && LT_OK[mode].indexOf(v.tab) >= 0 && LT_OK[mode].indexOf(tab) >= 0 && tab !== v.tab && !(typeof ADM === 'object' && ADM.cur)) tab = v.tab;
+        }
+      } catch (e) { warn('마지막 탭 복원 실패', e); }
+      var out = prev.apply(this, arguments);
+      try {
+        if (typeof SCR !== 'undefined' && SCR === 'app' && restored) {
+          var m = S.mode === 'admin' ? 'admin' : 'member';
+          if (LT_OK[m].indexOf(tab) >= 0) localStorage.setItem(LT_KEY, JSON.stringify({ mode: m, tab: tab }));
+        }
+      } catch (e) { /* 저장소를 못 쓰면 기억만 건너뛰어요 */ }
+      return out;
+    };
+  }
+
   try { if (okA) wrapToday(); else warn('A/VIEWS/MU 없음: 오늘 조정 건너뜀'); } catch (e) { warn('오늘 조정 실패', e); }
   try { wrapPass(); } catch (e) { warn('수업 현황 가져오기 실패', e); }
+  try { wrapLastTab(); } catch (e) { warn('마지막 탭 기억 실패', e); }
   try { wrapRec(); } catch (e) { warn('기록 창 조정 실패', e); }
   try { wrapMenu(); } catch (e) { warn('⋯ 메뉴 조정 실패', e); }
   try { if (document.body) startTerms(); } catch (e) { warn('용어 조정 실패', e); }
