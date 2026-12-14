@@ -189,7 +189,10 @@ const TD_A = {
     render();
   },
   tdClose: () => { TD().pop = null; render() },
-  tdTog: (b, v) => { const p = TD().pop; if (p) { p[v] = !p[v]; render() } },
+  tdTog: (b, v) => {   // 펼친 상자가 팝업 아래쪽에 숨지 않게, 다시 그린 뒤 펼친 상자로 내려가요
+    const p = TD().pop; if (!p) return; p[v] = !p[v]; render();
+    if (p[v]) setTimeout(() => { const bx = document.querySelectorAll('.tdsh .tdbox'); const t = bx[bx.length - 1]; if (t && t.scrollIntoView) t.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, 30);
+  },
   tdSel: (b, v) => {
     const p = TD().pop; if (!p || !p.hist[v]) return; p.sel = Number(v);
     const t = tdSplit(p.hist[p.sel].next_topic); p.ex = t.ex; p.goal = t.goal; render();   // 고르면 입력 줄이 그 수업의 다음 도전으로 바뀌어요
