@@ -61,6 +61,8 @@ export function planSync(existing, items, from, to, opts) {
   const no = (opts && opts.no) || [];
   const byKey = new Map(); existing.filter(e => e.source === 'ics' && e.srcKey).forEach(e => byKey.set(e.srcKey, e));
   const seen = new Set(), add = [], update = [], cancel = [];
+  const uniq = new Map(); for (const it of items) if (!uniq.has(it.key)) uniq.set(it.key, it);   // 같은 번호가 둘이면 하나만 (저장할 때 중복 오류로 전체가 막히지 않게)
+  items = [...uniq.values()];
   const untouched = e => e.status === 'planned' && e.note && e.note._sig === sigOf(e) && !e.note.memo && !e.note.task && !e.note.next && !e.note.cat;
   for (const it of items) {
     seen.add(it.key);
@@ -70,8 +72,11 @@ export function planSync(existing, items, from, to, opts) {
       const g = guessKind(it.title, no);
       add.push(newEvent({ day: it.day, startMin: it.startMin, endMin: it.endMin, title: it.title, kind: g.kind, member: !g.sure && PAID(g.kind) ? nameOf(it.title) || '' : '', source: 'ics', srcKey: it.key, kindSure: g.sure,
         note: { _sig: sigOf(it) } }));
+    } else if (cur.status === 'cancel' && cur.note && cur.note._gc && !it.cancelled) {   // 가져오기가 취소로 바꿨던 일정이 구글에 다시 나타나면 되살린다
+      const note = Object.assign({}, cur.note); delete note._gc;
+      update.push(reclass(Object.assign({}, cur, { status: 'planned', title: it.title, day: it.day, startMin: it.startMin, endMin: it.endMin, note: Object.assign(note, { _sig: sigOf(it) }) }), no));
     } else if (untouched(cur)) {
-      if (it.cancelled) { cancel.push(Object.assign({}, cur, { status: 'cancel' })); continue; }
+      if (it.cancelled) { cancel.push(Object.assign({}, cur, { status: 'cancel', note: Object.assign({}, cur.note, { _gc: 1 }) })); continue; }
       if (sigOf(cur) !== sigOf(it)) update.push(reclass(Object.assign({}, cur, { title: it.title, day: it.day, startMin: it.startMin, endMin: it.endMin, note: Object.assign({}, cur.note, { _sig: sigOf(it) }) }), no));
       else { const r = reclass(cur, no); if (r !== cur) update.push(r); }
     }
@@ -79,7 +84,7 @@ export function planSync(existing, items, from, to, opts) {
   // 캘린더에서 사라진 일정: 기간 안이고 손대지 않았으면 취소로 남긴다
   for (const [k, e] of byKey) {
     if (seen.has(k) || e.day < from || e.day > to || !untouched(e)) continue;
-    cancel.push(Object.assign({}, e, { status: 'cancel' }));
+    cancel.push(Object.assign({}, e, { status: 'cancel', note: Object.assign({}, e.note, { _gc: 1 }) }));   // _gc: 가져오기가 취소한 표시 (사람이 취소한 것과 구분)
   }
   return { add, update, cancel };
 }

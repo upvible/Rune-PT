@@ -49,7 +49,11 @@ export function initHome({ sb, uid }) {
     if (!Sc || !Sc.SC.loaded || !Sc.SC.info) { el.innerHTML = ''; return; }
     const day = shownDay(), E = window.esc, hmOf = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
     const skip = Sc.events().filter(e => e.day === day && e.status !== 'cancel' && (e.kind === 'meal' || e.kind === 'family' || e.kind === 'other')).sort((a, b) => a.startMin - b.startMin);
-    el.innerHTML = '<div class="hm-gr"><span>구글 캘린더 ' + E(Sc.lastTxt() || '') + '</span><button type="button" data-gc="sync"' + (Sc.SC.syncing ? ' disabled' : '') + '>' + (Sc.SC.syncing ? '가져오는 중' : '지금 가져오기') + '</button>'
+    const have = new Set(Sc.events().map(e => e.srcKey).filter(Boolean)), gl = (Sc.SC.gItems || []).filter(x => x.day === day && !x.cancelled).sort((a, b) => a.startMin - b.startMin);
+    const miss = gl.filter(x => !have.has(x.key));   // 구글에는 있는데 앱에는 없는 일정
+    el.innerHTML = (Sc.SC.syncErr ? '<div class="hm-ge" role="alert">' + E(Sc.SC.syncErr) + '</div>' : '')
+      + (miss.length ? '<div class="hm-ge" role="alert">구글에는 있는데 앱에 없는 일정 ' + miss.length + '개<div class="hm-gl">' + miss.map(x => '<div class="hm-gi"><span><b>' + hmOf(x.startMin) + '</b> ' + E(x.title) + '</span><button type="button" data-gc="add" data-id="' + E(x.key) + '">넣기</button></div>').join('') + '</div></div>' : '')
+      + '<div class="hm-gr"><span>구글 캘린더 ' + E(Sc.lastTxt() || '') + (Sc.SC.gItems ? ' · 이 날 ' + gl.length + '개' : '') + '</span><button type="button" data-gc="sync"' + (Sc.SC.syncing ? ' disabled' : '') + '>' + (Sc.SC.syncing ? '가져오는 중' : '지금 가져오기') + '</button>'
       + (skip.length ? '<button type="button" data-gc="skip" class="hm-gk">수업이 아닌 걸로 본 일정 ' + skip.length + '개</button>' : '') + '</div>'
       + (gcOpen && skip.length ? '<div class="hm-gl">' + skip.map(e => '<div class="hm-gi"><span><b>' + hmOf(e.startMin) + '</b> ' + E(e.title || '') + '</span><button type="button" data-gc="les" data-id="' + E(e.id) + '">수업으로</button></div>').join('') + '</div>' : '');
   };
@@ -68,6 +72,7 @@ export function initHome({ sb, uid }) {
       const Sc = window.__tsSch, k = g.dataset.gc;
       if (k === 'skip') { gcOpen = !gcOpen; gc(); }
       else if (k === 'sync') { await Sc.refresh(true); gc(); }
+      else if (k === 'add') { await Sc.pendDo('', 'g:' + g.dataset.id); if (window.S.td) window.S.td.loaded = false; window.render(); gc(); }
       else if (k === 'les') { await Sc.pendDo(g.dataset.id, 'lesson'); if (window.S.td) window.S.td.loaded = false; window.render(); gc(); }
       return;
     }

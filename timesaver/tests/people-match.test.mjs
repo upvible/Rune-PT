@@ -55,3 +55,19 @@ test('수업권: 입력한 숫자가 남아 있어도 계산된 남은 횟수(le
   const Q = [{ id: 'a', name: '김정순', pass_left: 5, left: 0 }, { id: 'b', name: '박정순', pass_left: 5, left: 3 }];
   const d = decide('정순님', Q); assert.equal(d.state, 'auto'); assert.equal(d.person.name, '박정순');
 });
+
+test('가져오기 계획: 같은 번호가 둘이어도 하나만 넣는다 (저장 때 중복 오류 방지)', () => {
+  const it = { key: 'k@1', title: '정순님', day: '2026-12-15', startMin: 420, endMin: 480 };
+  const p = planSync([], [it, Object.assign({}, it)], '2026-12-01', '2026-12-31');
+  assert.equal(p.add.length, 1);
+});
+test('가져오기가 취소로 바꾼 일정이 구글에 다시 나타나면 되살리고, 사람이 취소한 건 그대로 둔다', () => {
+  const it = { key: 'k@1', title: '정순님', day: '2026-12-15', startMin: 420, endMin: 480 };
+  const base = planSync([], [it], '2026-12-01', '2026-12-31').add[0];
+  const gone = planSync([base], [], '2026-12-01', '2026-12-31');
+  assert.equal(gone.cancel.length, 1); assert.equal(gone.cancel[0].status, 'cancel');
+  const back = planSync(gone.cancel, [it], '2026-12-01', '2026-12-31');
+  assert.equal(back.update.length, 1); assert.equal(back.update[0].status, 'planned'); assert.equal(back.update[0].note._gc, undefined);
+  const byHuman = Object.assign({}, base, { status: 'cancel' });   // _gc 없음 = 선생님이 직접 취소
+  assert.equal(planSync([byHuman], [it], '2026-12-01', '2026-12-31').update.length, 0);
+});
