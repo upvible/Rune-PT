@@ -105,3 +105,10 @@ body.hm-lock{overflow:hidden}
 
 /* 위쪽 제목·저장 표시·옛 버튼 줄은 숨겨요 (코드는 그대로 두고 화면에서만 가려요) */
 .hdr{display:none}
+.rt-t{flex:none;width:46px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--muted);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.rt-t.w{color:var(--ot);border-color:var(--ot)}.rt-t.f{color:var(--bad);border-color:var(--bad)}
+
+/* 지난과제·오늘 도전 팝업: 아래 메뉴·브라우저 막대에 가려 끝이 안 보이던 문제 */
+.hm .tdov{z-index:87}
+.hm .tdsh{z-index:88;max-height:calc(100dvh - 48px);padding-bottom:calc(96px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.hm .tdsh .btn{position:static;width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
