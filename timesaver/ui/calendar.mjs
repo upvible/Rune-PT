@@ -85,7 +85,7 @@ export function dayTimelineHTML(o) {
   const L = o.list.slice().sort((a, b) => a.start - b.start);
   if (!L.length) return strip + '<div class="tl-empty">이 날은 일정이 없어요</div>';
   return strip + '<div class="tl">' + L.map(e => {
-    const cat = e.cat || 'pt', st = e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '', sub = [CATN[cat] || '', e.member && PAID(cat) ? e.member : ''].filter(Boolean).join(' · ');
+    const cat = e.cat || 'pt', lab = e.conf === false ? '확인 필요' : (CATN[cat] || ''), st = e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '', sub = [lab, e.member && PAID(cat) && e.member !== e.title ? e.member : ''].filter(Boolean).join(' · ');
     return '<div class="tl-it"><span class="tl-tm">' + esc(hm(e.start)) + '</span><button type="button" class="tl-bx k-' + cat + st + (o.sel === e.id ? ' sel' : '') + (e.conf === false ? ' unc' : '') + '" data-sel="' + esc(e.id) + '"><b>' + esc(e.title || '(제목 없음)') + '</b><small>' + esc(hm(e.start) + '–' + hm(e.end) + (sub ? ' · ' + sub : '')) + '</small></button></div>';
   }).join('') + '</div>';
 }

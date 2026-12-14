@@ -1,11 +1,12 @@
 // 스케줄러 화면: 월간·주간·일별 전환, 일정 수정, 룬PT·WLP 가져오기, 다른 선생님의 일일 스케줄(시간 블록만).
 // 저장은 lib/cellstore.mjs(브라우저/서버 어댑터)에 맡긴다. 이 파일은 화면과 이벤트만 다룬다.
 import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
-import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=14';
+import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=15';
 import { KINDS, STATUSES, CAT_CHIPS, catOf, catPatch, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
-import { HOURPX } from './ui/calendar.mjs?v=14';
+import { decide, livePeople, hasPass } from './lib/people-match.mjs?v=15';
+import { HOURPX } from './ui/calendar.mjs?v=15';
 import { HOLD_MS, SNAP_MIN, dropTarget, sameSpot, edgeScroll } from './lib/drag.mjs';
 import { normalizeFeedUrl } from './lib/feed.mjs';
 import { feedApi, runSync } from './lib/feedstore.mjs';
@@ -23,11 +24,11 @@ const label = (mode, day) => {
   const ws = weekStart(dayMs(day)), we = ws + 6 * DAY, a = new Date(ws), b = new Date(we);
   return (a.getUTCMonth() + 1) + '/' + a.getUTCDate() + ' ~ ' + (b.getUTCMonth() + 1) + '/' + b.getUTCDate();
 };
-const view = e => { const b = dayMs(e.day); return { id: e.id, title: e.title || e.member || '(제목 없음)', start: b + e.startMin * 6e4, end: b + e.endMin * 6e4, cat: catOf(e), member: e.member, status: e.status === 'planned' || e.status === 'done' ? 'done' : e.status, conf: true }; };
+const view = e => { const b = dayMs(e.day); return { id: e.id, title: (isPaidKind(e.kind) && e.member) || e.title || '(제목 없음)', start: b + e.startMin * 6e4, end: b + e.endMin * 6e4, cat: catOf(e), member: e.member, status: e.status === 'planned' || e.status === 'done' ? 'done' : e.status, conf: !(e.source === 'ics' && !e.kindSure && !e.member && isPaidKind(e.kind)) }; };
 
 export function createScheduler(ctx) {
   const { $, getSb, getLink, note, mergeNames, getDB, touch, useForSettle } = ctx;
-  const SC = { open: false, mode: savedMode(), day: today(), events: [], loaded: false, store: null, err: '', sel: null, form: null, imp: null, feed: null, busyOn: false, busy: [], staff: {}, center: false, viewOwner: null, busyDay: null };
+  const SC = { open: false, mode: savedMode(), day: today(), events: [], loaded: false, store: null, err: '', sel: null, form: null, imp: null, feed: null, busyOn: false, busy: [], staff: {}, center: false, viewOwner: null, busyDay: null, people: null, info: null, syncing: false, lastAuto: 0 };
   const readOnly = () => !!SC.viewOwner;
   const own = () => SC.events;
 
@@ -47,6 +48,7 @@ export function createScheduler(ctx) {
     }
     if (!store) { store = cellLocal(window.localStorage); await store.autoSubmit(); SC.events = await store.all(); }
     SC.store = store; SC.loaded = true;
+    loadPeople().then(autoResolve);   // 회원 목록은 따로 불러와요 (화면을 먼저 보여 주려고 기다리지 않아요)
   }
   async function reload() { SC.events = await SC.store.all(); }
 
@@ -78,6 +80,78 @@ export function createScheduler(ctx) {
     if (SC.mode === 'day') { const wk = weekStart(base), L = V.filter(e => e.start >= base && e.start < base + DAY); return dayTimelineHTML({ day: SC.day, week: V.filter(e => e.start >= wk && e.start < wk + 7 * DAY), list: L, sel: SC.sel }); }
     const wk = weekStart(base), L = V.filter(e => e.start >= wk && e.start < wk + 7 * DAY);
     return '<div class="scroll">' + weekGridHTML({ wk, all: L, list: L, rs: wk, re: wk + 7 * DAY, sel: SC.sel }) + '</div>';
+  }
+  /* ---------- 회원 확인 (가져온 일정 → 어느 회원인지) ---------- */
+  async function loadPeople() {
+    const s = getSb(); if (!s || SC.peopleBusy) return; SC.peopleBusy = true;
+    try { const r = await s.sb.from('wlp_people').select('*').eq('owner_id', s.uid); if (!r.error) SC.people = r.data || []; } catch (e) { /* 못 읽으면 카드를 띄우지 않아요 (모두 모르는 사람으로 묻지 않게) */ }
+    SC.peopleBusy = false;
+  }
+  const pendRaw = () => {
+    const t = today(), lo = addDays(t, -7), hi = addDays(t, 30);
+    return own().filter(e => e.source === 'ics' && e.status === 'planned' && !e.kindSure && !e.member && isPaidKind(e.kind) && e.day >= lo && e.day <= hi)
+      .sort((a, b) => a.day.localeCompare(b.day) || a.startMin - b.startMin).map(e => ({ e, d: decide(e.title, SC.people || []) })).filter(x => x.d.state !== 'none');
+  };
+  async function autoResolve() {   // 수업권 있는 회원이 딱 한 명이면 물어보지 않고 연결해요
+    if (readOnly() || !SC.people || !SC.people.length || !SC.store || SC.store.kind === 'local' || SC.resolving) return; SC.resolving = true;
+    try {
+      const ups = pendRaw().filter(x => x.d.state === 'auto').map(x => applyEdit(x.e, { kind: x.e.kind, member: x.d.person.name }));
+      if (ups.length) { await SC.store.upsert(ups); await reload(); draw(); }
+    } catch (e) { /* 다음에 다시 시도 */ }
+    SC.resolving = false;
+  }
+  function pendHTML() {
+    if (readOnly() || !getSb() || !SC.people || !SC.store || SC.store.kind === 'local') return '';
+    const L = pendRaw().filter(x => x.d.state !== 'auto'); if (!L.length) return '';
+    const bt = (id, op, label) => '<button type="button" class="sm" data-sch="pend" data-id="' + esc(id) + '" data-op="' + esc(op) + '">' + label + '</button>';
+    const all = livePeople(SC.people).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    const opts = '<option value="">회원 직접 고르기</option>' + all.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + (hasPass(p) ? ' (잔여 ' + (Number(p.pass_left) || 0) + '회)' : '') + '</option>').join('');
+    return '<div class="card pend"><div class="bar" style="margin-bottom:8px"><b>' + ic('alert', 14) + '확인이 필요한 일정</b><span class="badge c-warn">' + L.length + '</span></div>'
+      + L.slice(0, 6).map(({ e, d }) => {
+        const q = d.state === 'pick' || d.picks.length ? esc(d.name) + '님은 누구인가요?' : esc(d.name) + '님은 OT 회원인가요?';
+        const btns = d.state === 'pick' ? d.picks.map(p => bt(e.id, 'p:' + p.id, esc(p.name) + ' <span class="muted">잔여 ' + (Number(p.pass_left) || 0) + '회</span>')).join('')
+          : d.picks.map(p => bt(e.id, 'p:' + p.id, esc(p.name) + ' <span class="muted">수업권 없음</span>')).join('') + bt(e.id, 'ot', 'OT 회원');
+        return '<div class="pend-i"><div><b>' + esc(e.day.slice(5).replace('-', '/') + ' ' + hmOf(e.startMin)) + '</b> <span class="muted">' + esc(e.title) + '</span></div><div class="pend-q">' + q + '</div>'
+          + '<div class="bar" style="gap:6px">' + btns + '<select class="pend-sel" data-id="' + esc(e.id) + '" aria-label="회원 직접 고르기">' + opts + '</select>' + bt(e.id, 'no', '수업 아님') + '</div></div>';
+      }).join('') + (L.length > 6 ? '<span class="muted">외 ' + (L.length - 6) + '개</span>' : '') + '</div>';
+  }
+  async function pendDo(id, op) {
+    const e = own().find(x => x.id === id); if (!e) return;
+    let patch, targets = [e];
+    if (op === 'no') {
+      patch = { kind: 'other' };
+      const k = String(e.title || '').trim().toLowerCase(), DB = getDB();   // 같은 제목은 다음부터 묻지 않아요
+      if (k && DB && DB.cfg) { const ex = DB.cfg.exclude || (DB.cfg.exclude = []); if (!ex.includes(k)) { ex.push(k); touch('cfg'); } }
+      targets = own().filter(x => x.source === 'ics' && x.status === 'planned' && !x.kindSure && !x.member && String(x.title || '').trim().toLowerCase() === k);
+    } else if (op === 'ot') { patch = { kind: 'ot', member: decide(e.title, SC.people || []).name }; }
+    else if (op.indexOf('p:') === 0) {
+      const p = (SC.people || []).find(x => x.id === op.slice(2)); if (!p) return;
+      patch = { kind: (p.kind === 'OT' || e.kind === 'ot') ? 'ot' : e.kind === 'sv' ? 'sv' : 'pt', member: p.name };
+    } else return;
+    try { await SC.store.upsert(targets.map(x => applyEdit(x, patch))); await reload(); note('정했어요'); } catch (er) { note('저장하지 못했어요', 1); }
+    draw();
+  }
+  const syncNo = () => { const DB = getDB(); return (DB && DB.cfg && DB.cfg.exclude) || []; };
+  const lastTxt = () => {
+    const t = SC.info && SC.info.last_sync && Date.parse(SC.info.last_sync); if (!t) return '';
+    const d = new Date(t + KST), p2 = n => String(n).padStart(2, '0'), same = d.toISOString().slice(0, 10) === dayOf(Date.now() + KST);
+    return (same ? '' : (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ') + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ' 가져옴';
+  };
+  async function quickSync(force) {   // 구글 캘린더 최신으로 맞추기. 자동은 5분에 한 번만
+    const c = feedCtx(); if (!c || !SC.store || SC.store.kind === 'local' || SC.syncing || readOnly()) return;
+    if (!force && Date.now() - SC.lastAuto < 5 * 60e3) return;
+    SC.lastAuto = Date.now(); SC.syncing = true; if (force) draw();
+    try {
+      const api = feedApi(c.sb, c.token), i0 = await api.get();
+      if (!i0) { SC.info = null; }
+      else {
+        const r = await runSync(api, SC.store, SC.events, today(), { no: syncNo() });
+        await reload(); SC.info = await api.get();
+        if (r.add + r.update + r.cancel > 0) window.dispatchEvent(new CustomEvent('ts-synced'));
+        if (force) note('가져왔어요 · 새 일정 ' + r.add + ' · 변경 ' + r.update + ' · 취소 ' + r.cancel);
+      }
+    } catch (e) { if (force) note('가져오지 못했어요: ' + String((e && e.message) || e).slice(0, 60), 1); }
+    SC.syncing = false; await autoResolve(); draw();
   }
   const opt = (list, cur) => list.map(([v, l]) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>').join('');
   function formHTML() {
@@ -145,7 +219,7 @@ export function createScheduler(ctx) {
     const c = feedCtx(); if (!c) return;
     const info = SC.feed && SC.feed.info; SC.feed = { info, busy: '가져오는 중' }; draw();
     try {
-      const r = await runSync(feedApi(c.sb, c.token), SC.store, SC.events, today());
+      const r = await runSync(feedApi(c.sb, c.token), SC.store, SC.events, today(), { no: syncNo() });
       await reload(); const f = feedApi(c.sb, c.token);
       SC.feed = { info: await f.get(), ok: (msg || '') + '새 일정 ' + r.add + ' · 변경 ' + r.update + ' · 취소 ' + r.cancel };
     } catch (e) { SC.feed = { info, err: String((e && e.message) || '가져오지 못했어요') }; }
@@ -184,8 +258,10 @@ export function createScheduler(ctx) {
       + '<div class="dsk">' + (ro ? '' : '<button type="button" class="sm" data-sch="new">' + ic('plus', 14) + '새 일정</button>' + (canImp ? '<button type="button" class="sm" data-sch="imp">' + ic('download', 14) + '가져오기</button>' : '')) + (ro ? '' : '<button type="button" class="sm" data-sch="feed">' + ic('calendar', 14) + '캘린더 연결</button>') + bBusy('sm') + bSettle + '</div>'
       + '<details class="menu mob"><summary aria-label="더 보기">' + ic('more', 18) + '</summary><div class="menu-p">' + (ro || !canImp ? '' : '<button type="button" data-sch="imp">' + ic('download', 14) + '가져오기</button>') + (ro ? '' : '<button type="button" data-sch="feed">' + ic('calendar', 14) + '캘린더 연결</button>') + bBusy('') + bSettle + '</div></details></div>'
       + '<div class="bar" style="gap:6px;margin-bottom:8px"><b>' + sum.label + '</b><span class="badge c-pt">PT 완료 ' + sum.pt + '</span><span class="badge c-ot">OT 완료 ' + sum.ot + '</span>'
+      + (SC.info ? '<button type="button" class="sm" data-sch="refresh"' + (SC.syncing ? ' disabled' : '') + '>' + ic('download', 14) + (SC.syncing ? '가져오는 중' : esc(lastTxt() || '지금 가져오기')) + '</button>' : '')
       + '<span class="muted">' + (SC.store.kind === 'link' ? '내 링크로 연결됨' : SC.store.kind === 'server' ? '공통 셀(서버)' : '이 기기에만 저장') + '</span></div>'
       + (SC.err ? '<div class="msg warn" style="margin-bottom:8px">' + ic('alert') + '<span>' + esc(SC.err) + '</span></div>' : '')
+      + pendHTML()
       + '<div class="wk-wrap"><div>' + calendar() + suggestHTML() + '</div><div class="wk-p">' + importHTML() + feedHTML() + formHTML() + busyHTML() + '</div></div>'
       + (!ro && !SC.form ? '<button type="button" class="fab" data-sch="new" aria-label="새 일정">' + ic('plus', 24) + '</button>' : '');
     box.innerHTML = h;
@@ -275,6 +351,8 @@ export function createScheduler(ctx) {
     else if (a === 'feedx') { SC.feed = null; draw(); }
     else if (a === 'feedon') await feedOn();
     else if (a === 'feedsync') await feedSync('');
+    else if (a === 'refresh') await quickSync(true);
+    else if (a === 'pend') await pendDo(d.id, d.op);
     else if (a === 'feedoff') await feedOff();
     else if (a === 'impx') { SC.imp = null; draw(); }
     else if (a === 'impgo') await doImport();
@@ -290,6 +368,7 @@ export function createScheduler(ctx) {
   }
   async function dayClick(el) { const day = el.dataset.day; if (!day) return false; SC.day = day; if (!(SC.mode === 'month' && mobile())) SC.mode = 'day'; SC.form = null; SC.sel = null; draw(); if (SC.busyOn) { await loadBusy(); draw(); } return true; }
   async function change(t) {
+    if (t.classList && t.classList.contains('pend-sel')) { if (t.value) await pendDo(t.dataset.id, 'p:' + t.value); return true; }
     if (t.id === 'sch-owner') {
       SC.viewOwner = t.value || null; SC.form = null; SC.sel = null;
       try { SC.events = SC.viewOwner ? await SC.store.listOf(SC.viewOwner) : await SC.store.all(); } catch (e) { note('불러오지 못했어요', 1); }
@@ -358,13 +437,7 @@ export function createScheduler(ctx) {
   const boxD = $('sch'); if (boxD && boxD.addEventListener) attachDrag(boxD);
   // 메모 칸은 쓰는 만큼 늘어난다
   if (boxD && boxD.addEventListener) boxD.addEventListener('input', e => { const t = e.target; if (t && t.matches && t.matches('.nb textarea')) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; } });
-  async function autoFeed() {
-    const c = feedCtx(); if (!c || !SC.store || SC.store.kind === 'local' || SC.autoFed) return; SC.autoFed = true;
-    try {
-      const i = await feedApi(c.sb, c.token).get();
-      if (i && (!i.last_sync || Date.now() - Date.parse(i.last_sync) > 6 * 36e5)) { await runSync(feedApi(c.sb, c.token), SC.store, SC.events, today()); await reload(); draw(); }
-    } catch (e) { /* 조용히 건너뜀: 설정 전이거나 주소 오류 */ }
-  }
+  const autoFeed = () => quickSync(false);
   // 좌우로 밀면 다음·이전 기간(월·주·일)으로 넘어간다
   const box0 = $('sch');
   if (box0 && box0.addEventListener) {
@@ -376,5 +449,5 @@ export function createScheduler(ctx) {
     }, { passive: true });
   }
   async function openPanel() { SC.open = !SC.open; if (SC.open && !SC.loaded) { draw(); await ensure(); } draw(); if (SC.open) autoFeed(); }
-  return { SC, draw, click, dayClick, slotClick, change, openPanel, ensure, events: own };
+  return { SC, draw, click, dayClick, slotClick, change, openPanel, ensure, events: own, refresh: quickSync };
 }

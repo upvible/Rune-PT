@@ -263,3 +263,10 @@ tr[hidden]{display:none}
 .tl-bx.ns{box-shadow:inset 0 0 0 2px var(--bad)}.tl-bx.cx{text-decoration:line-through;opacity:.55}.tl-bx.unc{opacity:.8}
 .tl-bx.sel{box-shadow:0 0 0 2px var(--ink)}
 .tl-it:has(.k-pt):before{background:var(--pt)}.tl-it:has(.k-ot):before{background:var(--ot)}.tl-it:has(.k-sv):before{background:var(--sv)}
+
+/* 가져온 일정 회원 확인 */
+.pend{margin-bottom:10px;border-color:var(--ot);background:var(--ot-soft)}
+.pend-i{padding:10px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.pend-i:first-of-type{border-top:0}
+.pend-q{font-weight:700}
+.pend .bar select{min-height:32px;max-width:100%}

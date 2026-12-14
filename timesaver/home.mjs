@@ -58,6 +58,7 @@ export function initHome({ sb, uid }) {
     e.preventDefault();
     try { await f(b, b.dataset.v); } catch (err) { window.toast('문제가 생겼어요: ' + String((err && err.message) || err).slice(0, 60)); }
   });
+  window.addEventListener('ts-synced', () => { if (!host.hidden && window.S.td) { window.S.td.loaded = false; window.render(); } });   // 구글에서 바뀐 게 있으면 오늘 수업도 다시 읽어요
   nav.addEventListener('click', e => {
     const b = e.target.closest('button[data-hm]'); if (!b) return;
     const k = b.dataset.hm;
@@ -65,6 +66,7 @@ export function initHome({ sb, uid }) {
     host.hidden = k !== 'today'; mem.hidden = k !== 'members';
     document.body.classList.toggle('hm-lock', k === 'today' || k === 'members');
     if (k === 'members') window.WLP_MEMBERS.show(mem, uid);
+    if (k === 'cal' || k === 'today') window.dispatchEvent(new Event('ts-cal'));
     if (k === 'today') { if (window.S.td) window.S.td.loaded = false; window.render(); }
     else if (k === 'stats') {   // 내 실적 = 기존 월 정산 화면 (스케줄러의 '정산에 사용'을 대신 눌러 줘요)
       window.scrollTo(0, 0);
