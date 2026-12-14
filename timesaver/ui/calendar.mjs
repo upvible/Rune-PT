@@ -71,3 +71,21 @@ export function monthDotsHTML(o) {
   return g + '</div>';
 }
 export { mdw };
+
+// 부드러운 하루 보기(타임라인): 위에 그 주 날짜 칩, 아래에 시간순 일정 카드. 일정 누르기는 data-sel 그대로라 기존 수정 창이 열려요.
+// opts: {day:'YYYY-MM-DD', week:[그 주 전체 일정], list:[그날 일정], sel}
+export function dayTimelineHTML(o) {
+  const base = Date.parse(o.day + 'T00:00:00Z'), ws = weekStart(base), todayK = dayStart(Date.now() + KST);
+  let strip = '<div class="tl-strip" role="group" aria-label="날짜">';
+  for (let d = 0; d < 7; d++) {
+    const ds = ws + d * DAY, dt = new Date(ds), has = o.week.some(e => dayStart(e.start) === ds);
+    strip += '<div class="tl-d' + (ds === base ? ' on' : '') + (ds === todayK ? ' today' : '') + '" data-day="' + dt.toISOString().slice(0, 10) + '" role="button" tabindex="0">' + WD[dt.getUTCDay()] + '<b>' + dt.getUTCDate() + '</b><i' + (has ? ' class="has"' : '') + '></i></div>';
+  }
+  strip += '</div>';
+  const L = o.list.slice().sort((a, b) => a.start - b.start);
+  if (!L.length) return strip + '<div class="tl-empty">이 날은 일정이 없어요</div>';
+  return strip + '<div class="tl">' + L.map(e => {
+    const cat = e.cat || 'pt', st = e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '', sub = [CATN[cat] || '', e.member && PAID(cat) ? e.member : ''].filter(Boolean).join(' · ');
+    return '<div class="tl-it"><span class="tl-tm">' + esc(hm(e.start)) + '</span><button type="button" class="tl-bx k-' + cat + st + (o.sel === e.id ? ' sel' : '') + (e.conf === false ? ' unc' : '') + '" data-sel="' + esc(e.id) + '"><b>' + esc(e.title || '(제목 없음)') + '</b><small>' + esc(hm(e.start) + '–' + hm(e.end) + (sub ? ' · ' + sub : '')) + '</small></button></div>';
+  }).join('') + '</div>';
+}
