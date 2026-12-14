@@ -1,11 +1,11 @@
 // 스케줄러 화면: 월간·주간·일별 전환, 일정 수정, 룬PT·WLP 가져오기, 다른 선생님의 일일 스케줄(시간 블록만).
 // 저장은 lib/cellstore.mjs(브라우저/서버 어댑터)에 맡긴다. 이 파일은 화면과 이벤트만 다룬다.
 import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
-import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart } from './ui/calendar.mjs';
+import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=10';
 import { KINDS, STATUSES, CAT_CHIPS, catOf, catPatch, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
-import { HOURPX } from './ui/calendar.mjs';
+import { HOURPX } from './ui/calendar.mjs?v=10';
 import { HOLD_MS, SNAP_MIN, dropTarget, sameSpot, edgeScroll } from './lib/drag.mjs';
 import { normalizeFeedUrl } from './lib/feed.mjs';
 import { feedApi, runSync } from './lib/feedstore.mjs';
@@ -75,7 +75,7 @@ export function createScheduler(ctx) {
       }
       return '<div class="scroll" style="padding:1px">' + monthGridHTML({ rs, re, list: V.filter(e => e.start >= rs - 7 * DAY && e.start < re + 7 * DAY), sel: SC.sel }) + '</div>';
     }
-    if (SC.mode === 'day') { const L = V.filter(e => e.start >= base && e.start < base + DAY); return '<div class="scroll">' + weekGridHTML({ wk: base, all: L, list: L, rs: base, re: base + DAY, sel: SC.sel, days: 1 }) + '</div>'; }
+    if (SC.mode === 'day') { const wk = weekStart(base), L = V.filter(e => e.start >= base && e.start < base + DAY); return dayTimelineHTML({ day: SC.day, week: V.filter(e => e.start >= wk && e.start < wk + 7 * DAY), list: L, sel: SC.sel }); }
     const wk = weekStart(base), L = V.filter(e => e.start >= wk && e.start < wk + 7 * DAY);
     return '<div class="scroll">' + weekGridHTML({ wk, all: L, list: L, rs: wk, re: wk + 7 * DAY, sel: SC.sel }) + '</div>';
   }
