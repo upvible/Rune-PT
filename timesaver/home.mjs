@@ -31,7 +31,8 @@ export function initHome({ sb, uid }) {
   const nav = document.createElement('nav');
   nav.id = 'hnav'; nav.className = 'hnav'; nav.setAttribute('aria-label', '메뉴');
   nav.innerHTML = TABS.map(([k, l], i) => '<button type="button" data-hm="' + k + '" class="' + (i === 0 ? 'on' : '') + '"' + (i === 0 ? ' aria-current="page"' : '') + '>' + IC[k] + '<span>' + l + '</span></button>').join('');
-  document.body.append(host, nav);
+  const mem = document.createElement('div'); mem.id = 'hm-mem'; mem.className = 'hm'; mem.hidden = true;
+  document.body.append(host, mem, nav);
   document.body.classList.add('hm-on', 'hm-lock');   // 오늘 수업이 보이는 동안은 뒤의 페이지가 따로 스크롤되지 않게
 
   TD_A.tdDone = (b, v) => window.WLP_COMPLETE.open(v);   // 수업 완료 = 과제 → 서명 (complete.js)
@@ -47,11 +48,14 @@ export function initHome({ sb, uid }) {
   nav.addEventListener('click', e => {
     const b = e.target.closest('button[data-hm]'); if (!b) return;
     const k = b.dataset.hm;
-    if (k === 'members') { window.location.href = '../wlp/trainer/'; return; }
     nav.querySelectorAll('button').forEach(x => { const on = x === b; x.classList.toggle('on', on); if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
-    host.hidden = k !== 'today';
-    document.body.classList.toggle('hm-lock', k === 'today');
+    host.hidden = k !== 'today'; mem.hidden = k !== 'members';
+    document.body.classList.toggle('hm-lock', k === 'today' || k === 'members');
+    if (k === 'members') window.WLP_MEMBERS.show(mem, uid);
     if (k === 'today') { if (window.S.td) window.S.td.loaded = false; window.render(); }
-    else window.scrollTo(0, 0);
+    else if (k === 'stats') {   // 내 실적 = 기존 월 정산 화면 (스케줄러의 '정산에 사용'을 대신 눌러 줘요)
+      window.scrollTo(0, 0);
+      const go = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === '정산에 사용'); if (go) go.click();
+    } else window.scrollTo(0, 0);
   });
 }
