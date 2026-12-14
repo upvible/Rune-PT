@@ -82,6 +82,7 @@ async function lsOpen(id) {
   const sc = SC_(), it = sc.items.find(x => x.id === id); if (!it) return;
   const o = S.ls = { sid: id, item: it, loading: true, L: null, pick: null, people: (S.ls && S.ls.people) || null, state: 'saved', tour: !lsTourDone() };
   lsR();
+  if (!DEMO && sb && typeof wlpCatLoad === 'function') wlpCatLoad(sb).then(ch => { if (ch) lsR() });   // 룬PT 커스텀 종목 이름
   try {
     if (!o.people) await lsLoadPeople();
     let les = null;

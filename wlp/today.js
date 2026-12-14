@@ -20,6 +20,7 @@ async function tdLoad() {
   const o = TD(); o.err = '';
   try {
     if (typeof schFeedRun === 'function' && !DEMO && sb) { const f = SC_().feed; if (f && f.info && !f.busy) schFeedRun('') }   // 연결된 캘린더가 있으면 최신으로
+    if (!DEMO && sb && typeof wlpCatLoad === 'function') wlpCatLoad(sb).then(ch => { if (ch) render() });   // 커스텀 종목 이름
     const t = schToday();
     if (DEMO || !sb) {
       o.people = [{ id: 'd1', name: '김영희', kind: 'PT', temp: false, pass_left: 12 }, { id: 'd2', name: '이철수', kind: 'PT', temp: false, pass_left: 4 }];

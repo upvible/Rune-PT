@@ -145,6 +145,19 @@
 
 const WLP_CAT = RuneCatalog.build([], {});
 const WLP_EX = WLP_CAT.EX;
+/* 룬PT 에서 만든 커스텀 종목(서버 exercise_catalog)을 불러와 같은 객체 안에 채워요. 안 부르면 커스텀 종목이 '(삭제된 종목)'으로 보여요.
+   성공하면 true(바뀐 게 있음). 읽지 못하면(표가 없거나 권한이 없으면) 내장 종목만 계속 써요. */
+let WLP_CAT_DONE = false;
+async function wlpCatLoad(client) {
+  if (WLP_CAT_DONE || !client) return false;
+  try {
+    const a = await client.from('exercise_catalog').select('id,name,part,aliases,is_machine,status,merged_into,sort,tier,meta');
+    if (a.error || !a.data) return false;
+    const full = RuneCatalog.build(a.data, {});
+    Object.assign(WLP_CAT.EXS, full.EXS);   // WLP_EX 가 보는 객체를 그대로 채워서, 이미 쓰는 곳도 바로 반영돼요
+    WLP_CAT_DONE = true; return true;
+  } catch (e) { return false }
+}
 const WLP_LIST = () => WLP_CAT.list();
 const WLP_P = { chest: '가슴', back: '등', leg: '다리', shoulder: '어깨', arm: '팔', core: '코어', cardio: '심폐' };
 const WLP_PC = { chest: '#e5604a', back: '#2aa7c0', leg: '#d9aa4e', shoulder: '#9b7bf0', arm: '#3bb56a', core: '#e0559e', cardio: '#c0504d' };
