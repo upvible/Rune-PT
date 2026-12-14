@@ -11,7 +11,7 @@
   const svg = k => '<svg class="cpi" viewBox="0 0 24 24">' + IC[k] + '</svg>';
   const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   const W = 600, H = 300;
-  let host = null;
+  let host = null, draft = {};
 
   function close() { if (host) { host.remove(); host = null } document.body.classList.add('hm-lock') }
   function mount(html) {
@@ -25,22 +25,33 @@
     if (!p) return toast('회원 카드를 먼저 연결해 주세요');
     if (it.status === '완료') return toast('이미 완료된 수업이에요');
     if (!WLP_SIGN.canSign(it, p)) return toast(it.kind !== 'PT' ? 'OT·서비스 수업은 서명 없이 기록만 해요' : '임시 이름이에요. 정식 이름의 회원 카드로 바꾼 뒤 서명해 주세요');
-    hwStep(it, p);
+    draft = {}; hwStep(it, p);
   }
 
   function hwStep(it, p) {
+    const v = k => esc(draft[k] || '');
     mount(`<div class="cp-in"><h2>${esc(p.name)} · ${hm(it.start_min)}</h2>
       <p class="cp-s">오늘 과제</p>
-      ${[1, 2, 3].map(i => `<input class="cp-hw" type="text" maxlength="60" placeholder="과제 ${i}" aria-label="과제 ${i}">`).join('')}
+      ${[1, 2, 3].map(i => `<input class="cp-hw" type="text" maxlength="60" placeholder="과제 ${i}" aria-label="과제 ${i}" value="${v('hw' + i)}">`).join('')}
+      <p class="cp-s">도전 결과</p>
+      <input class="cp-hw" id="cp-res" type="text" maxlength="200" aria-label="도전 결과" value="${v('res')}">
+      <p class="cp-s">특이사항</p>
+      <input class="cp-hw" id="cp-spe" type="text" maxlength="200" aria-label="특이사항" value="${v('spe')}">
+      <p class="cp-s">다음 수업 도전</p>
+      <input class="cp-hw" id="cp-nx" type="text" maxlength="60" placeholder="종목" aria-label="다음 수업 도전 종목" value="${v('nx')}">
+      <input class="cp-hw" id="cp-ng" type="text" maxlength="120" placeholder="목표" aria-label="다음 수업 도전 목표" value="${v('ng')}">
       <div class="cp-acts"><button type="button" class="cp-b" data-k="no">닫기</button><button type="button" class="cp-b pri" data-k="next">서명하기</button></div></div>`);
-    host.querySelector('[data-k=no]').onclick = close;
+    host.querySelector('[data-k=no]').onclick = () => { draft = {}; close() };
     host.querySelector('[data-k=next]').onclick = () => {
-      const hw = [...host.querySelectorAll('.cp-hw')].map(i => i.value.trim()).filter(Boolean);
-      padStep(it, p, hw);
+      const ins = [...host.querySelectorAll('.cp-hw')].slice(0, 3).map(i => i.value);
+      draft = { hw1: ins[0], hw2: ins[1], hw3: ins[2], res: host.querySelector('#cp-res').value, spe: host.querySelector('#cp-spe').value, nx: host.querySelector('#cp-nx').value, ng: host.querySelector('#cp-ng').value };
+      const hw = ins.map(x => x.trim()).filter(Boolean);
+      const extra = { p_result: draft.res.trim() || null, p_special: draft.spe.trim() || null, p_next: WLP_TODAY.tdJoin(draft.nx, draft.ng) || null };
+      padStep(it, p, hw, extra);
     };
   }
 
-  function padStep(it, p, hw) {
+  function padStep(it, p, hw, extra) {
     mount(`<div class="cp-in cp-pad"><h2>${esc(p.name)} 회원님</h2>
       <div class="cp-cv"><canvas id="cp-cv" aria-label="서명 칸"></canvas><div class="cp-hint" id="cp-hint">여기에 서명해 주세요</div></div>
       <div class="cp-acts"><button type="button" class="cp-b" data-k="clr">${svg('eraser')}지우기</button><button type="button" class="cp-b" data-k="und">${svg('undo')}한 획 취소</button>
@@ -85,22 +96,27 @@
       const c = document.createElement('canvas'); c.width = 450; c.height = 225;
       const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 450, 225); draw(x, strokes, 450 / W, 3);
       const ms = Math.round(performance.now() - t0), cnt = strokes.length;
-      c.toBlob(blob => send(it, p, hw, blob, cnt, ms).catch(e => { ok.disabled = false; toast('저장하지 못했어요: ' + String((e && e.message) || e).slice(0, 60)) }), 'image/png');
+      c.toBlob(blob => send(it, p, hw, blob, cnt, ms, extra).catch(e => { ok.disabled = false; toast('저장하지 못했어요: ' + String((e && e.message) || e).slice(0, 60)) }), 'image/png');
     };
   }
 
   const deviceId = () => { let d = localStorage.getItem('wlp-device'); if (!d) { d = 'dev-' + Math.random().toString(36).slice(2, 8); localStorage.setItem('wlp-device', d) } return d };
 
-  async function send(it, p, hw, blob, strokes, ms) {
+  async function send(it, p, hw, blob, strokes, ms, extra) {
     const path = WLP_SIGN.sigPath(it.day, it.id);
     const up = await sb.storage.from('signatures').upload(path, blob, { contentType: 'image/png', upsert: false });   // 서명 파일이 먼저, 수업 기록은 그 다음
     if (up.error && !/already exists|duplicate|409/i.test((up.error.message || '') + (up.error.statusCode || ''))) throw up.error;
-    const r = await sb.rpc('wlp_complete_class', { p_schedule: it.id, p_person: p.id, p_sig_path: path, p_device: deviceId(), p_strokes: strokes, p_ms: ms, p_hw: hw });
+    const base = { p_schedule: it.id, p_person: p.id, p_sig_path: path, p_device: deviceId(), p_strokes: strokes, p_ms: ms, p_hw: hw };
+    const more = Object.fromEntries(Object.entries(extra || {}).filter(([, v]) => v));
+    let r = await sb.rpc('wlp_complete_class', Object.assign(base, more)), skipped = false;
+    if (r.error && Object.keys(more).length && (r.error.code === 'PGRST202' || /could not find|schema cache/i.test(r.error.message || ''))) {   // 19단계 SQL 실행 전: 예전 방식으로 완료하고 안내만
+      r = await sb.rpc('wlp_complete_class', base); skipped = true;
+    }
     if (r.error && r.error.code !== 'P0409') throw r.error;
-    close();
+    close(); draft = {};
     it.status = '완료';
     const left = r.data && r.data.remain && r.data.remain.left;
-    toast(r.error ? '이미 완료된 수업이에요' : '수업을 완료했어요' + (left != null ? ' · 잔여 ' + left + '회' : ''));
+    toast(r.error ? '이미 완료된 수업이에요' : skipped ? '완료했어요 · 도전 결과·특이사항은 저장하지 못했어요 (SQL 19단계 필요)' : '수업을 완료했어요' + (left != null ? ' · 잔여 ' + left + '회' : ''));
     const o = TD(); o.loaded = false; if (typeof render === 'function') render();
   }
 
