@@ -1,12 +1,12 @@
 // 스케줄러 화면: 월간·주간·일별 전환, 일정 수정, 룬PT·WLP 가져오기, 다른 선생님의 일일 스케줄(시간 블록만).
 // 저장은 lib/cellstore.mjs(브라우저/서버 어댑터)에 맡긴다. 이 파일은 화면과 이벤트만 다룬다.
 import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
-import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=21';
+import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=24';
 import { KINDS, STATUSES, CAT_CHIPS, catOf, catPatch, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
-import { decide, livePeople, hasPass } from './lib/people-match.mjs?v=21';
-import { HOURPX } from './ui/calendar.mjs?v=21';
+import { decide, livePeople, hasPass } from './lib/people-match.mjs?v=24';
+import { HOURPX } from './ui/calendar.mjs?v=24';
 import { HOLD_MS, SNAP_MIN, dropTarget, sameSpot, edgeScroll } from './lib/drag.mjs';
 import { normalizeFeedUrl, guessKind, sigOf } from './lib/feed.mjs';
 import { feedApi, runSync } from './lib/feedstore.mjs';
@@ -151,13 +151,16 @@ export function createScheduler(ctx) {
     return (same ? '' : (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ') + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ' 가져옴';
   };
   async function quickSync(force) {   // 구글 캘린더 최신으로 맞추기. 자동은 5분에 한 번만
-    const c = feedCtx(); if (!c || !SC.store || SC.store.kind === 'local' || SC.syncing || readOnly()) return;
+    const c = feedCtx(); if (SC.syncing) return;
+    SC.noFeed = !c ? '로그인 정보를 확인하지 못해 구글 캘린더를 가져오지 못했어요' : !SC.store ? '' : SC.store.kind === 'local' ? '이 기기에만 저장되는 상태라 구글 캘린더를 가져오지 않았어요' : readOnly() ? '보기 전용이라 구글 캘린더를 가져오지 않았어요' : '';
+    if (!c || !SC.store || SC.store.kind === 'local' || readOnly()) { window.dispatchEvent(new Event('ts-info')); return; }
     if (!force && Date.now() - SC.lastAuto < 5 * 60e3) return;
     SC.lastAuto = Date.now(); SC.syncing = true; if (force) draw();
     try {
       const api = feedApi(c.sb, c.token), i0 = await api.get();
-      if (!i0) { SC.info = null; }
+      if (!i0) { SC.info = null; SC.noFeed = '구글 캘린더가 연결되어 있지 않아요. 그래서 구글에 있는 수업이 앱에 들어오지 않아요'; }
       else {
+        SC.noFeed = '';
         const r = await runSync(api, SC.store, SC.events, today(), { no: syncNo() });
         await reload(); SC.info = await api.get(); SC.gItems = r.items; SC.gMeta = r.meta; SC.syncErr = r.failed ? '일정 ' + r.failed + '개를 저장하지 못했어요: ' + r.err : '';
         if (r.add + r.update + r.cancel > 0) window.dispatchEvent(new CustomEvent('ts-synced'));

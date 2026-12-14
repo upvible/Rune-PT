@@ -46,7 +46,11 @@ export function initHome({ sb, uid }) {
   let gcOpen = false;
   const gc = () => {
     const el = host.querySelector('#hm-gc'), Sc = window.__tsSch; if (!el) return;
-    if (!Sc || !Sc.SC.loaded || !Sc.SC.info) { el.innerHTML = ''; return; }
+    if (!Sc || !Sc.SC.loaded) { el.innerHTML = ''; return; }
+    if (!Sc.SC.info) {   // 연결이 없으면 조용히 비어 있지 않게 이유를 보여 줘요
+      el.innerHTML = Sc.SC.noFeed ? '<div class="hm-ge" role="alert">' + window.esc(Sc.SC.noFeed) + '<div class="hm-gl"><div class="hm-gi"><span>구글 일정은 앱에서 따로 연결해야 가져와요</span><button type="button" data-gc="conn">연결하러 가기</button></div></div></div>' : '';
+      return;
+    }
     const day = shownDay(), E = window.esc, hmOf = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
     const skip = Sc.events().filter(e => e.day === day && e.status !== 'cancel' && (e.kind === 'meal' || e.kind === 'family' || e.kind === 'other')).sort((a, b) => a.startMin - b.startMin);
     const have = new Set(Sc.events().map(e => e.srcKey).filter(Boolean)), gl = (Sc.SC.gItems || []).filter(x => x.day === day && !x.cancelled).sort((a, b) => a.startMin - b.startMin);
@@ -70,7 +74,8 @@ export function initHome({ sb, uid }) {
     const g = e.target.closest('[data-gc]');
     if (g) {
       const Sc = window.__tsSch, k = g.dataset.gc;
-      if (k === 'skip') { gcOpen = !gcOpen; gc(); }
+      if (k === 'conn') { document.querySelector('#hnav [data-hm=cal]').click(); setTimeout(() => { const b = document.querySelector('[data-sch=feed]'); if (b) b.click(); }, 300); }
+      else if (k === 'skip') { gcOpen = !gcOpen; gc(); }
       else if (k === 'sync') { await Sc.refresh(true); gc(); }
       else if (k === 'add') { await Sc.pendDo('', 'g:' + g.dataset.id); if (window.S.td) window.S.td.loaded = false; window.render(); gc(); }
       else if (k === 'les') { await Sc.pendDo(g.dataset.id, 'lesson'); if (window.S.td) window.S.td.loaded = false; window.render(); gc(); }
