@@ -1,12 +1,12 @@
 // 스케줄러 화면: 월간·주간·일별 전환, 일정 수정, 룬PT·WLP 가져오기, 다른 선생님의 일일 스케줄(시간 블록만).
 // 저장은 lib/cellstore.mjs(브라우저/서버 어댑터)에 맡긴다. 이 파일은 화면과 이벤트만 다룬다.
 import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
-import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=24';
+import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=25';
 import { KINDS, STATUSES, CAT_CHIPS, catOf, catPatch, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
-import { decide, livePeople, hasPass } from './lib/people-match.mjs?v=24';
-import { HOURPX } from './ui/calendar.mjs?v=24';
+import { decide, livePeople, hasPass } from './lib/people-match.mjs?v=25';
+import { HOURPX } from './ui/calendar.mjs?v=25';
 import { HOLD_MS, SNAP_MIN, dropTarget, sameSpot, edgeScroll } from './lib/drag.mjs';
 import { normalizeFeedUrl, guessKind, sigOf } from './lib/feed.mjs';
 import { feedApi, runSync } from './lib/feedstore.mjs';
@@ -219,6 +219,7 @@ export function createScheduler(ctx) {
       h += '<div class="bar" style="gap:6px;margin-bottom:8px"><span class="badge c-pt">연결됨 ' + esc(F.info.host) + '</span><span class="muted">' + (F.info.last_sync ? '마지막 ' + esc(String(F.info.last_sync).slice(5, 16).replace('T', ' ')) : '아직 가져오지 않았어요') + '</span></div>'
         + '<div class="bar" style="gap:6px"><button type="button" class="pri" data-sch="feedsync">' + ic('download') + '지금 가져오기</button><button type="button" class="sm" data-sch="feedoff">연결 끊기</button></div>';
     } else {
+      if (F.rune) h += '<div class="bar" style="margin-bottom:8px"><button type="button" class="pri" data-sch="feedrune">' + ic('calendar') + '룬PT에 저장된 주소로 연결</button></div>';
       h += '<label class="v full">캘린더 공유 주소(ICS)<input type="url" id="feed-url" placeholder="https://calendar.google.com/…/basic.ics" autocomplete="off"></label>'
         + '<div class="bar" style="margin-top:8px"><button type="button" class="pri" data-sch="feedon">' + ic('check') + '연결</button></div>';
     }
@@ -229,7 +230,23 @@ export function createScheduler(ctx) {
     const c = feedCtx(); SC.feed = { busy: '확인하는 중' }; draw();
     if (!c) { SC.feed = { err: '전용 링크나 로그인으로 열면 쓸 수 있어요' }; draw(); return; }
     try { SC.feed = { info: await feedApi(c.sb, c.token).get() }; } catch (e) { SC.feed = { err: '확인하지 못했어요 · schema-5 설정이 필요할 수 있어요' }; }
+    if (SC.feed.info === null) SC.feed.rune = !!(await runeUrl(c));
     draw();
+  }
+  async function runeUrl(c) {   // 룬PT 에 저장해 둔 구글 주소 (로그인 상태일 때만, 내 것만 읽어요)
+    if (!c || c.token) return '';
+    try {
+      const u = await c.sb.auth.getUser(), id = u && u.data && u.data.user && u.data.user.id; if (!id) return '';
+      const r = await c.sb.from('app_state').select('data').eq('owner_id', id).eq('key', 'gcal').maybeSingle();
+      const url = r && r.data && r.data.data && r.data.data.v && r.data.data.v.url, v = normalizeFeedUrl(url);
+      return v.ok ? v.url : '';
+    } catch (e) { return ''; }
+  }
+  async function feedRune() {
+    const c = feedCtx(), url = await runeUrl(c);
+    if (!url) { SC.feed = { err: '룬PT에 저장된 주소를 찾지 못했어요' }; draw(); return; }
+    try { await feedApi(c.sb, c.token).set(url); } catch (e) { SC.feed = { err: String((e && e.message) || '연결하지 못했어요') }; draw(); return; }
+    await feedSync('룬PT 주소로 연결했어요 · ');
   }
   async function feedSync(msg) {
     const c = feedCtx(); if (!c) return;
@@ -366,6 +383,7 @@ export function createScheduler(ctx) {
     else if (a === 'feed') await feedOpen();
     else if (a === 'feedx') { SC.feed = null; draw(); }
     else if (a === 'feedon') await feedOn();
+    else if (a === 'feedrune') await feedRune();
     else if (a === 'feedsync') await feedSync('');
     else if (a === 'refresh') await quickSync(true);
     else if (a === 'pend') await pendDo(d.id, d.op);
