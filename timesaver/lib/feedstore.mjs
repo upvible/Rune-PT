@@ -17,6 +17,13 @@ export async function runSync(api, store, existing, todayStr, opts) {
   const text = await api.fetch(), from = addDays(todayStr, -30), to = addDays(todayStr, 180);
   const { items, warns } = feedEvents(text, from, to);
   const p = planSync(existing, items, from, to, opts), all = p.add.concat(p.update, p.cancel);
-  if (all.length) await store.upsert(all);
-  return { add: p.add.length, update: p.update.length, cancel: p.cancel.length, warns: warns.length };
+  let failed = 0, err = '';
+  if (all.length) {
+    try { await store.upsert(all); }
+    catch (e) {   // 한 건이 문제라서 전체가 막히지 않게 하나씩 다시 저장해 본다
+      err = String((e && e.message) || e).slice(0, 80);
+      for (const ev of all) { try { await store.upsert([ev]); } catch (e2) { failed++; err = String((e2 && e2.message) || e2).slice(0, 80); } }
+    }
+  }
+  return { add: p.add.length, update: p.update.length, cancel: p.cancel.length, warns: warns.length, failed, err, items };
 }

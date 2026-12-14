@@ -1,14 +1,14 @@
 // 스케줄러 화면: 월간·주간·일별 전환, 일정 수정, 룬PT·WLP 가져오기, 다른 선생님의 일일 스케줄(시간 블록만).
 // 저장은 lib/cellstore.mjs(브라우저/서버 어댑터)에 맡긴다. 이 파일은 화면과 이벤트만 다룬다.
 import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
-import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=17';
+import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=18';
 import { KINDS, STATUSES, CAT_CHIPS, catOf, catPatch, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
-import { decide, livePeople, hasPass } from './lib/people-match.mjs?v=17';
-import { HOURPX } from './ui/calendar.mjs?v=17';
+import { decide, livePeople, hasPass } from './lib/people-match.mjs?v=18';
+import { HOURPX } from './ui/calendar.mjs?v=18';
 import { HOLD_MS, SNAP_MIN, dropTarget, sameSpot, edgeScroll } from './lib/drag.mjs';
-import { normalizeFeedUrl } from './lib/feed.mjs';
+import { normalizeFeedUrl, guessKind, sigOf } from './lib/feed.mjs';
 import { feedApi, runSync } from './lib/feedstore.mjs';
 
 const today = () => dayOf(Date.now() + KST);
@@ -122,13 +122,18 @@ export function createScheduler(ctx) {
       }).join('') + (L.length > 6 ? '<span class="muted">외 ' + (L.length - 6) + '개</span>' : '') + '</div>';
   }
   async function pendDo(id, op) {
-    const e = own().find(x => x.id === id); if (!e) return;
+    const e = own().find(x => x.id === id); if (!e && op.indexOf('g:') !== 0) return;
     let patch, targets = [e];
     if (op === 'no') {
       patch = { kind: 'other' };
       const k = String(e.title || '').trim().toLowerCase(), DB = getDB();   // 같은 제목은 다음부터 묻지 않아요
       if (k && DB && DB.cfg) { const ex = DB.cfg.exclude || (DB.cfg.exclude = []); if (!ex.includes(k)) { ex.push(k); touch('cfg'); } }
       targets = own().filter(x => x.source === 'ics' && x.status === 'planned' && !x.kindSure && String(x.title || '').trim().toLowerCase() === k);
+    } else if (op.indexOf('g:') === 0) {   // 구글에는 있는데 앱에 없는 일정을 직접 넣기
+      const it = (SC.gItems || []).find(x => x.key === op.slice(2)); if (!it) return;
+      const g = guessKind(it.title, syncNo()), ne = newEvent({ day: it.day, startMin: it.startMin, endMin: it.endMin, title: it.title, kind: g.sure ? 'pt' : g.kind, member: nameOf0(it.title) || '', source: 'ics', srcKey: it.key, kindSure: false, note: { _sig: sigOf(it) } });
+      try { await SC.store.upsert([ne]); await reload(); note('넣었어요'); } catch (er) { note('넣지 못했어요: ' + String((er && er.message) || er).slice(0, 50), 1); }
+      draw(); return;
     } else if (op === 'lesson') { patch = { kind: 'pt', member: nameOf0(e.title) || e.member || '' };
     } else if (op === 'ot') { patch = { kind: 'ot', member: decide(e.title, SC.people || []).name }; }
     else if (op.indexOf('p:') === 0) {
@@ -154,11 +159,11 @@ export function createScheduler(ctx) {
       if (!i0) { SC.info = null; }
       else {
         const r = await runSync(api, SC.store, SC.events, today(), { no: syncNo() });
-        await reload(); SC.info = await api.get();
+        await reload(); SC.info = await api.get(); SC.gItems = r.items; SC.syncErr = r.failed ? '일정 ' + r.failed + '개를 저장하지 못했어요: ' + r.err : '';
         if (r.add + r.update + r.cancel > 0) window.dispatchEvent(new CustomEvent('ts-synced'));
         if (force) note('가져왔어요 · 새 일정 ' + r.add + ' · 변경 ' + r.update + ' · 취소 ' + r.cancel);
       }
-    } catch (e) { if (force) note('가져오지 못했어요: ' + String((e && e.message) || e).slice(0, 60), 1); }
+    } catch (e) { SC.syncErr = '가져오지 못했어요: ' + String((e && e.message) || e).slice(0, 80); if (force) note(SC.syncErr, 1); }
     SC.syncing = false; await autoResolve(); draw(); window.dispatchEvent(new Event('ts-info'));
   }
   const opt = (list, cur) => list.map(([v, l]) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>').join('');
@@ -227,7 +232,7 @@ export function createScheduler(ctx) {
     const c = feedCtx(); if (!c) return;
     const info = SC.feed && SC.feed.info; SC.feed = { info, busy: '가져오는 중' }; draw();
     try {
-      const r = await runSync(feedApi(c.sb, c.token), SC.store, SC.events, today(), { no: syncNo() });
+      const r = await runSync(feedApi(c.sb, c.token), SC.store, SC.events, today(), { no: syncNo() }); SC.gItems = r.items; SC.syncErr = r.failed ? '일정 ' + r.failed + '개를 저장하지 못했어요: ' + r.err : '';
       await reload(); const f = feedApi(c.sb, c.token);
       SC.feed = { info: await f.get(), ok: (msg || '') + '새 일정 ' + r.add + ' · 변경 ' + r.update + ' · 취소 ' + r.cancel };
     } catch (e) { SC.feed = { info, err: String((e && e.message) || '가져오지 못했어요') }; }
