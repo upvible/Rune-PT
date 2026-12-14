@@ -46,3 +46,8 @@ test('가져오기 계획: 새 일정은 분류되고, 예전에 PT 로 들어�
   const p2 = planSync([old], items.slice(0, 1), '2026-12-01', '2026-12-31');
   assert.equal(p2.update[0].kind, 'meal');
 });
+
+test('수업권: 입력한 숫자가 남아 있어도 계산된 남은 횟수(left)가 0이면 없는 것으로 본다', () => {
+  const Q = [{ id: 'a', name: '김정순', pass_left: 5, left: 0 }, { id: 'b', name: '박정순', pass_left: 5, left: 3 }];
+  const d = decide('정순님', Q); assert.equal(d.state, 'auto'); assert.equal(d.person.name, '박정순');
+});
