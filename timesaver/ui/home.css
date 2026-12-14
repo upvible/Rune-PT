@@ -89,3 +89,11 @@ body.hm-lock{overflow:hidden}
 .mb-flt{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
 .mb-fb{min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
 .mb-fb.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+/* 오늘 수업: 구글 캘린더 가져온 시각 · 수업이 아닌 걸로 본 일정 */
+.hm-gc{margin-top:6px}
+.hm-gr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--muted);font-size:13px}
+.hm-gr button,.hm-gi button{min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.hm-gr .hm-gk{border-color:var(--ot);color:var(--ot)}
+.hm-gl{margin-top:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:4px 12px}
+.hm-gi{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}.hm-gi:first-child{border-top:0}

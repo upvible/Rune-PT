@@ -20,9 +20,12 @@ test('수업권 없는 회원·없는 사람은 OT 회원인지 묻는다', () =
   assert.equal(decide('항진님', P).state, 'ot');
   assert.equal(decide('항진님', P).picks.length, 0);
 });
-test('끝난 회원·임시 이름은 후보에서 뺀다', () => {
+test('끝난 회원은 후보에서 빼고, 임시 이름 회원도 목록에 있으면 후보에 넣는다', () => {
   assert.equal(candidates('은숙', P).length, 0);
-  assert.equal(candidates('임시', P).length, 0);
+  assert.equal(candidates('임시', P).length, 1);
+});
+test('조항진님처럼 임시 이름이어도 목록에 있고 남은 횟수가 있으면 자동 연결', () => {
+  const d = decide('항진님', [{ id: 'x', name: '조항진', temp: true, pass_left: 22, left: 22 }]); assert.equal(d.state, 'auto'); assert.equal(d.person.name, '조항진');
 });
 test('이름이 없는 제목은 묻지 않는다', () => { assert.equal(decide('주간대청소', P).state, 'none'); });
 
@@ -42,6 +45,7 @@ test('가져오기 계획: 새 일정은 분류되고, 예전에 PT 로 들어�
   const p1 = planSync([], items, '2026-12-01', '2026-12-31');
   assert.equal(p1.add.find(e => e.title === '밥600').kind, 'meal');
   assert.equal(p1.add.find(e => e.title === '정순님').kindSure, false);
+  assert.equal(p1.add.find(e => e.title === '정순님').member, '정순');   // 확인 전에도 이름이 보이게
   const old = Object.assign({}, p1.add[0], { kind: 'pt', kindSure: false });
   const p2 = planSync([old], items.slice(0, 1), '2026-12-01', '2026-12-31');
   assert.equal(p2.update[0].kind, 'meal');
