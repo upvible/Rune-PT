@@ -64,18 +64,22 @@
     all('.rt-h').forEach(h => h.onpointerdown = e => drag(e, h.closest('.rt-ex')));
   }
 
-  function drag(e, card) {   // 손잡이를 잡고 위아래로 끌어 순서를 바꿔요. 놓을 때 화면 순서를 그대로 목록에 반영해요
-    e.preventDefault(); const box = card.parentNode, h = e.currentTarget; h.setPointerCapture(e.pointerId); card.classList.add('drag');
+  function drag(e, card) {   // 손잡이를 잡고 위아래로 끌어 순서를 바꿔요. 옮길 때마다 목록 순서도 같이 맞춰요
+    e.preventDefault(); const box = card.parentNode, h = e.currentTarget, orig = st.list.slice(); let over = false;
+    try { h.setPointerCapture(e.pointerId) } catch (x) { /* 캡처 못 해도 진행 */ }
+    card.classList.add('drag');
     const move = ev => {
       const sibs = [...box.children].filter(c => c !== card);
       const next = sibs.find(c => { const r = c.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2 });
       if (next) { if (card.nextSibling !== next) box.insertBefore(card, next) } else if (box.lastElementChild !== card) box.append(card);
+      st.list = [...box.children].map(c => orig[+c.dataset.i]);
     };
     const end = () => {
-      h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', end); h.removeEventListener('pointercancel', end);
-      const order = [...box.children].map(c => +c.dataset.i); st.list = order.map(i => st.list[i]); mount();
+      if (over) return; over = true;
+      ['pointermove', 'pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => h.removeEventListener(t, t === 'pointermove' ? move : end));
+      if (st) mount();   // 칸 번호를 새 순서로 다시 붙여요
     };
-    h.addEventListener('pointermove', move); h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end); h.addEventListener('lostpointercapture', end);
   }
 
   function pickHTML() {
