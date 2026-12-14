@@ -102,11 +102,10 @@
     });
   }
   function bindPick() {   // 입력칸은 다시 그리지 않고 아래 목록만 바꿔요 (한글 입력 중 끊기거나 겹쳐 입력되는 것을 막아요)
-    const q = host.querySelector('#rt-q'), pl = host.querySelector('#rt-pl'); let comp = false, tm = 0;
+    const q = host.querySelector('#rt-q'), pl = host.querySelector('#rt-pl'); let tm = 0;
     const refresh = () => { st.q = q.value; pl.innerHTML = pickItems(); bindItems() };
-    q.addEventListener('compositionstart', () => { comp = true });
-    q.addEventListener('compositionend', () => { comp = false; refresh() });
-    q.addEventListener('input', () => { if (comp) return; clearTimeout(tm); tm = setTimeout(refresh, 120) });
+    const later = () => { clearTimeout(tm); tm = setTimeout(refresh, 60) };   // 조합 중에도 목록만 바꿔요 (입력칸은 건드리지 않아요)
+    q.addEventListener('input', later); q.addEventListener('compositionend', later); q.addEventListener('keyup', later);
     host.querySelectorAll('[data-part]').forEach(b => b.onclick = () => {
       st.q = q.value; st.part = b.dataset.part;
       host.querySelectorAll('[data-part]').forEach(x => x.classList.toggle('on', x === b)); pl.innerHTML = pickItems(); bindItems();

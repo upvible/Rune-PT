@@ -71,3 +71,9 @@ test('가져오기가 취소로 바꾼 일정이 구글에 다시 나타나면 �
   const byHuman = Object.assign({}, base, { status: 'cancel' });   // _gc 없음 = 선생님이 직접 취소
   assert.equal(planSync([byHuman], [it], '2026-12-01', '2026-12-31').update.length, 0);
 });
+
+test('받은 ICS 에서 캘린더 이름과 최근 수정 시각을 읽는다', async () => {
+  const { feedMeta } = await import('../lib/feed.mjs');
+  const m = feedMeta('BEGIN:VCALENDAR\r\nX-WR-CALNAME:룬PT 수업\r\nBEGIN:VEVENT\r\nDTSTAMP:20261214T010000Z\r\nLAST-MODIFIED:20261214T023000Z\r\nEND:VEVENT\r\nEND:VCALENDAR');
+  assert.equal(m.name, '룬PT 수업'); assert.equal(m.newest, '12/14 11:30');
+});
