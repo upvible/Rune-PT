@@ -99,3 +99,6 @@ body.hm-lock{overflow:hidden}
 .hm-gi{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}.hm-gi:first-child{border-top:0}
 .hm-ge{margin:6px 0;padding:8px 12px;border:1px solid var(--bad);border-radius:12px;background:var(--bad-soft);color:var(--bad);font-size:13px;font-weight:700}
 .hm-ge .hm-gl{margin-top:6px;font-weight:400;color:var(--ink)}
+
+/* 아이폰은 글자가 16px 보다 작은 입력칸을 누르면 화면을 확대해서 입력이 끊겨 보여요 */
+.cp input,.cp select,.cp textarea,.mb-q input,.pend-sel{font-size:16px}

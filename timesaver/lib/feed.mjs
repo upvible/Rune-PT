@@ -22,6 +22,15 @@ export function normalizeFeedUrl(raw) {
 // 가져온 값이 그대로인지 확인하는 표식. 사용자가 고치면 달라져서 덮어쓰지 않는다.
 export const sigOf = e => [e.title || '', e.day, e.startMin, e.endMin].join('|');
 
+// 받은 ICS 가 어떤 캘린더이고 언제 마지막으로 바뀌었는지 (잘못된 주소·구글 지연을 눈으로 확인하는 용도)
+export function feedMeta(text) {
+  const s = String(text || ''), nm = (s.match(/^X-WR-CALNAME[^:\r\n]*:(.*)$/mi) || [])[1] || '';
+  let last = 0; const re = /^(?:LAST-MODIFIED|DTSTAMP|CREATED)[^:\r\n]*:(\d{8})T(\d{6})Z/gmi; let m;
+  while ((m = re.exec(s))) { const t = Date.UTC(+m[1].slice(0, 4), +m[1].slice(4, 6) - 1, +m[1].slice(6, 8), +m[2].slice(0, 2), +m[2].slice(2, 4), +m[2].slice(4, 6)); if (t > last) last = t; }
+  const k = last ? new Date(last + 9 * 36e5) : null, z = n => String(n).padStart(2, '0');
+  return { name: nm.replace(/\\,/g, ',').trim(), newest: k ? (k.getUTCMonth() + 1) + '/' + k.getUTCDate() + ' ' + z(k.getUTCHours()) + ':' + z(k.getUTCMinutes()) : '' };
+}
+
 // ICS 글 → 셀 일정(아직 id 없는 초안). from/to 는 'YYYY-MM-DD'.
 export function feedEvents(text, from, to) {
   const raw = parseICS(text), warns = [];
