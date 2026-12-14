@@ -209,6 +209,16 @@ test('정산: 월초 잔여에서 PT·서비스·차감 노쇼를 빼고 조정�
   assert.match(summaryLine(r, '12월'), /총 4회 진행 \[PT 2 \/ OT 1 \/ 서비스 1\].*12월 잔여 정규 8회 \/ 서비스 0회.*특이사항: 보강 예정/);
 });
 
+test('정산: 앱에서 취소로 바꾼 기록(차감 2·보상 1)은 월말 정규에서 빼고 서비스에 더한다. 기록이 없으면 취소는 차감하지 않는다', () => {
+  const text = ics(ev({ s: '20261102T100000', title: '홍길동 PT' }), ev({ s: '20261123T100000', title: '홍길동 취소' }), ev({ s: '20261124T100000', title: '홍길동 취소' }));
+  const st = st0(); st.members['홍길동'] = { openReg: '10', openSvc: '2' };
+  const [a] = computeAll(run(text), [], st);
+  assert.deepEqual([a.closeReg, a.closeSvc, a.c.cancelDed], [9, 2, 0]);
+  const [b] = computeAll(run(text), [], st, { cancels: { '홍길동': { ded: 2, comp: 1 } } });
+  assert.deepEqual([b.closeReg, b.closeSvc, b.c.cancelDed, b.c.cancelComp], [7, 3, 2, 1]);
+  assert.match(summaryLine(b, '12월'), /취소 2회\(차감 2 · 보상 1\)/);
+});
+
 test('노쇼 차감은 기본 차감이고 일정별로 끌 수 있다. 서비스 노쇼는 서비스 잔여에서', () => {
   const text = ics(ev({ s: '20261102T100000', title: '홍길동 PT 노쇼' }), ev({ s: '20261103T100000', title: '박나래 서비스 노쇼' }));
   const res = run(text);

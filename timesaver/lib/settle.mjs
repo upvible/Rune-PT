@@ -5,6 +5,7 @@ import { PAID, CATN } from './classify.mjs';
 export const ST_NAME = { done: '진행', noshow: '노쇼', cancel: '취소' };
 
 // opt.nsInPT: 차감된 노쇼를 "PT 정산" 수치에 포함할지(기본 포함)
+// opt.cancels: {회원이름: {ded: 차감된 취소 수, comp: 보상(서비스권) 수}}  앱에서 취소로 바꾼 기록(전날 밤 12시 전 변경은 빠짐). 없으면 취소는 차감하지 않아요
 // opt.nsDefaultDed: 노쇼 차감 기본값(기본 차감). 일정별 수정 ov[id].ded 가 있으면 그것이 우선.
 export function computeAll(res, names, st, opt) {
   opt = Object.assign({ nsInPT: true, nsDefaultDed: true }, opt || {});
@@ -30,13 +31,15 @@ export function computeAll(res, names, st, opt) {
         if (ded) { if (type === 'pt') c.nsPT++; else if (type === 'sv') c.nsSV++; }
       } else c.cancel++;
     });
+    const cx = (opt.cancels && opt.cancels[name]) || { ded: 0, comp: 0 };
+    c.cancelDed = cx.ded; c.cancelComp = cx.comp;
     const n = c.pt + c.ot + c.sv;
     const oR = num(m.openReg), oS = num(m.openSvc);
     rows.push({
       name, m, c, n, list, shift, dates: [...dayMap].map(([k, v]) => mdw(k) + (v > 1 ? '×' + v : '')), dayCount: dayMap.size,
       settle: c.pt + (opt.nsInPT ? c.nsPT : 0),
-      closeReg: oR == null ? null : oR - c.pt - c.nsPT + (num(m.adjReg) || 0),
-      closeSvc: oS == null ? null : oS - c.sv - c.nsSV + (num(m.adjSvc) || 0),
+      closeReg: oR == null ? null : oR - c.pt - c.nsPT - cx.ded + (num(m.adjReg) || 0),
+      closeSvc: oS == null ? null : oS - c.sv - c.nsSV + cx.comp + (num(m.adjSvc) || 0),
       needReview: !m.ok && c.pt >= 1 && c.pt <= 2, similar: [],
     });
   }
@@ -63,7 +66,7 @@ export function summaryLine(r, nl) {
   const t = [r.name + ': ' + (r.dates.length ? r.dates.join(', ') + ' (' + r.dayCount + '일)' : '진행 없음')];
   t.push('총 ' + r.n + '회 진행 [PT ' + r.c.pt + ' / OT ' + r.c.ot + ' / 서비스 ' + r.c.sv + ']');
   if (r.c.ns) t.push('노쇼 ' + r.c.ns + '회(차감 ' + (r.c.nsPT + r.c.nsSV) + ')');
-  if (r.c.cancel) t.push('취소 ' + r.c.cancel + '회');
+  if (r.c.cancel) t.push('취소 ' + r.c.cancel + '회' + (r.c.cancelDed || r.c.cancelComp ? '(차감 ' + (r.c.cancelDed || 0) + ' · 보상 ' + (r.c.cancelComp || 0) + ')' : ''));
   if (r.closeReg != null || r.closeSvc != null) t.push(nl + ' 잔여 정규 ' + (r.closeReg == null ? '-' : r.closeReg) + '회 / 서비스 ' + (r.closeSvc == null ? '-' : r.closeSvc) + '회');
   if (r.m.memo) t.push('특이사항: ' + r.m.memo);
   return t.join(' · ');
