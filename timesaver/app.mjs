@@ -3,12 +3,12 @@ import { DAY, KST, pad, ym, hm, mdw, dayStart, monthRange, esc, parseICS, instan
 import { CATS, CATN, PAID, NOISE, resolveAll, buildGroups, buildClusters, clusterPatch, clusterKeepBoth, setAlias, mergeWarning, similarTitleSets } from './lib/classify.mjs';
 import { analyze } from './lib/sensors.mjs';
 import { readXlsx } from './lib/xlsx.mjs';
-import { createScheduler } from './sch.mjs?v=16';
+import { createScheduler } from './sch.mjs?v=17';
 import { toTS, cellOv } from './lib/cell.mjs';
 import { BUCKETS, ALERT_TEXT, pickSheet, findHeader, guessCols, parseMembers, forecast, addMonths, fmt1, renewCSV, snapshot } from './lib/renew.mjs';
 import { computeAll, isOTOnly, suggestShift, levelLabel, ST_NAME, nextLabel, summaryCSV, carryCSV, pureCSV, reportText, updatedListCSV, importReport, guessColumns, fillOpening } from './lib/settle.mjs';
 import { emptyDB, emptyMonth, exportJSON, importJSON, localAdapter, serverAdapter, createPersist, isEmptyDB } from './lib/store.mjs';
-import { weekGridHTML, monthGridHTML, weekStart } from './ui/calendar.mjs?v=16';
+import { weekGridHTML, monthGridHTML, weekStart } from './ui/calendar.mjs?v=17';
 import { ic } from './ui/icons.mjs';
 
 const $ = id => document.getElementById(id);
@@ -688,7 +688,7 @@ $('btn-exp-db').innerHTML = ic('download') + '기록 내보내기';
 $('btn-imp-db').innerHTML = ic('upload') + '기록 가져오기';
 $('droptxt').innerHTML = ic('upload') + '.ics 파일 선택 또는 끌어놓기';
 function startHome() {   // 오늘 수업 첫 화면 (실패하면 이유를 화면 아래에 보여 줘요)
-  import('./home.mjs?v=16').then(m => m.initHome({ sb, uid: sbUid })).catch(e => {
+  import('./home.mjs?v=17').then(m => m.initHome({ sb, uid: sbUid })).catch(e => {
     const d = document.createElement('div'); d.setAttribute('role', 'alert');
     d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#b3261e;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px';
     d.textContent = '오늘 수업 화면을 열지 못했어요: ' + String((e && e.message) || e).slice(0, 120); document.body.append(d);
@@ -700,6 +700,7 @@ function showLogin() {   // 로그아웃 상태 (전용 링크가 없을 때)에
   document.body.append(d);
 }
 initStorage().catch(() => { syncState = { kind: 'error' }; drawStat(); }).finally(() => { SCHD.openPanel(); document.body.classList.add('ts-ready'); if (syncState.kind === 'login' && !linkToken) showLogin(); });   // 메인 화면은 스케줄러부터, 로그인했으면 오늘 수업이 위에
+window.__tsSch = SCHD;   // 오늘 수업 화면이 구글 가져온 시각·수업으로 안 본 일정을 보여 줄 때 써요
 window.addEventListener('ts-cal', () => SCHD.refresh(false));   // 캘린더를 열 때·앱으로 돌아올 때 구글 캘린더를 다시 확인 (5분에 한 번)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) SCHD.refresh(false); });
 window.__ts = { S, get DB() { return DB; } };

@@ -1,7 +1,8 @@
 // 캘린더 주소(ICS) 연결: 주소 확인, 일정 변환, 기존 일정과 맞추기. 읽기만 하므로 원본 캘린더는 바뀌지 않는다.
 import { parseICS, instances, dayStart, ymd, DAY } from './core.mjs';
 import { newEvent } from './cell.mjs';
-import { suggest, emptyCfg, NOISE } from './classify.mjs';
+import { suggest, emptyCfg, NOISE, PAID } from './classify.mjs';
+import { nameOf } from './people-match.mjs';
 
 // 서버가 가져와도 되는 주소 (구글·애플·삼성(구글)·아웃룩 공유 주소). 그 밖의 주소는 막는다.
 export const FEED_HOSTS = ['calendar.google.com', 'www.google.com', 'p01-caldav.icloud.com', 'icloud.com', 'outlook.live.com', 'outlook.office365.com', 'calendar.live.com'];
@@ -48,9 +49,11 @@ export function guessKind(title, no) {   // no: '수업 아님'으로 정해 둔
 }
 // 이미 가져온 손대지 않은 일정 중 아직 확인 안 된 것을 다시 분류한다 (예전엔 전부 PT 로 들어왔어요)
 const reclass = (e, no) => {
-  if (e.kindSure || e.member || e.kind !== 'pt') return e;
-  const g = guessKind(e.title, no);
-  return g.kind === 'pt' ? e : Object.assign({}, e, { kind: g.kind, kindSure: g.sure });
+  if (e.kindSure) return e;
+  let r = e;
+  if (e.kind === 'pt' && !e.member) { const g = guessKind(e.title, no); if (g.kind !== 'pt') r = Object.assign({}, e, { kind: g.kind, kindSure: g.sure }); }
+  if (!r.kindSure && !r.member && PAID(r.kind)) { const nm = nameOf(r.title); if (nm) r = Object.assign({}, r, { member: nm }); }   // 회원 확인 전에도 오늘 수업에 이름이 보이게
+  return r;
 };
 
 // 기존 일정(source 'ics')과 새로 가져온 일정을 맞춘다. 반환: { add, update, cancel } (모두 셀 일정 배열)
@@ -65,7 +68,7 @@ export function planSync(existing, items, from, to, opts) {
     if (!cur) {
       if (it.cancelled) continue;
       const g = guessKind(it.title, no);
-      add.push(newEvent({ day: it.day, startMin: it.startMin, endMin: it.endMin, title: it.title, kind: g.kind, source: 'ics', srcKey: it.key, kindSure: g.sure,
+      add.push(newEvent({ day: it.day, startMin: it.startMin, endMin: it.endMin, title: it.title, kind: g.kind, member: !g.sure && PAID(g.kind) ? nameOf(it.title) || '' : '', source: 'ics', srcKey: it.key, kindSure: g.sure,
         note: { _sig: sigOf(it) } }));
     } else if (untouched(cur)) {
       if (it.cancelled) { cancel.push(Object.assign({}, cur, { status: 'cancel' })); continue; }

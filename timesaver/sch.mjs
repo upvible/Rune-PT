@@ -1,12 +1,12 @@
 // 스케줄러 화면: 월간·주간·일별 전환, 일정 수정, 룬PT·WLP 가져오기, 다른 선생님의 일일 스케줄(시간 블록만).
 // 저장은 lib/cellstore.mjs(브라우저/서버 어댑터)에 맡긴다. 이 파일은 화면과 이벤트만 다룬다.
 import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
-import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=16';
+import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=17';
 import { KINDS, STATUSES, CAT_CHIPS, catOf, catPatch, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
-import { decide, livePeople, hasPass } from './lib/people-match.mjs?v=16';
-import { HOURPX } from './ui/calendar.mjs?v=16';
+import { decide, livePeople, hasPass } from './lib/people-match.mjs?v=17';
+import { HOURPX } from './ui/calendar.mjs?v=17';
 import { HOLD_MS, SNAP_MIN, dropTarget, sameSpot, edgeScroll } from './lib/drag.mjs';
 import { normalizeFeedUrl } from './lib/feed.mjs';
 import { feedApi, runSync } from './lib/feedstore.mjs';
@@ -24,7 +24,7 @@ const label = (mode, day) => {
   const ws = weekStart(dayMs(day)), we = ws + 6 * DAY, a = new Date(ws), b = new Date(we);
   return (a.getUTCMonth() + 1) + '/' + a.getUTCDate() + ' ~ ' + (b.getUTCMonth() + 1) + '/' + b.getUTCDate();
 };
-const view = e => { const b = dayMs(e.day); return { id: e.id, title: (isPaidKind(e.kind) && e.member) || e.title || '(제목 없음)', start: b + e.startMin * 6e4, end: b + e.endMin * 6e4, cat: catOf(e), member: e.member, status: e.status === 'planned' || e.status === 'done' ? 'done' : e.status, conf: !(e.source === 'ics' && !e.kindSure && !e.member && isPaidKind(e.kind)) }; };
+const view = e => { const b = dayMs(e.day); return { id: e.id, title: (isPaidKind(e.kind) && e.member) || e.title || '(제목 없음)', start: b + e.startMin * 6e4, end: b + e.endMin * 6e4, cat: catOf(e), member: e.member, status: e.status === 'planned' || e.status === 'done' ? 'done' : e.status, conf: !(e.source === 'ics' && !e.kindSure && isPaidKind(e.kind)) }; };
 
 export function createScheduler(ctx) {
   const { $, getSb, getLink, note, mergeNames, getDB, touch, useForSettle } = ctx;
@@ -95,7 +95,7 @@ export function createScheduler(ctx) {
   }
   const pendRaw = () => {
     const t = today(), lo = addDays(t, -7), hi = addDays(t, 30);
-    return own().filter(e => e.source === 'ics' && e.status === 'planned' && !e.kindSure && !e.member && isPaidKind(e.kind) && e.day >= lo && e.day <= hi)
+    return own().filter(e => e.source === 'ics' && e.status === 'planned' && !e.kindSure && isPaidKind(e.kind) && e.day >= lo && e.day <= hi)
       .sort((a, b) => a.day.localeCompare(b.day) || a.startMin - b.startMin).map(e => ({ e, d: decide(e.title, SC.people || []) })).filter(x => x.d.state !== 'none');
   };
   async function autoResolve() {   // 수업권 있는 회원이 딱 한 명이면 물어보지 않고 연결해요
@@ -128,7 +128,8 @@ export function createScheduler(ctx) {
       patch = { kind: 'other' };
       const k = String(e.title || '').trim().toLowerCase(), DB = getDB();   // 같은 제목은 다음부터 묻지 않아요
       if (k && DB && DB.cfg) { const ex = DB.cfg.exclude || (DB.cfg.exclude = []); if (!ex.includes(k)) { ex.push(k); touch('cfg'); } }
-      targets = own().filter(x => x.source === 'ics' && x.status === 'planned' && !x.kindSure && !x.member && String(x.title || '').trim().toLowerCase() === k);
+      targets = own().filter(x => x.source === 'ics' && x.status === 'planned' && !x.kindSure && String(x.title || '').trim().toLowerCase() === k);
+    } else if (op === 'lesson') { patch = { kind: 'pt', member: nameOf0(e.title) || e.member || '' };
     } else if (op === 'ot') { patch = { kind: 'ot', member: decide(e.title, SC.people || []).name }; }
     else if (op.indexOf('p:') === 0) {
       const p = (SC.people || []).find(x => x.id === op.slice(2)); if (!p) return;
@@ -137,6 +138,7 @@ export function createScheduler(ctx) {
     try { await SC.store.upsert(targets.map(x => applyEdit(x, patch))); await reload(); note('정했어요'); } catch (er) { note('저장하지 못했어요', 1); }
     draw();
   }
+  const nameOf0 = t => decide(t, []).name;
   const syncNo = () => { const DB = getDB(); return (DB && DB.cfg && DB.cfg.exclude) || []; };
   const lastTxt = () => {
     const t = SC.info && SC.info.last_sync && Date.parse(SC.info.last_sync); if (!t) return '';
@@ -157,7 +159,7 @@ export function createScheduler(ctx) {
         if (force) note('가져왔어요 · 새 일정 ' + r.add + ' · 변경 ' + r.update + ' · 취소 ' + r.cancel);
       }
     } catch (e) { if (force) note('가져오지 못했어요: ' + String((e && e.message) || e).slice(0, 60), 1); }
-    SC.syncing = false; await autoResolve(); draw();
+    SC.syncing = false; await autoResolve(); draw(); window.dispatchEvent(new Event('ts-info'));
   }
   const opt = (list, cur) => list.map(([v, l]) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>').join('');
   function formHTML() {
@@ -455,5 +457,5 @@ export function createScheduler(ctx) {
     }, { passive: true });
   }
   async function openPanel() { SC.open = !SC.open; if (SC.open && !SC.loaded) { draw(); await ensure(); } draw(); if (SC.open) autoFeed(); }
-  return { SC, draw, click, dayClick, slotClick, change, openPanel, ensure, events: own, refresh: quickSync };
+  return { SC, draw, click, dayClick, slotClick, change, openPanel, ensure, events: own, refresh: quickSync, pendDo, lastTxt };
 }
