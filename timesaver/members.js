@@ -7,6 +7,7 @@
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
     search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    ok: '<path d="M20 6 9 17l-5-5"/>',
     pen: '<path d="M21.2 8.8 15.2 2.8 3 15v6h6z"/><path d="m14 4 6 6"/>',
     copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
     ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'
@@ -44,7 +45,7 @@
     return `<div class="card mb-row"><div class="mb-top"><b>${E(p.name)}</b><span class="mb-k">${p.kind === 'OT' ? 'OT' : 'PT'}</span><span class="mb-sp"></span>${chips}</div>
       ${p.kind === 'OT' ? '' : `<div class="mb-bar" role="img" aria-label="잔여 ${l == null ? '미입력' : l + '회'}"><i style="width:${br ? br.pct : 0}%" class="${br && br.warn ? 'w' : ''}"></i></div>
       <div class="mb-sub">${l == null ? '잔여 미입력' : '잔여 ' + l + '회'}${p.pass_svc ? ' · 서비스 ' + p.pass_svc + '회' : ''}${M.last[p.id] ? ' · 마지막 ' + md(M.last[p.id]) : ''}</div>`}
-      <div class="mb-acts">${p.kind === 'OT' ? '' : `<button type="button" class="mb-b" data-m="pass" data-v="${E(p.id)}">${ic('pen')}잔여 입력</button>`}${WLP_MLIST.eligible(p) ? `<button type="button" class="mb-b" data-m="link" data-v="${E(p.id)}">${ic('link')}링크</button>` : ''}</div></div>`;
+      <div class="mb-acts">${p.kind === 'OT' ? '' : `<button type="button" class="mb-b" data-m="pass" data-v="${E(p.id)}">${ic('pen')}잔여 입력</button>`}${p.temp && p.kind !== 'OT' ? `<button type="button" class="mb-b" data-m="formal" data-v="${E(p.id)}">${ic('ok')}정식 회원으로</button>` : ''}${WLP_MLIST.eligible(p) ? `<button type="button" class="mb-b" data-m="link" data-v="${E(p.id)}">${ic('link')}링크</button>` : ''}</div></div>`;
   }
   const hasLeft = p => p.kind !== 'OT' && (left(p) || 0) > 0;
   function rowsHtml() {
@@ -93,6 +94,12 @@
       const r = await sb.from('wlp_people').insert({ name, kind: 'PT', temp: false, owner_id: M.uid, source: 'manual', pass_left: n, pass_n: n == null ? null : 0 }).select('id,name,kind,temp,merged_into,pass_left,pass_n,pass_svc').single();
       if (r.error) return toast('등록하지 못했어요: ' + r.error.message.slice(0, 40));
       M.people.push(r.data); M.people.sort((a, b) => a.name.localeCompare(b.name, 'ko')); M.sheet = null; draw(); toast(name + ' 회원을 등록했어요');
+    },
+    async formal(v) {   // 임시 이름 회원을 정식 회원으로 바꿔요 (그래야 링크·서명이 열려요)
+      const p = M.people.find(x => x.id === v); if (!p || !window.confirm(p.name + '님을 정식 회원으로 바꿀까요?')) return;
+      const r = await sb.from('wlp_people').update({ temp: false, updated_at: new Date().toISOString() }).eq('id', v);
+      if (r.error) return toast('바꾸지 못했어요: ' + r.error.message.slice(0, 40));
+      p.temp = false; draw(); toast(p.name + '님을 정식 회원으로 바꿨어요');
     },
     async link(v) {
       const r = await sb.rpc('wlp_member_link_issue', { p_person: v });
