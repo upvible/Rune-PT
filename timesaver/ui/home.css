@@ -102,3 +102,6 @@ body.hm-lock{overflow:hidden}
 
 /* 아이폰은 글자가 16px 보다 작은 입력칸을 누르면 화면을 확대해서 입력이 끊겨 보여요 */
 .cp input,.cp select,.cp textarea,.mb-q input,.pend-sel{font-size:16px}
+
+/* 위쪽 제목·저장 표시·옛 버튼 줄은 숨겨요 (코드는 그대로 두고 화면에서만 가려요) */
+.hdr{display:none}
