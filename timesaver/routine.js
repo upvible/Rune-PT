@@ -82,23 +82,36 @@
     h.addEventListener('pointermove', move); h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end); h.addEventListener('lostpointercapture', end);
   }
 
-  function pickHTML() {
+  const pickItems = () => {
     const parts = typeof WLP_P !== 'undefined' ? WLP_P : {}, q = st.q.trim().replace(/\s+/g, '');
     const list = (typeof WLP_LIST === 'function' ? WLP_LIST() : []).filter(e => (!st.part || e.part === st.part) && (!q || (e.name + (e.al || '')).replace(/\s+/g, '').includes(q)));
+    return list.slice(0, 80).map(e => `<button type="button" class="rt-pi" data-ex="${esc(e.id)}"><b>${esc(e.name)}</b><small>${esc(parts[e.part] || '')}</small></button>`).join('') || '<p class="cp-s">찾는 운동이 없어요</p>';
+  };
+  function pickHTML() {
+    const parts = typeof WLP_P !== 'undefined' ? WLP_P : {};
     return `<div class="cp-in"><h2>운동 담기</h2>
       <input class="cp-hw" id="rt-q" type="text" placeholder="운동 이름 검색" autocomplete="off" value="${esc(st.q)}" aria-label="운동 이름 검색">
       <div class="rt-parts"><button type="button" class="rt-pt${st.part ? '' : ' on'}" data-part="">전체</button>${Object.keys(parts).map(k => `<button type="button" class="rt-pt${st.part === k ? ' on' : ''}" data-part="${k}">${esc(parts[k])}</button>`).join('')}</div>
-      <div class="rt-pl">${list.slice(0, 80).map(e => `<button type="button" class="rt-pi" data-ex="${esc(e.id)}"><b>${esc(e.name)}</b><small>${esc(parts[e.part] || '')}</small></button>`).join('') || '<p class="cp-s">찾는 운동이 없어요</p>'}</div>
+      <div class="rt-pl" id="rt-pl">${pickItems()}</div>
       <div class="cp-acts"><button type="button" class="cp-b" data-k="back">뒤로</button></div></div>`;
   }
-  function bindPick() {
-    const q = host.querySelector('#rt-q');
-    q.oninput = () => { st.q = q.value; const pos = q.selectionStart; mount(); const n = host.querySelector('#rt-q'); n.focus(); n.setSelectionRange(pos, pos) };
-    host.querySelectorAll('[data-part]').forEach(b => b.onclick = () => { st.part = b.dataset.part; mount() });
+  function bindItems() {
     host.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
       if (st.list.length >= MAX) return toast('운동은 6개까지예요');
       const e = WLP_EX[b.dataset.ex]; st.list.push({ id: b.dataset.ex, name: e && e.name, sets: blank() }); st.pick = false; mount();
     });
+  }
+  function bindPick() {   // 입력칸은 다시 그리지 않고 아래 목록만 바꿔요 (한글 입력 중 끊기거나 겹쳐 입력되는 것을 막아요)
+    const q = host.querySelector('#rt-q'), pl = host.querySelector('#rt-pl'); let comp = false, tm = 0;
+    const refresh = () => { st.q = q.value; pl.innerHTML = pickItems(); bindItems() };
+    q.addEventListener('compositionstart', () => { comp = true });
+    q.addEventListener('compositionend', () => { comp = false; refresh() });
+    q.addEventListener('input', () => { if (comp) return; clearTimeout(tm); tm = setTimeout(refresh, 120) });
+    host.querySelectorAll('[data-part]').forEach(b => b.onclick = () => {
+      st.q = q.value; st.part = b.dataset.part;
+      host.querySelectorAll('[data-part]').forEach(x => x.classList.toggle('on', x === b)); pl.innerHTML = pickItems(); bindItems();
+    });
+    bindItems();
     host.querySelector('[data-k=back]').onclick = () => { st.pick = false; mount() };
   }
 
