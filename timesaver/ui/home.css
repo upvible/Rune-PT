@@ -57,3 +57,10 @@ body.hm-lock{overflow:hidden}
 .hm-dn{display:flex;align-items:center;gap:4px}
 .hm-dn button{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0 10px}
 .hm-dn button.on{color:var(--muted)}
+
+/* 로그아웃 상태: 로그인 전용 화면 */
+.hm-login{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:center;justify-content:center}
+.hl-in{display:flex;flex-direction:column;align-items:center;gap:14px}
+.hl-in .hmi{width:40px;height:40px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hl-in h1{margin:0}
+.hl-b{display:inline-flex;align-items:center;justify-content:center;min-width:180px;min-height:48px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:600;text-decoration:none}
