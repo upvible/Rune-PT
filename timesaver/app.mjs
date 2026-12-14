@@ -51,6 +51,7 @@ async function initStorage() {
       const { data } = await sb.auth.getSession();
       if (data && data.session) {
         sbUid = data.session.user.id;
+        startHome();   // 전체 기록을 읽는 동안 오늘 수업도 같이 불러와요
         const sv = serverAdapter(sb, data.session.user.id), r = await sv.load();
         server = sv; kind = 'server';
         if (r.count === 0 && !isEmptyDB(localDB)) DB = localDB; else DB = r.DB;
@@ -664,14 +665,12 @@ $('btn-renew').innerHTML = ic('calendar') + '재등록 예상';
 $('btn-exp-db').innerHTML = ic('download') + '기록 내보내기';
 $('btn-imp-db').innerHTML = ic('upload') + '기록 가져오기';
 $('droptxt').innerHTML = ic('upload') + '.ics 파일 선택 또는 끌어놓기';
-initStorage().catch(() => { syncState = { kind: 'error' }; drawStat(); }).finally(() => {
-  if (sb && sbUid && syncState.kind === 'server') {   // 오늘 수업 첫 화면 (실패하면 이유를 화면 아래에 보여 줘요)
-    import('./home.mjs?v=5').then(m => m.initHome({ sb, uid: sbUid })).catch(e => {
-      const d = document.createElement('div'); d.setAttribute('role', 'alert');
-      d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#b3261e;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px';
-      d.textContent = '오늘 수업 화면을 열지 못했어요: ' + String((e && e.message) || e).slice(0, 120); document.body.append(d);
-    });
-  }
-  SCHD.openPanel();
-});   // 메인 화면은 스케줄러부터, 로그인했으면 오늘 수업이 위에
+function startHome() {   // 오늘 수업 첫 화면 (실패하면 이유를 화면 아래에 보여 줘요)
+  import('./home.mjs?v=6').then(m => m.initHome({ sb, uid: sbUid })).catch(e => {
+    const d = document.createElement('div'); d.setAttribute('role', 'alert');
+    d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#b3261e;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px';
+    d.textContent = '오늘 수업 화면을 열지 못했어요: ' + String((e && e.message) || e).slice(0, 120); document.body.append(d);
+  });
+}
+initStorage().catch(() => { syncState = { kind: 'error' }; drawStat(); }).finally(() => { SCHD.openPanel(); });   // 메인 화면은 스케줄러부터, 로그인했으면 오늘 수업이 위에
 window.__ts = { S, get DB() { return DB; } };

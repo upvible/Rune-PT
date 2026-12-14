@@ -11,7 +11,24 @@
 <link rel="apple-touch-icon" href="./icons/icon-180.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="stylesheet" href="./ui/style.css">
-<link rel="stylesheet" href="./ui/home.css?v=5">
+<link rel="modulepreload" href="./app.mjs?v=6">
+<link rel="modulepreload" href="./home.mjs?v=6">
+<link rel="modulepreload" href="./sch.mjs">
+<link rel="modulepreload" href="./lib/core.mjs">
+<link rel="modulepreload" href="./lib/classify.mjs">
+<link rel="modulepreload" href="./lib/store.mjs">
+<link rel="modulepreload" href="./lib/cellstore.mjs">
+<link rel="modulepreload" href="./lib/cell.mjs">
+<link rel="modulepreload" href="./lib/settle.mjs">
+<link rel="modulepreload" href="./lib/renew.mjs">
+<link rel="modulepreload" href="./lib/sensors.mjs">
+<link rel="modulepreload" href="./lib/xlsx.mjs">
+<link rel="modulepreload" href="./lib/drag.mjs">
+<link rel="modulepreload" href="./lib/feed.mjs">
+<link rel="modulepreload" href="./lib/feedstore.mjs">
+<link rel="modulepreload" href="./ui/calendar.mjs">
+<link rel="modulepreload" href="./ui/icons.mjs">
+<link rel="stylesheet" href="./ui/home.css?v=6">
 </head>
 <body>
 <div class="wrap">
@@ -44,13 +61,13 @@
   </section>
   <datalist id="dl-members"></datalist>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" onerror="window.__sbFail=1"></script>
-<script src="../wlp/config.js" onerror="window.__cfgFail=1"></script>
-<script src="../wlp/ex.js?v=5"></script>
-<script src="../wlp/today-core.js?v=5"></script>
-<script src="../wlp/today.js?v=5"></script>
-<script src="../wlp/sign-core.js?v=5"></script>
-<script src="./complete.js?v=5"></script>
-<script type="module" src="./app.mjs?v=5"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" onerror="window.__sbFail=1" defer></script>
+<script defer src="../wlp/config.js" onerror="window.__cfgFail=1"></script>
+<script defer src="../wlp/ex.js?v=6"></script>
+<script defer src="../wlp/today-core.js?v=6"></script>
+<script defer src="../wlp/today.js?v=6"></script>
+<script defer src="../wlp/sign-core.js?v=6"></script>
+<script defer src="./complete.js?v=6"></script>
+<script type="module" src="./app.mjs?v=6"></script>
 </body>
 </html>
