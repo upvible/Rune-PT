@@ -84,7 +84,7 @@ export function createScheduler(ctx) {
   /* ---------- 회원 확인 (가져온 일정 → 어느 회원인지) ---------- */
   async function loadPeople() {
     const s = getSb(); if (!s || SC.peopleBusy) return; SC.peopleBusy = true;
-    try { const r = await s.sb.from('wlp_people').select('*').eq('owner_id', s.uid); SC.people = r.error ? [] : (r.data || []); } catch (e) { SC.people = []; }
+    try { const r = await s.sb.from('wlp_people').select('*').eq('owner_id', s.uid); if (!r.error) SC.people = r.data || []; } catch (e) { /* 못 읽으면 카드를 띄우지 않아요 (모두 모르는 사람으로 묻지 않게) */ }
     SC.peopleBusy = false;
   }
   const pendRaw = () => {
@@ -108,9 +108,9 @@ export function createScheduler(ctx) {
     const opts = '<option value="">회원 직접 고르기</option>' + all.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + (hasPass(p) ? ' (잔여 ' + (Number(p.pass_left) || 0) + '회)' : '') + '</option>').join('');
     return '<div class="card pend"><div class="bar" style="margin-bottom:8px"><b>' + ic('alert', 14) + '확인이 필요한 일정</b><span class="badge c-warn">' + L.length + '</span></div>'
       + L.slice(0, 6).map(({ e, d }) => {
-        const q = d.state === 'pick' ? esc(d.name) + '님은 누구인가요?' : esc(d.name) + '님은 OT 회원인가요?';
+        const q = d.state === 'pick' || d.picks.length ? esc(d.name) + '님은 누구인가요?' : esc(d.name) + '님은 OT 회원인가요?';
         const btns = d.state === 'pick' ? d.picks.map(p => bt(e.id, 'p:' + p.id, esc(p.name) + ' <span class="muted">잔여 ' + (Number(p.pass_left) || 0) + '회</span>')).join('')
-          : bt(e.id, 'ot', 'OT 회원') + d.picks.map(p => bt(e.id, 'p:' + p.id, esc(p.name) + ' <span class="muted">수업권 없음</span>')).join('');
+          : d.picks.map(p => bt(e.id, 'p:' + p.id, esc(p.name) + ' <span class="muted">수업권 없음</span>')).join('') + bt(e.id, 'ot', 'OT 회원');
         return '<div class="pend-i"><div><b>' + esc(e.day.slice(5).replace('-', '/') + ' ' + hmOf(e.startMin)) + '</b> <span class="muted">' + esc(e.title) + '</span></div><div class="pend-q">' + q + '</div>'
           + '<div class="bar" style="gap:6px">' + btns + '<select class="pend-sel" data-id="' + esc(e.id) + '" aria-label="회원 직접 고르기">' + opts + '</select>' + bt(e.id, 'no', '수업 아님') + '</div></div>';
       }).join('') + (L.length > 6 ? '<span class="muted">외 ' + (L.length - 6) + '개</span>' : '') + '</div>';
