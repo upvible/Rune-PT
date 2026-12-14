@@ -1,0 +1,125 @@
+/* 타임세이버 첫 화면의 "루틴": 운동 담기(최대 6개) → 순서 끌어 옮기기 → 세트별 무게·횟수 → 저장
+   서버 함수 wlp_routine_set (wlp-schema-19.sql). 필요: ex.js(WLP_EX · WLP_LIST · WLP_P) · 전역 sb, toast, TD(), tdPerson */
+(function () {
+  'use strict';
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const IC = {
+    grip: '<circle cx="9" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="18" r="1"/>',
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    hist: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>'
+  };
+  const svg = k => '<svg class="cpi" viewBox="0 0 24 24">' + IC[k] + '</svg>';
+  const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const MAX = 6;
+  let host = null, st = null;
+
+  const exName = x => (typeof WLP_EX !== 'undefined' && WLP_EX[x.id] && !WLP_EX[x.id].missing ? WLP_EX[x.id].name : x.name) || '(이름 없음)';
+  const blank = () => [0, 1, 2].map(() => ({ t: 'M', w: null, r: null, done: false }));
+  const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) || n < 0 ? null : n };
+  const clean = list => list.filter(x => x && x.id).slice(0, MAX).map(x => ({ id: x.id, name: exName(x), sets: (x.sets || []).map(s => ({ t: s.t || 'M', w: s.w, r: s.r, done: s.w != null && s.r != null })) }));
+
+  function close() { if (host) { host.remove(); host = null } st = null; document.body.classList.add('hm-lock') }
+  function mount() {
+    if (!host) { host = document.createElement('div'); host.className = 'cp rt'; host.setAttribute('role', 'dialog'); host.setAttribute('aria-modal', 'true'); document.body.append(host) }
+    host.innerHTML = st.pick ? pickHTML() : listHTML(); (st.pick ? bindPick : bindList)();
+  }
+
+  async function open(id) {
+    const o = TD(), it = o.items.find(x => String(x.id) === String(id)); if (!it) return;
+    const p = tdPerson(it, o.people, o.les);
+    if (!p) return toast('회원 카드를 먼저 연결해 주세요');
+    st = { it, p, list: [], pick: false, part: '', q: '', busy: false };
+    try {
+      const r = await sb.from('wlp_lessons').select('slots').eq('schedule_id', it.id).maybeSingle();
+      if (r.error) throw r.error;
+      st.list = ((r.data && r.data.slots) || []).filter(x => x && x.id).map(x => ({ id: x.id, name: x.name, sets: (x.sets && x.sets.length ? x.sets : blank()).map(s => ({ t: s.t || 'M', w: s.w == null ? null : s.w, r: s.r == null ? null : s.r })) }));
+    } catch (e) { st = null; return toast('루틴을 불러오지 못했어요') }
+    mount();
+  }
+
+  function listHTML() {
+    const L = st.list;
+    return `<div class="cp-in"><h2>${esc(st.p.name)} · ${hm(st.it.start_min)}</h2>
+      <div class="rt-list" id="rt-list">${L.map((x, i) => `<div class="rt-ex" data-i="${i}"><div class="rt-hd"><span class="rt-h" aria-label="순서 바꾸기"><svg class="cpi" viewBox="0 0 24 24">${IC.grip}</svg></span><b>${esc(exName(x))}</b><button type="button" class="rt-x" data-del="${i}" aria-label="운동 빼기">${svg('x')}</button></div>
+        ${x.sets.map((s, j) => `<div class="rt-set"><span>${j + 1}</span><input type="text" inputmode="decimal" data-w="${i}.${j}" value="${s.w == null ? '' : s.w}" aria-label="무게"><em>kg</em><input type="text" inputmode="numeric" data-r="${i}.${j}" value="${s.r == null ? '' : s.r}" aria-label="횟수"><em>회</em><button type="button" class="rt-x" data-ds="${i}.${j}" aria-label="세트 빼기">${svg('x')}</button></div>`).join('')}
+        <button type="button" class="rt-add" data-as="${i}">${svg('plus')}세트</button></div>`).join('')}</div>
+      ${L.length < MAX ? `<button type="button" class="cp-b" data-k="add">${svg('plus')}운동 담기</button>` : ''}
+      ${!L.length ? `<button type="button" class="cp-b" data-k="prev">${svg('hist')}지난 수업 루틴 가져오기</button>` : ''}
+      <div class="cp-acts"><button type="button" class="cp-b" data-k="no">닫기</button><button type="button" class="cp-b pri" data-k="save"${st.busy ? ' disabled' : ''}>${svg('check')}저장</button></div></div>`;
+  }
+  function bindList() {
+    const q = s => host.querySelector(s), all = s => [...host.querySelectorAll(s)];
+    const ij = v => v.split('.').map(Number);
+    all('[data-w]').forEach(e => e.oninput = () => { const [i, j] = ij(e.dataset.w); st.list[i].sets[j].w = num(e.value) });
+    all('[data-r]').forEach(e => e.oninput = () => { const [i, j] = ij(e.dataset.r); const n = num(e.value); st.list[i].sets[j].r = n == null ? null : Math.round(n) });
+    all('[data-del]').forEach(e => e.onclick = () => { st.list.splice(+e.dataset.del, 1); mount() });
+    all('[data-ds]').forEach(e => e.onclick = () => { const [i, j] = ij(e.dataset.ds); st.list[i].sets.splice(j, 1); mount() });
+    all('[data-as]').forEach(e => e.onclick = () => { const x = st.list[+e.dataset.as], l = x.sets[x.sets.length - 1]; if (x.sets.length >= 20) return; x.sets.push({ t: 'M', w: l ? l.w : null, r: l ? l.r : null }); mount() });
+    const add = q('[data-k=add]'); if (add) add.onclick = () => { st.pick = true; st.q = ''; mount() };
+    const prev = q('[data-k=prev]'); if (prev) prev.onclick = loadPrev;
+    q('[data-k=no]').onclick = close;
+    q('[data-k=save]').onclick = save;
+    all('.rt-h').forEach(h => h.onpointerdown = e => drag(e, h.closest('.rt-ex')));
+  }
+
+  function drag(e, card) {   // 손잡이를 잡고 위아래로 끌어 순서를 바꿔요. 놓을 때 화면 순서를 그대로 목록에 반영해요
+    e.preventDefault(); const box = card.parentNode, h = e.currentTarget; h.setPointerCapture(e.pointerId); card.classList.add('drag');
+    const move = ev => {
+      const sibs = [...box.children].filter(c => c !== card);
+      const next = sibs.find(c => { const r = c.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2 });
+      if (next) { if (card.nextSibling !== next) box.insertBefore(card, next) } else if (box.lastElementChild !== card) box.append(card);
+    };
+    const end = () => {
+      h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', end); h.removeEventListener('pointercancel', end);
+      const order = [...box.children].map(c => +c.dataset.i); st.list = order.map(i => st.list[i]); mount();
+    };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+  }
+
+  function pickHTML() {
+    const parts = typeof WLP_P !== 'undefined' ? WLP_P : {}, q = st.q.trim().replace(/\s+/g, '');
+    const list = (typeof WLP_LIST === 'function' ? WLP_LIST() : []).filter(e => (!st.part || e.part === st.part) && (!q || (e.name + (e.al || '')).replace(/\s+/g, '').includes(q)));
+    return `<div class="cp-in"><h2>운동 담기</h2>
+      <input class="cp-hw" id="rt-q" type="text" placeholder="운동 이름 검색" autocomplete="off" value="${esc(st.q)}" aria-label="운동 이름 검색">
+      <div class="rt-parts"><button type="button" class="rt-pt${st.part ? '' : ' on'}" data-part="">전체</button>${Object.keys(parts).map(k => `<button type="button" class="rt-pt${st.part === k ? ' on' : ''}" data-part="${k}">${esc(parts[k])}</button>`).join('')}</div>
+      <div class="rt-pl">${list.slice(0, 80).map(e => `<button type="button" class="rt-pi" data-ex="${esc(e.id)}"><b>${esc(e.name)}</b><small>${esc(parts[e.part] || '')}</small></button>`).join('') || '<p class="cp-s">찾는 운동이 없어요</p>'}</div>
+      <div class="cp-acts"><button type="button" class="cp-b" data-k="back">뒤로</button></div></div>`;
+  }
+  function bindPick() {
+    const q = host.querySelector('#rt-q');
+    q.oninput = () => { st.q = q.value; const pos = q.selectionStart; mount(); const n = host.querySelector('#rt-q'); n.focus(); n.setSelectionRange(pos, pos) };
+    host.querySelectorAll('[data-part]').forEach(b => b.onclick = () => { st.part = b.dataset.part; mount() });
+    host.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
+      if (st.list.length >= MAX) return toast('운동은 6개까지예요');
+      const e = WLP_EX[b.dataset.ex]; st.list.push({ id: b.dataset.ex, name: e && e.name, sets: blank() }); st.pick = false; mount();
+    });
+    host.querySelector('[data-k=back]').onclick = () => { st.pick = false; mount() };
+  }
+
+  async function loadPrev() {
+    try {
+      const r = await sb.from('wlp_lessons').select('slots').eq('person_id', st.p.id).eq('status', '완료').neq('schedule_id', st.it.id).order('day', { ascending: false }).order('start_min', { ascending: false }).limit(1);
+      if (r.error) throw r.error;
+      const s = r.data && r.data[0] && r.data[0].slots;
+      if (!s || !s.length) return toast('지난 수업 루틴이 없어요');
+      st.list = s.filter(x => x && x.id).slice(0, MAX).map(x => ({ id: x.id, name: x.name, sets: blank() })); mount();
+    } catch (e) { toast('불러오지 못했어요') }
+  }
+
+  async function save() {
+    if (st.busy) return; st.busy = true; mount();
+    try {
+      const r = await sb.rpc('wlp_routine_set', { p_schedule: st.it.id, p_person: st.p.id, p_slots: clean(st.list) });
+      if (r.error) throw r.error;
+      toast('루틴을 저장했어요'); close();
+    } catch (e) {
+      st.busy = false; if (host) mount();
+      const m = String((e && e.message) || e);
+      toast(/could not find|schema cache/i.test(m) || (e && e.code === 'PGRST202') ? '저장하려면 SQL 19단계를 먼저 실행해 주세요' : '저장하지 못했어요: ' + m.slice(0, 60));
+    }
+  }
+
+  window.WLP_ROUTINE = { open };
+})();
