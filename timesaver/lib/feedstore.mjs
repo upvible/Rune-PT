@@ -13,10 +13,10 @@ export function feedApi(sb, token) {
 }
 
 // 가져와서 맞추기: 오늘 기준 30일 전 ~ 180일 뒤. 반환: 추가·변경·취소 건수
-export async function runSync(api, store, existing, todayStr) {
+export async function runSync(api, store, existing, todayStr, opts) {
   const text = await api.fetch(), from = addDays(todayStr, -30), to = addDays(todayStr, 180);
   const { items, warns } = feedEvents(text, from, to);
-  const p = planSync(existing, items, from, to), all = p.add.concat(p.update, p.cancel);
+  const p = planSync(existing, items, from, to, opts), all = p.add.concat(p.update, p.cancel);
   if (all.length) await store.upsert(all);
   return { add: p.add.length, update: p.update.length, cancel: p.cancel.length, warns: warns.length };
 }

@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { decide, candidates } from '../lib/people-match.mjs';
+import { guessKind, planSync } from '../lib/feed.mjs';
+
+const P = [{ id: '1', name: '김정순', pass_left: 5 }, { id: '2', name: '박정순', pass_left: 0 }, { id: '3', name: '장명진', pass_left: 3 }, { id: '4', name: '강명진', pass_left: 8 },
+  { id: '5', name: '공은희', pass_left: 0 }, { id: '6', name: '이은숙', pass_left: 2, ended: true }, { id: '7', name: '임시', pass_left: 9, temp: true }];
+
+test('정순님: 수업권 있는 김정순 한 명으로 자동 연결 (수업권 없는 박정순은 제외)', () => {
+  const d = decide('정순님', P); assert.equal(d.state, 'auto'); assert.equal(d.person.name, '김정순');
+});
+test('명진님: 수업권 있는 회원이 둘이면 고르게 한다', () => {
+  const d = decide('명진님', P); assert.equal(d.state, 'pick'); assert.deepEqual(d.picks.map(p => p.name).sort(), ['강명진', '장명진']);
+});
+test('성까지 쓰면 바로 하나로: 강명진님 오버헤드', () => {
+  const d = decide('강명진님 오버헤드', P); assert.equal(d.state, 'auto'); assert.equal(d.person.name, '강명진');
+});
+test('수업권 없는 회원·없는 사람은 OT 회원인지 묻는다', () => {
+  assert.equal(decide('은희님', P).state, 'ot');
+  assert.equal(decide('항진님', P).state, 'ot');
+  assert.equal(decide('항진님', P).picks.length, 0);
+});
+test('끝난 회원·임시 이름은 후보에서 뺀다', () => {
+  assert.equal(candidates('은숙', P).length, 0);
+  assert.equal(candidates('임시', P).length, 0);
+});
+test('이름이 없는 제목은 묻지 않는다', () => { assert.equal(decide('주간대청소', P).state, 'none'); });
+
+test('가져올 때 분류: 식사·청소는 수업 아님, OT·서비스 표시, 이름은 PT 후보', () => {
+  assert.deepEqual(guessKind('밥600'), { kind: 'meal', sure: true });
+  assert.deepEqual(guessKind('주간대청소'), { kind: 'other', sure: true });
+  assert.deepEqual(guessKind('OT 김민수'), { kind: 'ot', sure: false });
+  assert.deepEqual(guessKind('서비스 박OO'), { kind: 'sv', sure: false });
+  assert.deepEqual(guessKind('정순님'), { kind: 'pt', sure: false });
+});
+test('수업 아님으로 정한 제목은 다음부터 수업 아님', () => {
+  assert.equal(guessKind('한의 시간 프로틴').kind, 'pt');
+  assert.deepEqual(guessKind('한의 시간 프로틴', ['한의 시간 프로틴']), { kind: 'other', sure: true });
+});
+test('가져오기 계획: 새 일정은 분류되고, 예전에 PT 로 들어온 밥은 고쳐진다', () => {
+  const items = [{ key: 'k1@1', title: '밥600', day: '2026-12-15', startMin: 720, endMin: 780 }, { key: 'k2@1', title: '정순님', day: '2026-12-15', startMin: 420, endMin: 480 }];
+  const p1 = planSync([], items, '2026-12-01', '2026-12-31');
+  assert.equal(p1.add.find(e => e.title === '밥600').kind, 'meal');
+  assert.equal(p1.add.find(e => e.title === '정순님').kindSure, false);
+  const old = Object.assign({}, p1.add[0], { kind: 'pt', kindSure: false });
+  const p2 = planSync([old], items.slice(0, 1), '2026-12-01', '2026-12-31');
+  assert.equal(p2.update[0].kind, 'meal');
+});

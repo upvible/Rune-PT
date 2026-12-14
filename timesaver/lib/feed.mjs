@@ -1,6 +1,7 @@
 // 캘린더 주소(ICS) 연결: 주소 확인, 일정 변환, 기존 일정과 맞추기. 읽기만 하므로 원본 캘린더는 바뀌지 않는다.
 import { parseICS, instances, dayStart, ymd, DAY } from './core.mjs';
 import { newEvent } from './cell.mjs';
+import { suggest, emptyCfg, NOISE } from './classify.mjs';
 
 // 서버가 가져와도 되는 주소 (구글·애플·삼성(구글)·아웃룩 공유 주소). 그 밖의 주소는 막는다.
 export const FEED_HOSTS = ['calendar.google.com', 'www.google.com', 'p01-caldav.icloud.com', 'icloud.com', 'outlook.live.com', 'outlook.office365.com', 'calendar.live.com'];
@@ -33,8 +34,28 @@ export function feedEvents(text, from, to) {
   return { items: out, warns };
 }
 
+// 제목으로 처음 분류: 식사·가정·기타·이름 없는 일정은 수업이 아닌 것으로 확정, 서비스는 서비스, 이름이 있으면 PT(OT 표시가 있으면 OT) — 회원 확인 전이라 kindSure 는 false.
+const CFG0 = emptyCfg();
+export function guessKind(title, no) {   // no: '수업 아님'으로 정해 둔 제목 조각들
+  const low = String(title || '').toLowerCase();
+  if ((no || []).some(k => k && low.includes(String(k).toLowerCase()))) return { kind: 'other', sure: true };
+  const g = suggest({ title: title || '' }, CFG0);
+  if (g.cat === 'sv') return { kind: 'sv', sure: false };
+  if (NOISE(g.cat)) return { kind: g.cat, sure: true };
+  if (g.cat === 'ot') return { kind: 'ot', sure: false };
+  if (g.cat === 'pt') return { kind: 'pt', sure: false };
+  return { kind: 'other', sure: true };   // 이름도 표시도 없는 일정
+}
+// 이미 가져온 손대지 않은 일정 중 아직 확인 안 된 것을 다시 분류한다 (예전엔 전부 PT 로 들어왔어요)
+const reclass = (e, no) => {
+  if (e.kindSure || e.member || e.kind !== 'pt') return e;
+  const g = guessKind(e.title, no);
+  return g.kind === 'pt' ? e : Object.assign({}, e, { kind: g.kind, kindSure: g.sure });
+};
+
 // 기존 일정(source 'ics')과 새로 가져온 일정을 맞춘다. 반환: { add, update, cancel } (모두 셀 일정 배열)
-export function planSync(existing, items, from, to) {
+export function planSync(existing, items, from, to, opts) {
+  const no = (opts && opts.no) || [];
   const byKey = new Map(); existing.filter(e => e.source === 'ics' && e.srcKey).forEach(e => byKey.set(e.srcKey, e));
   const seen = new Set(), add = [], update = [], cancel = [];
   const untouched = e => e.status === 'planned' && e.note && e.note._sig === sigOf(e) && !e.note.memo && !e.note.task && !e.note.next && !e.note.cat;
@@ -43,11 +64,13 @@ export function planSync(existing, items, from, to) {
     const cur = byKey.get(it.key);
     if (!cur) {
       if (it.cancelled) continue;
-      add.push(newEvent({ day: it.day, startMin: it.startMin, endMin: it.endMin, title: it.title, kind: 'pt', source: 'ics', srcKey: it.key, kindSure: false,
+      const g = guessKind(it.title, no);
+      add.push(newEvent({ day: it.day, startMin: it.startMin, endMin: it.endMin, title: it.title, kind: g.kind, source: 'ics', srcKey: it.key, kindSure: g.sure,
         note: { _sig: sigOf(it) } }));
     } else if (untouched(cur)) {
       if (it.cancelled) { cancel.push(Object.assign({}, cur, { status: 'cancel' })); continue; }
-      if (sigOf(cur) !== sigOf(it)) update.push(Object.assign({}, cur, { title: it.title, day: it.day, startMin: it.startMin, endMin: it.endMin, note: Object.assign({}, cur.note, { _sig: sigOf(it) }) }));
+      if (sigOf(cur) !== sigOf(it)) update.push(reclass(Object.assign({}, cur, { title: it.title, day: it.day, startMin: it.startMin, endMin: it.endMin, note: Object.assign({}, cur.note, { _sig: sigOf(it) }) }), no));
+      else { const r = reclass(cur, no); if (r !== cur) update.push(r); }
     }
   }
   // 캘린더에서 사라진 일정: 기간 안이고 손대지 않았으면 취소로 남긴다
