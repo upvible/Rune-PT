@@ -1,6 +1,6 @@
 // 캘린더 주소(ICS) 연결: 주소 확인, 일정 변환, 기존 일정과 맞추기. 읽기만 하므로 원본 캘린더는 바뀌지 않는다.
-import { parseICS, instances, dayStart, ymd, DAY } from './core.mjs';
-import { newEvent } from './cell.mjs';
+import { parseICS, instances, dayStart, ymd, DAY } from './core.mjs?v=29';
+import { newEvent, sameName, isPaidKind } from './cell.mjs?v=29';
 import { suggest, emptyCfg, NOISE, PAID } from './classify.mjs';
 import { nameOf } from './people-match.mjs';
 
@@ -49,7 +49,7 @@ export function feedEvents(text, from, to) {
     const d0 = dayStart(i.start);
     const startMin = Math.round((i.start - d0) / 6e4);
     const endMin = Math.min(1440, Math.max(startMin + 1, Math.round((i.end - d0) / 6e4)));
-    return { key: i.uid + '@' + i.start, title: i.title || '', day: ymd(i.start), startMin, endMin, cancelled: !!i.cancelled, gm: gmemoOf(i.title, i.desc) };
+    return { key: i.uid + '@' + i.start, uid: i.uid, rid: i.rid == null ? null : i.rid, nonrec: !i.rec && i.rid == null, title: i.title || '', day: ymd(i.start), startMin, endMin, cancelled: !!i.cancelled, gm: gmemoOf(i.title, i.desc) };
   });
   return { items: out, warns };
 }
@@ -75,35 +75,91 @@ const reclass = (e, no) => {
   return r;
 };
 
-// 기존 일정(source 'ics')과 새로 가져온 일정을 맞춘다. 반환: { add, update, cancel } (모두 셀 일정 배열)
+// ---- 같은 수업 알아보기 ----
+const keysOf = e => { const a = []; if (e.source === 'ics' && e.srcKey) a.push(e.srcKey); (e.srcKeys || []).forEach(k => { if (k && k.src === 'ics' && k.key && !a.includes(k.key)) a.push(k.key); }); return a; };
+const uidOf = k => String(k).slice(0, String(k).lastIndexOf('@'));
+const nameKey = e => e.member || nameOf(e.title) || '';
+const hasContent = e => e.status !== 'planned' || !!(e.note && (e.note.memo || e.note.task || e.note.next || e.note.cat));
+const near = (a, b) => a.day === b.day && (Math.abs(a.startMin - b.startMin) <= 30 || (a.startMin < b.endMin && b.startMin < a.endMin));   // 30분 이내이거나 시간이 겹치면 같은 수업 후보
+const twinOf = (a, b) => near(a, b) && isPaidKind(a.kind) && isPaidKind(b.kind) && !!nameKey(a) && !!nameKey(b) && sameName(nameKey(a), nameKey(b));
+const withKey = (e, key) => keysOf(e).includes(key) ? e.srcKeys : (e.srcKeys || []).concat([{ src: 'ics', key }]);
+// 앱에서 시간·제목을 직접 바꾸지 않은 일정만 구글의 시간 변경을 따라간다 (메모·숙제는 그대로 둔다)
+const follows = e => e.status === 'planned' && !!e.note && e.note._sig === sigOf(e);
+
+// 기존 일정(source 'ics')과 새로 가져온 일정을 맞춘다. 반환: { add, update, cancel, remove } (모두 셀 일정 배열)
+// - 구글에서 시간을 옮기면 같은 일정으로 보고 시간만 바꾼다 (같은 번호의 일정·반복 일정의 한 회차 이동)
+// - 다른 곳(WLP·룬PT·직접 입력)에서 온 같은 수업이 있으면 새로 만들지 않고 이어 붙인다
+// - 이미 같은 수업이 둘로 들어와 있으면 하나만 남긴다 (내용이 없는 쪽만 지운다)
 export function planSync(existing, items, from, to, opts) {
   const no = (opts && opts.no) || [];
-  const byKey = new Map(); existing.filter(e => e.source === 'ics' && e.srcKey).forEach(e => byKey.set(e.srcKey, e));
-  const seen = new Set(), add = [], update = [], cancel = [];
+  const byKey = new Map(), byUid = new Map(); existing.forEach(e => keysOf(e).forEach(k => { byKey.set(k, e); const u = uidOf(k); byUid.set(u, (byUid.get(u) || []).concat([e])); }));
+  const seen = new Set(), claimed = new Set(), out = new Map(), add = [], cancel = [], gone = new Set(), taken = new Set();
   const uniq = new Map(); for (const it of items) if (!uniq.has(it.key)) uniq.set(it.key, it);   // 같은 번호가 둘이면 하나만 (저장할 때 중복 오류로 전체가 막히지 않게)
   items = [...uniq.values()];
+  const itemKeys = new Set(items.map(i => i.key));
   const untouched = e => e.status === 'planned' && e.note && e.note._sig === sigOf(e) && !e.note.memo && !e.note.task && !e.note.next && !e.note.cat;
+  const put = e => out.set(e.id, e);
+  const moved = (cur, it) => {   // 구글의 새 시간·제목을 반영 (번호도 새 것으로)
+    const note = withGm(Object.assign({}, cur.note, { _sig: sigOf(it) }), it.gm);
+    return reclass(Object.assign({}, cur, { title: it.title, day: it.day, startMin: it.startMin, endMin: it.endMin, note, srcKey: cur.source === 'ics' ? it.key : cur.srcKey, srcKeys: withKey(cur, it.key) }), no);
+  };
   for (const it of items) {
     seen.add(it.key);
-    const cur = byKey.get(it.key);
+    let cur = byKey.get(it.key);
+    if (!cur && it.rid != null) cur = byKey.get(it.uid + '@' + it.rid);   // 반복 일정의 한 회차를 옮긴 경우: 원래 회차의 번호를 이어 쓴다
+    if (!cur && it.nonrec) cur = (byUid.get(it.uid) || []).find(e => !claimed.has(e.id) && !keysOf(e).some(k => itemKeys.has(k)));   // 반복 없는 일정을 옮긴 경우: 같은 번호의 옛 일정
+    if (cur && claimed.has(cur.id)) cur = null;
     if (!cur) {
       if (it.cancelled) continue;
-      const g = guessKind(it.title, no);
+      const g = guessKind(it.title, no), cand = { day: it.day, startMin: it.startMin, endMin: it.endMin, title: it.title, kind: g.kind, member: '' };
+      const twin = PAID(g.kind) ? existing.find(e => !claimed.has(e.id) && !taken.has(e.id) && e.source !== 'ics' && keysOf(e).length === 0 && e.status !== 'cancel' && twinOf(e, cand)) : null;
+      if (twin) {   // 같은 수업이 이미 다른 곳에서 들어와 있다: 새로 만들지 않고 이어 붙인다
+        taken.add(twin.id);
+        const t2 = Object.assign({}, twin, { srcKeys: withKey(twin, it.key) });
+        put(!hasContent(twin) && !(twin.note && twin.note._sig) && twin.source !== 'manual' ? moved(t2, it) : t2);
+        continue;
+      }
       add.push(newEvent({ day: it.day, startMin: it.startMin, endMin: it.endMin, title: it.title, kind: g.kind, member: !g.sure && PAID(g.kind) ? nameOf(it.title) || '' : '', source: 'ics', srcKey: it.key, kindSure: g.sure,
         note: withGm({ _sig: sigOf(it) }, PAID(g.kind) || nameOf(it.title) ? it.gm : '') }));
-    } else if (cur.status === 'cancel' && cur.note && cur.note._gc && !it.cancelled) {   // 가져오기가 취소로 바꿨던 일정이 구글에 다시 나타나면 되살린다
+      continue;
+    }
+    claimed.add(cur.id);
+    if (cur.status === 'cancel' && cur.note && cur.note._gc && !it.cancelled) {   // 가져오기가 취소로 바꿨던 일정이 구글에 다시 나타나면 되살린다
       const note = Object.assign({}, cur.note); delete note._gc;
-      update.push(reclass(Object.assign({}, cur, { status: 'planned', title: it.title, day: it.day, startMin: it.startMin, endMin: it.endMin, note: withGm(Object.assign(note, { _sig: sigOf(it) }), it.gm) }), no));
-    } else if (untouched(cur)) {
-      if (it.cancelled) { cancel.push(Object.assign({}, cur, { status: 'cancel', note: Object.assign({}, cur.note, { _gc: 1 }) })); continue; }
-      if (sigOf(cur) !== sigOf(it) || (cur.note.gm || '') !== (it.gm || '')) update.push(reclass(Object.assign({}, cur, { title: it.title, day: it.day, startMin: it.startMin, endMin: it.endMin, note: withGm(Object.assign({}, cur.note, { _sig: sigOf(it) }), it.gm) }), no));
-      else { const r = reclass(cur, no); if (r !== cur) update.push(r); }
+      put(moved(Object.assign({}, cur, { status: 'planned', note }), it));
+    } else if (untouched(cur) || follows(cur)) {
+      if (it.cancelled) { if (untouched(cur)) cancel.push(Object.assign({}, cur, { status: 'cancel', note: Object.assign({}, cur.note, { _gc: 1 }) })); continue; }
+      if (sigOf(cur) !== sigOf(it) || (cur.note.gm || '') !== (it.gm || '') || !keysOf(cur).includes(it.key)) put(moved(cur, it));
+      else { const r = reclass(cur, no); if (r !== cur) put(r); }
     }
   }
   // 캘린더에서 사라진 일정: 기간 안이고 손대지 않았으면 취소로 남긴다
-  for (const [k, e] of byKey) {
-    if (seen.has(k) || e.day < from || e.day > to || !untouched(e)) continue;
+  for (const e of new Set(byKey.values())) {
+    if (claimed.has(e.id) || keysOf(e).some(k => seen.has(k)) || e.day < from || e.day > to || !untouched(e)) continue;
     cancel.push(Object.assign({}, e, { status: 'cancel', note: Object.assign({}, e.note, { _gc: 1 }) }));   // _gc: 가져오기가 취소한 표시 (사람이 취소한 것과 구분)
   }
-  return { add, update, cancel };
+  // 이미 같은 수업이 둘로 들어와 있으면 하나로 합친다
+  const cancelIds = new Set(cancel.map(e => e.id));
+  const view = existing.filter(e => !cancelIds.has(e.id)).map(e => out.get(e.id) || e).concat(add);
+  const live = view.filter(e => e.status !== 'cancel' && isPaidKind(e.kind) && nameKey(e));
+  const seenNow = e => keysOf(e).some(k => itemKeys.has(k));
+  const score = e => (hasContent(e) ? 8 : 0) + (e.source !== 'ics' ? 6 : 0) + (seenNow(e) ? 4 : 0);
+  const done = new Set(), remove = [];
+  live.slice().sort((a, b) => score(b) - score(a) || String(a.id).localeCompare(String(b.id))).forEach(k => {
+    if (done.has(k.id) || gone.has(k.id)) return;
+    live.forEach(l => {
+      if (l === k || done.has(l.id) || gone.has(l.id) || done.has(k.id) || !twinOf(k, l)) return;
+      if (!keysOf(k).length && !keysOf(l).length) return;   // 구글과 관계없는 둘(WLP·룬PT 끼리)은 건드리지 않는다
+      if (hasContent(l)) return;   // 내용이 적힌 쪽은 지우지 않는다
+      let kk = Object.assign({}, out.get(k.id) || k);
+      const lk = keysOf(l); lk.forEach(key => { kk.srcKeys = withKey(kk, key); });
+      const gl = items.find(i => lk.includes(i.key));
+      if (gl && !hasContent(kk) && kk.status === 'planned' && (kk.note && kk.note._sig === sigOf(kk) || (!(kk.note && kk.note._sig) && kk.source !== 'manual'))) kk = moved(kk, gl);
+      if (add.includes(k)) add[add.indexOf(k)] = kk; else put(kk);
+      if (add.includes(l)) add.splice(add.indexOf(l), 1); else remove.push(l);
+      gone.add(l.id); done.add(l.id);
+    });
+  });
+  const update = [...out.values()].filter(e => !gone.has(e.id) && !cancelIds.has(e.id));
+  return { add, update, cancel, remove };
 }

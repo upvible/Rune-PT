@@ -99,7 +99,7 @@ export function instances(raw, rs, re, warns) {
   warns = warns || [];
   const out = [], ovr = new Map();
   raw.forEach(e => { if (e.rid != null) ovr.set(e.uid + '|' + e.rid, e); });
-  const mk = (e, s, en) => ({ id: e.uid + '@' + s, uid: e.uid, title: e.title, desc: e.desc, start: s, end: en, cancelled: e.status === 'CANCELLED', rec: !!e.rrule });
+  const mk = (e, s, en) => ({ id: e.uid + '@' + s, uid: e.uid, title: e.title, desc: e.desc, start: s, end: en, cancelled: e.status === 'CANCELLED', rec: !!e.rrule, rid: e.rid });
   const inMonth = s => s >= rs && s < re;
   for (const e of raw) {
     if (e.allDay) continue;
