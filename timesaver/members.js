@@ -10,6 +10,7 @@
     ok: '<path d="M20 6 9 17l-5-5"/>',
     pen: '<path d="M21.2 8.8 15.2 2.8 3 15v6h6z"/><path d="m14 4 6 6"/>',
     copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    chart: '<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>',
     ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'
   };
   const ic = k => '<svg class="mbi" viewBox="0 0 24 24">' + IC[k] + '</svg>';
@@ -45,7 +46,7 @@
     return `<div class="card mb-row"><div class="mb-top"><b>${E(p.name)}</b><span class="mb-k">${p.kind === 'OT' ? 'OT' : 'PT'}</span><span class="mb-sp"></span>${chips}</div>
       ${p.kind === 'OT' ? '' : `<div class="mb-bar" role="img" aria-label="잔여 ${l == null ? '미입력' : l + '회'}"><i style="width:${br ? br.pct : 0}%" class="${br && br.warn ? 'w' : ''}"></i></div>
       <div class="mb-sub">${l == null ? '잔여 미입력' : '잔여 ' + l + '회'}${p.pass_svc ? ' · 서비스 ' + p.pass_svc + '회' : ''}${M.last[p.id] ? ' · 마지막 ' + md(M.last[p.id]) : ''}</div>`}
-      <div class="mb-acts">${p.kind === 'OT' ? '' : `<button type="button" class="mb-b" data-m="pass" data-v="${E(p.id)}">${ic('pen')}잔여 입력</button>`}${p.temp && p.kind !== 'OT' ? `<button type="button" class="mb-b" data-m="formal" data-v="${E(p.id)}">${ic('ok')}정식 회원으로</button>` : ''}${WLP_MLIST.eligible(p) ? `<button type="button" class="mb-b" data-m="link" data-v="${E(p.id)}">${ic('link')}링크</button>` : ''}<button type="button" class="mb-b" data-m="edit" data-v="${E(p.id)}">${ic('pen')}수정</button>${p.kind !== 'OT' && window.WLP_RUNE ? `<button type="button" class="mb-b" data-m="rune" data-v="${E(p.id)}">${ic('link')}${p.member_id ? '룬PT 연결됨' : '룬PT 연결'}</button>` : ''}</div></div>`;
+      <div class="mb-acts">${p.kind === 'OT' ? '' : `<button type="button" class="mb-b" data-m="pass" data-v="${E(p.id)}">${ic('pen')}잔여 입력</button>`}${p.temp && p.kind !== 'OT' ? `<button type="button" class="mb-b" data-m="formal" data-v="${E(p.id)}">${ic('ok')}정식 회원으로</button>` : ''}${WLP_MLIST.eligible(p) ? `<button type="button" class="mb-b" data-m="link" data-v="${E(p.id)}">${ic('link')}링크</button>` : ''}<button type="button" class="mb-b" data-m="edit" data-v="${E(p.id)}">${ic('pen')}수정</button>${p.kind !== 'OT' && window.WLP_REC ? `<button type="button" class="mb-b" data-m="rec" data-v="${E(p.id)}">${ic('chart')}기록</button>` : ''}${p.kind !== 'OT' && window.WLP_RUNE ? `<button type="button" class="mb-b" data-m="rune" data-v="${E(p.id)}">${ic('link')}${p.member_id ? '룬PT 연결됨' : '룬PT 연결'}</button>` : ''}</div></div>`;
   }
   const hasLeft = p => p.kind !== 'OT' && (left(p) || 0) > 0;
   function rowsHtml() {
@@ -127,6 +128,7 @@
       Object.assign(p, base, noAl ? {} : { aliases: al }); M.people.sort((a, b) => a.name.localeCompare(b.name, 'ko')); M.sheet = null; draw();
       toast(noAl && al.length ? '저장했어요 · 구글 표기는 서버 설정(SQL 8단계) 뒤에 저장돼요' : '저장했어요');
     },
+    rec(v) { const p = M.people.find(x => x.id === v); if (p && window.WLP_REC) WLP_REC.open(p) },
     async rune(v) {   // 룬PT 에서 연결이 수락된 회원 중에서 고르기
       M.sheet = { kind: 'rune', id: v, list: null, q: '' }; draw();
       try { M.sheet.list = await WLP_RUNE.members(); } catch (e) { M.sheet.err = '룬PT 회원 목록을 불러오지 못했어요: ' + String((e && e.message) || e).slice(0, 50); }

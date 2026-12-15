@@ -95,7 +95,7 @@ function tdSheet() {
     const h = p.hist, last = h[0], ladder = last ? tdLadder(last) : '';
     body = `<h2 class="tdh">지난과제 · ${tdEsc(p.person.name)}</h2>` +
       (last ? `<div class="tdhw">${tdEsc(last.hw || '').split('\n').filter(Boolean).map(x => `<div>${tdEsc(x)}</div>`).join('') || '<span class="sub">적힌 과제가 없어요</span>'}</div>` : '<p class="sub">지난 수업 기록이 없어요</p>') +
-      (last ? `<div class="row" style="gap:8px;margin-top:10px"><button class="tdb ye" data-a="tdTog" data-v="ladder">지난 수업 루틴 보기</button><button class="tdb ye" data-a="tdTog" data-v="all">전체 이력</button>${p.person.member_id && window.WLP_RUNE ? '<button class="tdb ye" data-a="tdTog" data-v="runeBox">룬PT 운동 기록</button>' : ''}</div>` : '') +
+      (last ? `<div class="row" style="gap:8px;margin-top:10px"><button class="tdb ye" data-a="tdTog" data-v="ladder">지난 수업 루틴 보기</button><button class="tdb ye" data-a="tdTog" data-v="all">전체 이력</button>${window.WLP_REC ? '<button class="tdb ye" data-a="tdRec">기록·그래프</button>' : ''}${p.person.member_id && window.WLP_RUNE ? '<button class="tdb ye" data-a="tdTog" data-v="runeBox">룬PT 운동 기록</button>' : ''}</div>` : '') +
       (p.ladder && ladder ? `<div class="tdbox ye">${ladder}</div>` : '') +
       (p.runeBox ? `<div class="tdbox ye">${p.runeErr ? '<p class="sub">룬PT 기록을 불러오지 못했어요</p>' : p.rune ? WLP_RUNE.html(p.rune, tdEsc) : '<p class="sub">불러오는 중…</p>'}</div>` : '') +
       (p.all ? `<div class="tdbox ye">${h.map(x => `<div style="margin:4px 0"><b>${x.seq || ''}회차</b> ${tdEsc(String(x.day).slice(5).replace('-', '/'))} · ${tdEsc((x.hw || '').split('\n').filter(Boolean).join(', ') || '과제 없음')}</div>`).join('')}</div>` : '');
@@ -190,6 +190,7 @@ const TD_A = {
     } catch (e) { if (o.pop) { o.pop.loading = false; o.pop.err = String((e && e.message) || e).slice(0, 80) } }
     render();
   },
+  tdRec: () => { const p = TD().pop; if (p && p.person && window.WLP_REC) WLP_REC.open(p.person, 'graph') },
   tdClose: () => { TD().pop = null; render() },
   tdTog: (b, v) => {   // 펼친 상자가 팝업 아래쪽에 숨지 않게, 다시 그린 뒤 펼친 상자로 내려가요
     const p = TD().pop; if (!p) return; p[v] = !p[v]; render();
