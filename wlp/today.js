@@ -36,7 +36,7 @@ async function tdLoad() {
     const me = schMe();
     const [a, b, c] = await Promise.all([
       sb.from('wlp_schedule').select('*').eq('staff_id', me).eq('day', t).order('start_min'),
-      sb.from('wlp_people').select('id,name,kind,temp,merged_into,pass_left,member_id').eq('owner_id', me).is('merged_into', null).order('name'),
+      sb.from('wlp_people').select('*').eq('owner_id', me).is('merged_into', null).order('name'),
       sb.from('wlp_lessons').select('id,schedule_id,person_id,status,goal,hw,special,next_topic').eq('staff_id', me).eq('day', t)]);
     const bad = [a, b, c].find(x => x.error); if (bad) throw bad.error;
     o.items = a.data || []; o.people = b.data || []; o.les = {}; (c.data || []).forEach(l => { o.les[l.schedule_id] = l });
@@ -66,7 +66,7 @@ function vToday() {
       `<button class="tdb ye" data-a="tdPop" data-v="hw:${it.id}">${TD_IC.hist}지난과제</button>` +
       (isPT && it.status === '예정' ? `<button class="tdb bl" data-a="tdPop" data-v="ch:${it.id}">${TD_IC.target}오늘 도전</button>` + (String(it.day).slice(0, 10) <= schToday() ? `<button class="tdb gr" data-a="tdDone" data-v="${it.id}">${TD_IC.check}수업 완료</button>` : '') : '')) + (p && window.WLP_ROUTINE && it.status !== '노쇼' && it.status !== '취소' ? `<button class="tdb ye" data-a="tdRt" data-v="${it.id}">${TD_IC.list}루틴</button>` : '') + more;
     return `<div class="card" style="gap:10px${done ? ';opacity:.75' : ''}"><div class="row" style="justify-content:space-between;gap:8px"><span><b style="font-size:17px">${tdHm(it.start_min)}</b> <b style="font-size:17px">${tdEsc(it.member_name || '')}</b></span>${chip}</div>
-      <div class="sub">${kind}${p && p.temp ? ' · 임시 이름' : ''}${left}</div><div class="row" style="gap:8px;flex-wrap:wrap">${btns}</div></div>`;
+      <div class="sub">${kind}${p && p.temp ? ' · 임시 이름' : ''}${left}</div>${(() => { const mm = window.__tsMemo && window.__tsMemo(it); return mm ? `<div class="sub" style="color:var(--ink,inherit)">${tdEsc(mm)}</div>` : ''; })()}<div class="row" style="gap:8px;flex-wrap:wrap">${btns}</div></div>`;
   }).join('');
   return `${TD_CSS}<div class="wrap" style="padding-bottom:90px">${o.err ? `<div class="card"><p class="sub">${tdEsc(o.err)}</p></div>` : ''}${cards || '<div class="card"><p class="sub">오늘 수업이 없어요</p></div>'}</div>${tdSheet()}`;
 }

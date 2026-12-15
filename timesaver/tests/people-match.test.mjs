@@ -77,3 +77,36 @@ test('받은 ICS 에서 캘린더 이름과 최근 수정 시각을 읽는다', 
   const m = feedMeta('BEGIN:VCALENDAR\r\nX-WR-CALNAME:룬PT 수업\r\nBEGIN:VEVENT\r\nDTSTAMP:20261214T010000Z\r\nLAST-MODIFIED:20261214T023000Z\r\nEND:VEVENT\r\nEND:VCALENDAR');
   assert.equal(m.name, '룬PT 수업'); assert.equal(m.newest, '12/14 11:30');
 });
+
+// ---- 포스트잇처럼 쓰는 구글 일정: 비슷한 이름 · 구글 표기 · 메모
+import { similarOf } from '../lib/people-match.mjs';
+import { gmemoOf, feedEvents } from '../lib/feed.mjs';
+const PP = (id, name, left, extra) => Object.assign({ id, name, pass_left: left }, extra);
+
+test('한 글자만 다른 이름(문회숙/문희숙)은 비슷한 이름으로 제안해요', () => {
+  const ps = [PP('1', '문희숙', 5), PP('2', '김순화', 3)];
+  assert.equal(similarOf('문회숙', ps).map(p => p.id).join(), '1');
+  assert.equal(similarOf('문희숙', ps).length, 0);   // 같은 이름은 비슷한 이름이 아니라 정확히 같은 이름
+  assert.equal(similarOf('이희숙', ps).length, 0);   // 성이 다르면 제외
+});
+test('비슷한 이름은 자동 연결하지 않고 고르게 해요', () => {
+  const d = decide('문회숙님', [PP('1', '문희숙', 5)]);
+  assert.equal(d.state, 'pick'); assert.equal(d.sim, true); assert.equal(d.picks[0].id, '1');
+});
+test('구글 표기(별칭)가 있으면 정확히 같은 이름으로 자동 연결해요', () => {
+  const d = decide('문회숙님', [PP('1', '문희숙', 5, { aliases: ['문회숙'] })]);
+  assert.equal(d.state, 'auto'); assert.equal(d.person.id, '1');
+});
+test('제목의 이름 뒤 글과 구글 설명이 메모가 돼요', () => {
+  assert.equal(gmemoOf('문회숙님 PT 무릎 조심', ''), '무릎 조심');
+  assert.equal(gmemoOf('문회숙님', '하체 위주\n스쿼트'), '하체 위주 스쿼트');
+  assert.equal(gmemoOf('밥600', ''), '');
+});
+test('메모가 바뀌면 손대지 않은 일정이 따라가요', () => {
+  const day = '2026-12-16', it = (gm) => ({ key: 'k@1', title: '문회숙님', day, startMin: 660, endMin: 720, cancelled: false, gm });
+  const first = planSync([], [it('무릎')], '2026-12-01', '2027-01-01', {});
+  assert.equal(first.add[0].note.gm, '무릎');
+  const ev = Object.assign({}, first.add[0], { id: 'e1' });
+  const next = planSync([ev], [it('허리')], '2026-12-01', '2027-01-01', {});
+  assert.equal(next.update.length, 1); assert.equal(next.update[0].note.gm, '허리');
+});

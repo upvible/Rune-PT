@@ -55,11 +55,18 @@ export function initHome({ sb, uid }) {
     const skip = Sc.events().filter(e => e.day === day && e.status !== 'cancel' && (e.kind === 'meal' || e.kind === 'family' || e.kind === 'other')).sort((a, b) => a.startMin - b.startMin);
     const have = new Set(Sc.events().map(e => e.srcKey).filter(Boolean)), gl = (Sc.SC.gItems || []).filter(x => x.day === day && !x.cancelled).sort((a, b) => a.startMin - b.startMin);
     const miss = gl.filter(x => !have.has(x.key));   // 구글에는 있는데 앱에는 없는 일정
+    const chg = (Sc.SC.changes || []).filter(c => c.day === day).slice(-5), KL = { new: '새 일정', move: '시간이 바뀜', cancel: '취소됨', edit: '제목이 바뀜' };
+    const chgHtml = chg.length ? '<div class="hm-gr hm-gn"><span>방금 바뀐 일정</span></div><div class="hm-gl">' + chg.map(c => '<div class="hm-gi"><span><b>' + hmOf(c.startMin) + '</b> ' + E(c.title) + ' · ' + KL[c.k] + '</span></div>').join('') + '</div>' : '';
     el.innerHTML = (Sc.SC.syncErr ? '<div class="hm-ge" role="alert">' + E(Sc.SC.syncErr) + '</div>' : '')
       + (miss.length ? '<div class="hm-ge" role="alert">구글에는 있는데 앱에 없는 일정 ' + miss.length + '개<div class="hm-gl">' + miss.map(x => '<div class="hm-gi"><span><b>' + hmOf(x.startMin) + '</b> ' + E(x.title) + '</span><button type="button" data-gc="add" data-id="' + E(x.key) + '">넣기</button></div>').join('') + '</div></div>' : '')
-      + '<div class="hm-gr"><span>구글 캘린더 ' + E(Sc.lastTxt() || '') + (Sc.SC.gItems ? ' · 이 날 ' + gl.length + '개 · 전체 ' + Sc.SC.gItems.length + '개' : '') + (Sc.SC.gMeta && Sc.SC.gMeta.name ? ' · "' + E(Sc.SC.gMeta.name) + '"' : '') + (Sc.SC.gMeta && Sc.SC.gMeta.newest ? ' · 구글 최근 수정 ' + E(Sc.SC.gMeta.newest) : '') + '</span><button type="button" data-gc="sync"' + (Sc.SC.syncing ? ' disabled' : '') + '>' + (Sc.SC.syncing ? '가져오는 중' : '지금 가져오기') + '</button>'
+      + chgHtml + '<div class="hm-gr"><span>구글 캘린더 ' + E(Sc.lastTxt() || '') + (Sc.SC.gItems ? ' · 이 날 ' + gl.length + '개 · 전체 ' + Sc.SC.gItems.length + '개' : '') + (Sc.SC.gMeta && Sc.SC.gMeta.name ? ' · "' + E(Sc.SC.gMeta.name) + '"' : '') + (Sc.SC.gMeta && Sc.SC.gMeta.newest ? ' · 구글 최근 수정 ' + E(Sc.SC.gMeta.newest) : '') + '</span><button type="button" data-gc="sync"' + (Sc.SC.syncing ? ' disabled' : '') + '>' + (Sc.SC.syncing ? '가져오는 중' : '지금 가져오기') + '</button>'
       + (skip.length ? '<button type="button" data-gc="skip" class="hm-gk">수업이 아닌 걸로 본 일정 ' + skip.length + '개</button>' : '') + '</div>'
       + (gcOpen && skip.length ? '<div class="hm-gl">' + skip.map(e => '<div class="hm-gi"><span><b>' + hmOf(e.startMin) + '</b> ' + E(e.title || '') + '</span><button type="button" data-gc="les" data-id="' + E(e.id) + '">수업으로</button></div>').join('') + '</div>' : '');
+  };
+  window.__tsMemo = it => {   // 오늘 수업 카드에 보일 메모: 스케줄러에 적은 메모 + 구글 제목·설명에서 가져온 글
+    const Sc = window.__tsSch; if (!Sc || !Sc.SC.loaded || !it) return '';
+    const e = Sc.events().find(x => x.day === String(it.day).slice(0, 10) && x.startMin === it.start_min && x.status !== 'cancel');
+    return e && e.note ? [e.note.memo, e.note.gm].filter(Boolean).join(' · ') : '';
   };
   window.addEventListener('ts-info', gc);
   const setDay = day => {   // 오늘 수업 화면의 날짜 넘기기

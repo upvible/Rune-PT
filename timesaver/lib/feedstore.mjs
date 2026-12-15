@@ -25,5 +25,7 @@ export async function runSync(api, store, existing, todayStr, opts) {
       for (const ev of all) { try { await store.upsert([ev]); } catch (e2) { failed++; err = String((e2 && e2.message) || e2).slice(0, 80); } }
     }
   }
-  return { add: p.add.length, update: p.update.length, cancel: p.cancel.length, warns: warns.length, failed, err, items, meta: feedMeta(text), total: items.length };
+  const ex = new Map(existing.map(e => [e.id, e])), pick = (k, e) => ({ k, day: e.day, startMin: e.startMin, title: e.title });   // 방금 바뀐 일정 (오늘 수업 맨 위 한 줄용)
+  const changes = p.add.map(e => pick('new', e)).concat(p.cancel.map(e => pick('cancel', e)), p.update.map(e => { const o = ex.get(e.id); return !o ? null : (o.day !== e.day || o.startMin !== e.startMin) ? Object.assign(pick('move', e), { from: o.day + ' ' + o.startMin }) : o.title !== e.title ? pick('edit', e) : null; }).filter(Boolean));
+  return { add: p.add.length, update: p.update.length, cancel: p.cancel.length, warns: warns.length, failed, err, items, meta: feedMeta(text), total: items.length, changes };
 }
