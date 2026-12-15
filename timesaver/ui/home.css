@@ -112,3 +112,7 @@ body.hm-lock{overflow:hidden}
 .hm .tdov{z-index:87}
 .hm .tdsh{z-index:88;max-height:calc(100dvh - 48px);padding-bottom:calc(96px + env(safe-area-inset-bottom));overscroll-behavior:contain}
 .hm .tdsh .btn{position:static;width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.mb-rl{max-height:46dvh;overflow:auto;margin:8px 0;overscroll-behavior:contain}
+.mb-gi{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.mb-gi .mb-b{min-height:44px;flex:none}
+#mb-rq{width:100%;font-size:16px}

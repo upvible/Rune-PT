@@ -36,7 +36,7 @@ async function tdLoad() {
     const me = schMe();
     const [a, b, c] = await Promise.all([
       sb.from('wlp_schedule').select('*').eq('staff_id', me).eq('day', t).order('start_min'),
-      sb.from('wlp_people').select('id,name,kind,temp,merged_into,pass_left').eq('owner_id', me).is('merged_into', null).order('name'),
+      sb.from('wlp_people').select('id,name,kind,temp,merged_into,pass_left,member_id').eq('owner_id', me).is('merged_into', null).order('name'),
       sb.from('wlp_lessons').select('id,schedule_id,person_id,status,goal,hw,special,next_topic').eq('staff_id', me).eq('day', t)]);
     const bad = [a, b, c].find(x => x.error); if (bad) throw bad.error;
     o.items = a.data || []; o.people = b.data || []; o.les = {}; (c.data || []).forEach(l => { o.les[l.schedule_id] = l });
@@ -95,8 +95,9 @@ function tdSheet() {
     const h = p.hist, last = h[0], ladder = last ? tdLadder(last) : '';
     body = `<h2 class="tdh">지난과제 · ${tdEsc(p.person.name)}</h2>` +
       (last ? `<div class="tdhw">${tdEsc(last.hw || '').split('\n').filter(Boolean).map(x => `<div>${tdEsc(x)}</div>`).join('') || '<span class="sub">적힌 과제가 없어요</span>'}</div>` : '<p class="sub">지난 수업 기록이 없어요</p>') +
-      (last ? `<div class="row" style="gap:8px;margin-top:10px"><button class="tdb ye" data-a="tdTog" data-v="ladder">지난 수업 루틴 보기</button><button class="tdb ye" data-a="tdTog" data-v="all">전체 이력</button></div>` : '') +
+      (last ? `<div class="row" style="gap:8px;margin-top:10px"><button class="tdb ye" data-a="tdTog" data-v="ladder">지난 수업 루틴 보기</button><button class="tdb ye" data-a="tdTog" data-v="all">전체 이력</button>${p.person.member_id && window.WLP_RUNE ? '<button class="tdb ye" data-a="tdTog" data-v="runeBox">룬PT 운동 기록</button>' : ''}</div>` : '') +
       (p.ladder && ladder ? `<div class="tdbox ye">${ladder}</div>` : '') +
+      (p.runeBox ? `<div class="tdbox ye">${p.runeErr ? '<p class="sub">룬PT 기록을 불러오지 못했어요</p>' : p.rune ? WLP_RUNE.html(p.rune, tdEsc) : '<p class="sub">불러오는 중…</p>'}</div>` : '') +
       (p.all ? `<div class="tdbox ye">${h.map(x => `<div style="margin:4px 0"><b>${x.seq || ''}회차</b> ${tdEsc(String(x.day).slice(5).replace('-', '/'))} · ${tdEsc((x.hw || '').split('\n').filter(Boolean).join(', ') || '과제 없음')}</div>`).join('')}</div>` : '');
   } else {
     const h3 = p.hist.slice(0, 3), s = h3[p.sel], best = tdBest(p.hist);
@@ -185,6 +186,7 @@ const TD_A = {
       const cur = o.les[it.id], first = hist[0];
       const pre = cur && cur.goal ? tdSplit(cur.goal) : tdSplit(first && first.next_topic);
       p.ex = pre.ex; p.goal = pre.goal; p.sel = 0;
+      if (person.member_id && window.WLP_RUNE) WLP_RUNE.sessions(person.member_id, 20).then(l => { p.rune = l; render() }, () => { p.rune = null; p.runeErr = 1; render() });   // 룬PT 에 남긴 운동 기록 (읽기만)
     } catch (e) { if (o.pop) { o.pop.loading = false; o.pop.err = String((e && e.message) || e).slice(0, 80) } }
     render();
   },

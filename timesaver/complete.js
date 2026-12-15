@@ -118,6 +118,7 @@
     const left = r.data && r.data.remain && r.data.remain.left;
     toast(r.error ? '이미 완료된 수업이에요' : skipped ? '완료했어요 · 도전 결과·특이사항은 저장하지 못했어요 (SQL 19단계 필요)' : '수업을 완료했어요' + (left != null ? ' · 잔여 ' + left + '회' : ''));
     const o = TD(); o.loaded = false; if (typeof render === 'function') render();
+    if (!r.error && p.member_id && window.WLP_RUNE) WLP_RUNE.send(it, p).then(x => { if (x === 'ok' || x === 'upd') toast('룬PT 회원 앱으로 루틴을 보냈어요'); else if (x !== 'none') toast('룬PT 회원 앱으로 보내지 못했어요: ' + x); });
   }
 
   window.WLP_COMPLETE = { open };

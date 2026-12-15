@@ -21,7 +21,7 @@
     if (M.busy) return; M.busy = true; M.err = '';
     try {
       const [a, b] = await Promise.all([
-        sb.from('wlp_people').select('id,name,kind,temp,merged_into,pass_left,pass_n,pass_svc').eq('owner_id', M.uid).is('merged_into', null).order('name'),
+        sb.from('wlp_people').select('id,name,kind,temp,merged_into,pass_left,pass_n,pass_svc,member_id').eq('owner_id', M.uid).is('merged_into', null).order('name'),
         sb.from('wlp_lessons').select('person_id,kind,status,day').eq('staff_id', M.uid).order('day', { ascending: false }).limit(4000)
       ]);
       if (a.error) throw a.error;
@@ -45,7 +45,7 @@
     return `<div class="card mb-row"><div class="mb-top"><b>${E(p.name)}</b><span class="mb-k">${p.kind === 'OT' ? 'OT' : 'PT'}</span><span class="mb-sp"></span>${chips}</div>
       ${p.kind === 'OT' ? '' : `<div class="mb-bar" role="img" aria-label="잔여 ${l == null ? '미입력' : l + '회'}"><i style="width:${br ? br.pct : 0}%" class="${br && br.warn ? 'w' : ''}"></i></div>
       <div class="mb-sub">${l == null ? '잔여 미입력' : '잔여 ' + l + '회'}${p.pass_svc ? ' · 서비스 ' + p.pass_svc + '회' : ''}${M.last[p.id] ? ' · 마지막 ' + md(M.last[p.id]) : ''}</div>`}
-      <div class="mb-acts">${p.kind === 'OT' ? '' : `<button type="button" class="mb-b" data-m="pass" data-v="${E(p.id)}">${ic('pen')}잔여 입력</button>`}${p.temp && p.kind !== 'OT' ? `<button type="button" class="mb-b" data-m="formal" data-v="${E(p.id)}">${ic('ok')}정식 회원으로</button>` : ''}${WLP_MLIST.eligible(p) ? `<button type="button" class="mb-b" data-m="link" data-v="${E(p.id)}">${ic('link')}링크</button>` : ''}</div></div>`;
+      <div class="mb-acts">${p.kind === 'OT' ? '' : `<button type="button" class="mb-b" data-m="pass" data-v="${E(p.id)}">${ic('pen')}잔여 입력</button>`}${p.temp && p.kind !== 'OT' ? `<button type="button" class="mb-b" data-m="formal" data-v="${E(p.id)}">${ic('ok')}정식 회원으로</button>` : ''}${WLP_MLIST.eligible(p) ? `<button type="button" class="mb-b" data-m="link" data-v="${E(p.id)}">${ic('link')}링크</button>` : ''}${p.kind !== 'OT' && window.WLP_RUNE ? `<button type="button" class="mb-b" data-m="rune" data-v="${E(p.id)}">${ic('link')}${p.member_id ? '룬PT 연결됨' : '룬PT 연결'}</button>` : ''}</div></div>`;
   }
   const hasLeft = p => p.kind !== 'OT' && (left(p) || 0) > 0;
   function rowsHtml() {
@@ -70,6 +70,13 @@
       <div class="cp-acts"><button type="button" class="mb-b" data-m="x">닫기</button><button type="button" class="mb-b pri" data-m="passok">저장</button></div></div></div>`;
     if (s.kind === 'new') return `<div class="mb-sh" data-m="x"><div class="mb-card"><h2>회원 등록</h2><input id="mb-nm" type="text" maxlength="30" placeholder="이름" aria-label="이름"><input id="mb-n" type="number" inputmode="numeric" min="0" placeholder="잔여 횟수 (선택)" aria-label="잔여 횟수">
       <div class="cp-acts"><button type="button" class="mb-b" data-m="x">닫기</button><button type="button" class="mb-b pri" data-m="newok">등록</button></div></div></div>`;
+    if (s.kind === 'rune') {
+      const q = (s.q || '').replace(/\s+/g, ''), L = (s.list || []).filter(x => !q || x.name.replace(/\s+/g, '').includes(q)).sort((a, b) => (b.name === p.name) - (a.name === p.name));
+      return `<div class="mb-sh" data-m="x"><div class="mb-card"><h2>${E(p.name)} · 룬PT 연결</h2>${p.member_id ? '<p class="mb-sub">룬PT 회원과 연결되어 있어요</p>' : ''}
+      ${s.err ? `<p class="mb-sub">${E(s.err)}</p>` : s.list ? `<input id="mb-rq" type="text" placeholder="룬PT 회원 이름 검색" value="${E(s.q || '')}" autocomplete="off" aria-label="룬PT 회원 검색">
+      <div class="mb-rl">${L.map(x => `<div class="mb-gi"><span><b>${E(x.name)}</b>${x.id === p.member_id ? ' 연결됨' : ''}</span><button type="button" class="mb-b${x.name === p.name ? ' pri' : ''}" data-m="runeto" data-v="${E(x.id)}">연결</button></div>`).join('') || '<p class="mb-sub">연결이 수락된 룬PT 회원이 없어요</p>'}</div>` : '<p class="mb-sub">불러오는 중</p>'}
+      <div class="cp-acts"><button type="button" class="mb-b" data-m="x">닫기</button>${p.member_id ? '<button type="button" class="mb-b" data-m="runeoff">연결 끊기</button>' : ''}</div></div></div>`;
+    }
     if (s.kind === 'link') return `<div class="mb-sh" data-m="x"><div class="mb-card"><h2>${E(p.name)} 회원 링크</h2><div class="mb-url">${E(s.url)}</div>
       <div class="cp-acts"><button type="button" class="mb-b" data-m="x">닫기</button><button type="button" class="mb-b pri" data-m="copy">${ic('copy')}복사</button></div></div></div>`;
     return '';
@@ -91,7 +98,7 @@
       const name = document.getElementById('mb-nm').value.trim(), v = document.getElementById('mb-n').value.trim(); if (!name) return toast('이름을 입력해 주세요');
       if (M.people.some(x => x.name === name) && !window.confirm(name + ' 카드가 이미 있어요. 그래도 새로 만들까요?')) return;
       const n = v === '' ? null : Math.max(0, Math.floor(+v));
-      const r = await sb.from('wlp_people').insert({ name, kind: 'PT', temp: false, owner_id: M.uid, source: 'manual', pass_left: n, pass_n: n == null ? null : 0 }).select('id,name,kind,temp,merged_into,pass_left,pass_n,pass_svc').single();
+      const r = await sb.from('wlp_people').insert({ name, kind: 'PT', temp: false, owner_id: M.uid, source: 'manual', pass_left: n, pass_n: n == null ? null : 0 }).select('id,name,kind,temp,merged_into,pass_left,pass_n,pass_svc,member_id').single();
       if (r.error) return toast('등록하지 못했어요: ' + r.error.message.slice(0, 40));
       M.people.push(r.data); M.people.sort((a, b) => a.name.localeCompare(b.name, 'ko')); M.sheet = null; draw(); toast(name + ' 회원을 등록했어요');
     },
@@ -100,6 +107,26 @@
       const r = await sb.from('wlp_people').update({ temp: false, updated_at: new Date().toISOString() }).eq('id', v);
       if (r.error) return toast('바꾸지 못했어요: ' + r.error.message.slice(0, 40));
       p.temp = false; draw(); toast(p.name + '님을 정식 회원으로 바꿨어요');
+    },
+    async rune(v) {   // 룬PT 에서 연결이 수락된 회원 중에서 고르기
+      M.sheet = { kind: 'rune', id: v, list: null, q: '' }; draw();
+      try { M.sheet.list = await WLP_RUNE.members(); } catch (e) { M.sheet.err = '룬PT 회원 목록을 불러오지 못했어요: ' + String((e && e.message) || e).slice(0, 50); }
+      draw();
+    },
+    async runeto(v) {
+      const p = M.people.find(x => x.id === M.sheet.id), m = (M.sheet.list || []).find(x => x.id === v); if (!p || !m) return;
+      const used = M.people.find(x => x.member_id === v && x.id !== p.id);
+      if (used && !window.confirm(m.name + '님은 이미 ' + used.name + ' 카드와 연결되어 있어요. 이 카드로 옮길까요?')) return;
+      if (used) { const u = await sb.from('wlp_people').update({ member_id: null, updated_at: new Date().toISOString() }).eq('id', used.id); if (u.error) return toast('옮기지 못했어요: ' + u.error.message.slice(0, 40)); used.member_id = null; }
+      const r = await sb.from('wlp_people').update({ member_id: v, updated_at: new Date().toISOString() }).eq('id', p.id);
+      if (r.error) return toast('연결하지 못했어요: ' + r.error.message.slice(0, 40));
+      p.member_id = v; M.sheet = null; draw(); toast(p.name + ' 카드를 룬PT ' + m.name + '님과 연결했어요');
+    },
+    async runeoff() {
+      const p = M.people.find(x => x.id === M.sheet.id); if (!p || !window.confirm('룬PT 연결을 끊을까요? 이미 보낸 루틴은 그대로 남아요.')) return;
+      const r = await sb.from('wlp_people').update({ member_id: null, updated_at: new Date().toISOString() }).eq('id', p.id);
+      if (r.error) return toast('끊지 못했어요: ' + r.error.message.slice(0, 40));
+      p.member_id = null; M.sheet = null; draw(); toast('연결을 끊었어요');
     },
     async link(v) {
       const r = await sb.rpc('wlp_member_link_issue', { p_person: v });
@@ -112,7 +139,8 @@
     if (!M.el) {
       M.el = el;
       el.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b || (b.dataset.m === 'x' && e.target !== b && b.classList.contains('mb-sh') && e.target.closest('.mb-card'))) return; const f = A[b.dataset.m]; if (f) { e.preventDefault(); Promise.resolve(f(b.dataset.v)).catch(err => toast('문제가 생겼어요: ' + String((err && err.message) || err).slice(0, 60))) } });
-      el.addEventListener('input', e => { if (e.target.id === 'mb-q') { M.q = e.target.value; const r = M.el.querySelector('#mb-rows'); if (r) r.innerHTML = rowsHtml() } });
+      el.addEventListener('input', e => { if (e.target.id === 'mb-rq' && M.sheet && M.sheet.kind === 'rune') { M.sheet.q = e.target.value; const v = e.target.value; draw(); const i = M.el.querySelector('#mb-rq'); if (i) { i.focus(); i.setSelectionRange(v.length, v.length) } return; }
+        if (e.target.id === 'mb-q') { M.q = e.target.value; const r = M.el.querySelector('#mb-rows'); if (r) r.innerHTML = rowsHtml() } });
     }
     M.uid = uid; draw(); load();
   }
