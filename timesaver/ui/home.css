@@ -116,3 +116,6 @@ body.hm-lock{overflow:hidden}
 .mb-gi{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
 .mb-gi .mb-b{min-height:44px;flex:none}
 #mb-rq{width:100%;font-size:16px}
+.mb-l{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-size:13px;color:var(--muted)}
+.mb-l input,.mb-l textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+.hm-gn{margin-top:6px;color:var(--ot)}

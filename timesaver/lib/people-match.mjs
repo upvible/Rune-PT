@@ -14,15 +14,27 @@ export function candidates(nm, people) {
   const n = sq(nm); if (!n) return [];
   return livePeople(people).filter(p => {
     const a = sq(p.name);
-    return a === n || (n.length === 2 && a.length === 3 && a.slice(1) === n) || (n.length >= 3 && a.includes(n));
+    return a === n || (p.aliases || []).some(x => sq(x) === n) || (n.length === 2 && a.length === 3 && a.slice(1) === n) || (n.length >= 3 && a.includes(n));
+  }).sort((a, b) => (hasPass(b) - hasPass(a)) || a.name.localeCompare(b.name, 'ko'));
+}
+
+// 한 글자만 다른 비슷한 이름(문회숙/문희숙): 성이 같고 길이가 같을 때만. 자동으로 연결하지 않고 선생님이 고르게 한다.
+export function similarOf(nm, people) {
+  const n = sq(nm); if (n.length < 2) return [];
+  return livePeople(people).filter(p => {
+    const a = sq(p.name); if (a.length !== n.length || a === n || (n.length >= 3 && a[0] !== n[0])) return false;
+    let d = 0; for (let i = 0; i < n.length; i++) if (a[i] !== n[i]) d++;
+    return d === 1;
   }).sort((a, b) => (hasPass(b) - hasPass(a)) || a.name.localeCompare(b.name, 'ko'));
 }
 
 // state: none(이름 없음) · auto(수업권 있는 회원이 딱 한 명) · pick(수업권 있는 회원이 여럿 → 고르기) · ot(수업권 있는 회원이 없음 → OT 회원인지 묻기)
 export function decide(title, people) {
   const name = nameOf(title); if (!name) return { state: 'none' };
-  const all = candidates(name, people), paid = all.filter(hasPass);
-  if (paid.length === 1) return { state: 'auto', name, person: paid[0], picks: paid };
-  if (paid.length > 1) return { state: 'pick', name, picks: paid };
-  return { state: 'ot', name, picks: all };
+  let all = candidates(name, people), sim = false;
+  if (!all.length) { all = similarOf(name, people); sim = all.length > 0; }   // 정확히 맞는 회원이 없을 때만 비슷한 이름을 제안
+  const paid = all.filter(hasPass);
+  if (paid.length === 1) return sim ? { state: 'pick', name, picks: paid, sim } : { state: 'auto', name, person: paid[0], picks: paid };
+  if (paid.length > 1) return { state: 'pick', name, picks: paid, sim };
+  return { state: 'ot', name, picks: all, sim };
 }

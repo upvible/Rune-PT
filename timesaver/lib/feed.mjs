@@ -31,6 +31,16 @@ export function feedMeta(text) {
   return { name: nm.replace(/\\,/g, ',').trim(), newest: k ? (k.getUTCMonth() + 1) + '/' + k.getUTCDate() + ' ' + z(k.getUTCHours()) + ':' + z(k.getUTCMinutes()) : '' };
 }
 
+// 구글 일정을 포스트잇처럼 쓰는 글: 제목에서 이름·'님'·PT/OT 표기를 뺀 나머지 + 구글 '설명' 칸. 오늘 수업 카드에 메모로 보여 줘요.
+export function gmemoOf(title, desc) {
+  let t = String(title || ''); const nm = nameOf(t);
+  if (nm) t = t.replace(nm, ' ');
+  t = t.replace(/님/, ' ').replace(/\b(PT|OT|SV)\b/gi, ' ').replace(/오티|서비스/g, ' ').replace(/[()\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+  const d = String(desc || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  return [nm ? t : '', d].filter(Boolean).join(' · ').slice(0, 200);
+}
+const withGm = (note, gm) => { const n = Object.assign({}, note); if (gm) n.gm = gm; else delete n.gm; return n; };
+
 // ICS 글 → 셀 일정(아직 id 없는 초안). from/to 는 'YYYY-MM-DD'.
 export function feedEvents(text, from, to) {
   const raw = parseICS(text), warns = [];
@@ -39,7 +49,7 @@ export function feedEvents(text, from, to) {
     const d0 = dayStart(i.start);
     const startMin = Math.round((i.start - d0) / 6e4);
     const endMin = Math.min(1440, Math.max(startMin + 1, Math.round((i.end - d0) / 6e4)));
-    return { key: i.uid + '@' + i.start, title: i.title || '', day: ymd(i.start), startMin, endMin, cancelled: !!i.cancelled };
+    return { key: i.uid + '@' + i.start, title: i.title || '', day: ymd(i.start), startMin, endMin, cancelled: !!i.cancelled, gm: gmemoOf(i.title, i.desc) };
   });
   return { items: out, warns };
 }
@@ -80,13 +90,13 @@ export function planSync(existing, items, from, to, opts) {
       if (it.cancelled) continue;
       const g = guessKind(it.title, no);
       add.push(newEvent({ day: it.day, startMin: it.startMin, endMin: it.endMin, title: it.title, kind: g.kind, member: !g.sure && PAID(g.kind) ? nameOf(it.title) || '' : '', source: 'ics', srcKey: it.key, kindSure: g.sure,
-        note: { _sig: sigOf(it) } }));
+        note: withGm({ _sig: sigOf(it) }, PAID(g.kind) || nameOf(it.title) ? it.gm : '') }));
     } else if (cur.status === 'cancel' && cur.note && cur.note._gc && !it.cancelled) {   // 가져오기가 취소로 바꿨던 일정이 구글에 다시 나타나면 되살린다
       const note = Object.assign({}, cur.note); delete note._gc;
-      update.push(reclass(Object.assign({}, cur, { status: 'planned', title: it.title, day: it.day, startMin: it.startMin, endMin: it.endMin, note: Object.assign(note, { _sig: sigOf(it) }) }), no));
+      update.push(reclass(Object.assign({}, cur, { status: 'planned', title: it.title, day: it.day, startMin: it.startMin, endMin: it.endMin, note: withGm(Object.assign(note, { _sig: sigOf(it) }), it.gm) }), no));
     } else if (untouched(cur)) {
       if (it.cancelled) { cancel.push(Object.assign({}, cur, { status: 'cancel', note: Object.assign({}, cur.note, { _gc: 1 }) })); continue; }
-      if (sigOf(cur) !== sigOf(it)) update.push(reclass(Object.assign({}, cur, { title: it.title, day: it.day, startMin: it.startMin, endMin: it.endMin, note: Object.assign({}, cur.note, { _sig: sigOf(it) }) }), no));
+      if (sigOf(cur) !== sigOf(it) || (cur.note.gm || '') !== (it.gm || '')) update.push(reclass(Object.assign({}, cur, { title: it.title, day: it.day, startMin: it.startMin, endMin: it.endMin, note: withGm(Object.assign({}, cur.note, { _sig: sigOf(it) }), it.gm) }), no));
       else { const r = reclass(cur, no); if (r !== cur) update.push(r); }
     }
   }

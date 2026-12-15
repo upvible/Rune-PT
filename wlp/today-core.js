@@ -34,7 +34,7 @@ const tdHm = m => m == null ? '' : String(Math.floor(m / 60)).padStart(2, '0') +
 function tdFree(day, nowMs) { return nowMs < new Date(String(day).slice(0, 10) + 'T00:00:00+09:00').getTime() }
 function tdPerson(it, people, les) {
   const l = les[it.id]; if (l && l.person_id) { const p = people.find(x => x.id === l.person_id); if (p) return p }
-  const m = people.filter(p => p.name === it.member_name); return m.find(p => !p.temp) || m[0] || null;
+  const m = people.filter(p => p.name === it.member_name || (p.aliases || []).includes(it.member_name)); return m.find(p => !p.temp) || m[0] || null;
 }
 
 

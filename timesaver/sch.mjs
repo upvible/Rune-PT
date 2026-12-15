@@ -1,12 +1,12 @@
 // 스케줄러 화면: 월간·주간·일별 전환, 일정 수정, 룬PT·WLP 가져오기, 다른 선생님의 일일 스케줄(시간 블록만).
 // 저장은 lib/cellstore.mjs(브라우저/서버 어댑터)에 맡긴다. 이 파일은 화면과 이벤트만 다룬다.
 import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
-import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=26';
+import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=27';
 import { KINDS, STATUSES, CAT_CHIPS, catOf, catPatch, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
-import { decide, livePeople, hasPass } from './lib/people-match.mjs?v=26';
-import { HOURPX } from './ui/calendar.mjs?v=26';
+import { decide, livePeople, hasPass, similarOf } from './lib/people-match.mjs?v=27';
+import { HOURPX } from './ui/calendar.mjs?v=27';
 import { HOLD_MS, SNAP_MIN, dropTarget, sameSpot, edgeScroll } from './lib/drag.mjs';
 import { normalizeFeedUrl, guessKind, sigOf } from './lib/feed.mjs';
 import { feedApi, runSync } from './lib/feedstore.mjs';
@@ -114,7 +114,7 @@ export function createScheduler(ctx) {
     const opts = '<option value="">회원 직접 고르기</option>' + all.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + (hasPass(p) ? ' (잔여 ' + (Number(p.left != null ? p.left : p.pass_left) || 0) + '회)' : '') + '</option>').join('');
     return '<div class="card pend"><div class="bar" style="margin-bottom:8px"><b>' + ic('alert', 14) + '확인이 필요한 일정</b><span class="badge c-warn">' + L.length + '</span></div>'
       + L.slice(0, 6).map(({ e, d }) => {
-        const q = d.state === 'pick' || d.picks.length ? esc(d.name) + '님은 누구인가요?' : esc(d.name) + '님은 OT 회원인가요?';
+        const q = d.sim ? esc(d.name) + '님은 이 회원인가요? (이름이 조금 달라요)' : d.state === 'pick' || d.picks.length ? esc(d.name) + '님은 누구인가요?' : esc(d.name) + '님은 OT 회원인가요?';
         const btns = d.state === 'pick' ? d.picks.map(p => bt(e.id, 'p:' + p.id, esc(p.name) + ' <span class="muted">잔여 ' + (Number(p.left != null ? p.left : p.pass_left) || 0) + '회</span>')).join('')
           : d.picks.map(p => bt(e.id, 'p:' + p.id, esc(p.name) + ' <span class="muted">수업권 없음</span>')).join('') + bt(e.id, 'ot', 'OT 회원');
         return '<div class="pend-i"><div><b>' + esc(e.day.slice(5).replace('-', '/') + ' ' + hmOf(e.startMin)) + '</b> <span class="muted">' + esc(e.title) + '</span></div><div class="pend-q">' + q + '</div>'
@@ -139,6 +139,11 @@ export function createScheduler(ctx) {
     else if (op.indexOf('p:') === 0) {
       const p = (SC.people || []).find(x => x.id === op.slice(2)); if (!p) return;
       patch = { kind: (p.kind === 'OT' || e.kind === 'ot') ? 'ot' : e.kind === 'sv' ? 'sv' : 'pt', member: p.name };
+      const gn = nameOf0(e.title), sb0 = getSb();   // 비슷한 이름(문회숙→문희숙)을 골랐으면 다음부터 그 표기도 이 회원으로 알아봐요
+      if (gn && gn !== p.name && similarOf(gn, [p]).length && !(p.aliases || []).includes(gn) && sb0) {
+        const al = (p.aliases || []).concat(gn), r0 = await sb0.sb.from('wlp_people').update({ aliases: al, updated_at: new Date().toISOString() }).eq('id', p.id);
+        if (!r0.error) p.aliases = al;
+      }
     } else return;
     try { await SC.store.upsert(targets.map(x => applyEdit(x, patch))); await reload(); note('정했어요'); } catch (er) { note('저장하지 못했어요', 1); }
     draw();
@@ -162,6 +167,7 @@ export function createScheduler(ctx) {
       else {
         SC.noFeed = '';
         const r = await runSync(api, SC.store, SC.events, today(), { no: syncNo() });
+        SC.changes = (SC.changes || []).concat(r.changes || []).slice(-60);
         await reload(); SC.info = await api.get(); SC.gItems = r.items; SC.gMeta = r.meta; SC.syncErr = r.failed ? '일정 ' + r.failed + '개를 저장하지 못했어요: ' + r.err : '';
         if (r.add + r.update + r.cancel > 0) window.dispatchEvent(new CustomEvent('ts-synced'));
         if (force) note('가져왔어요 · 새 일정 ' + r.add + ' · 변경 ' + r.update + ' · 취소 ' + r.cancel);
