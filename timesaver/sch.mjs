@@ -1,15 +1,15 @@
 // 스케줄러 화면: 월간·주간·일별 전환, 일정 수정, 룬PT·WLP 가져오기, 다른 선생님의 일일 스케줄(시간 블록만).
 // 저장은 lib/cellstore.mjs(브라우저/서버 어댑터)에 맡긴다. 이 파일은 화면과 이벤트만 다룬다.
 import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
-import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=32';
+import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=33';
 import { KINDS, STATUSES, CAT_CHIPS, catOf, catPatch, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
-import { decide, livePeople, hasPass, similarOf } from './lib/people-match.mjs?v=32';
-import { HOURPX } from './ui/calendar.mjs?v=32';
+import { decide, livePeople, hasPass, similarOf } from './lib/people-match.mjs?v=33';
+import { HOURPX } from './ui/calendar.mjs?v=33';
 import { HOLD_MS, SNAP_MIN, dropTarget, sameSpot, edgeScroll } from './lib/drag.mjs';
 import { normalizeFeedUrl, guessKind, sigOf } from './lib/feed.mjs';
-import { feedApi, runSync } from './lib/feedstore.mjs?v=32';
+import { feedApi, runSync } from './lib/feedstore.mjs?v=33';
 
 const today = () => dayOf(Date.now() + KST);
 const mobile = () => typeof matchMedia === 'function' && matchMedia('(max-width:640px)').matches;

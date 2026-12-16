@@ -15,13 +15,22 @@ export function pickItem(list, time, name) {
   return l.find(x => x && x.time === time && !x.name) || null;
 }
 
-// 룬PT 칸 → 타임세이버 입력창 모양
+// 룬PT 칸 → 타임세이버 입력창 모양 (통증 vas · 힘든 정도 rpe · 난이도 pd · 자신감 se 도 같이)
+const num = v => (v == null || v === '' || isNaN(+v) ? null : +v);
 export function toEditor(slots, exName) {
-  return (slots || []).filter(x => x && x.id).slice(0, MAX).map(x => ({
-    id: x.id,
-    name: (exName && exName(x.id)) || x.nm || x.name || '',
-    sets: (x.sets || []).map(s => ({ t: s.t === 'W' || s.t === 'F' ? s.t : 'M', w: s.w == null ? null : s.w, r: s.r == null ? null : s.r }))
-  }));
+  return (slots || []).filter(x => x && x.id).slice(0, MAX).map(x => {
+    const o = {
+      id: x.id,
+      name: (exName && exName(x.id)) || x.nm || x.name || '',
+      sets: (x.sets || []).map(s => {
+        const q = { t: s.t === 'W' || s.t === 'F' ? s.t : 'M', w: s.w == null ? null : s.w, r: s.r == null ? null : s.r };
+        if (num(s.vas) != null) q.vas = +s.vas; if (num(s.rpe) != null) q.rpe = +s.rpe;
+        return q;
+      })
+    };
+    if (num(x.pd) != null) o.pd = +x.pd; if (num(x.se) != null) o.se = +x.se;
+    return o;
+  });
 }
 
 // 타임세이버 입력창 → 룬PT 칸 (예전 칸의 별표·rid 같은 덧붙은 값은 같은 운동이면 이어 가요). 항상 6칸
@@ -29,8 +38,15 @@ export function toSlots(list, old) {
   const prev = {}; (old || []).forEach(x => { if (x && x.id && !prev[x.id]) prev[x.id] = x; });
   const out = (list || []).filter(x => x && x.id).slice(0, MAX).map(x => {
     const p = prev[x.id] || {};
-    const sets = (x.sets || []).map(s => { const w = s.w == null ? null : s.w, r = s.r == null ? null : s.r; return { t: s.t === 'W' || s.t === 'F' ? s.t : 'M', w, r, done: w != null && r != null }; });
-    return Object.assign({}, p, { id: x.id, nm: x.name || p.nm || '', sets });
+    const sets = (x.sets || []).map(s => {
+      const w = s.w == null ? null : s.w, r = s.r == null ? null : s.r, q = { t: s.t === 'W' || s.t === 'F' ? s.t : 'M', w, r, done: w != null && r != null };
+      if (num(s.vas) != null) q.vas = +s.vas; if (num(s.rpe) != null) q.rpe = +s.rpe;
+      return q;
+    });
+    const o = Object.assign({}, p, { id: x.id, nm: x.name || p.nm || '', sets });
+    if (num(x.pd) != null) o.pd = +x.pd; else delete o.pd;
+    if (num(x.se) != null) o.se = +x.se; else delete o.se;
+    return o;
   });
   while (out.length < MAX) out.push(null);
   return out;

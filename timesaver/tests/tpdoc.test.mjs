@@ -65,3 +65,14 @@ test('문서가 아직 없으면 새로 만들어요', async () => {
   await writeItem(sb, 'u', '2026-12-16', { time: '10:00', name: '가', now: 50, list: [] });
   assert.equal(sb.rows.get('tp:2026-12-16').v.length, 1);
 });
+
+test('통증·힘든 정도·난이도·자신감도 오가고, 지우면 지워져요', () => {
+  const slots = [{ id: 'chest0', nm: 'x', sets: [{ t: 'M', w: 40, r: 10, done: true, vas: 3, rpe: 8.5 }, { t: 'M', w: 40, r: 8, done: true }], pd: 6, se: 4 }, null, null, null, null, null];
+  const ed = toEditor(slots, () => 'n');
+  assert.equal(ed[0].pd, 6); assert.equal(ed[0].se, 4); assert.equal(ed[0].sets[0].vas, 3); assert.equal(ed[0].sets[0].rpe, 8.5); assert.equal('vas' in ed[0].sets[1], false);
+  const back = toSlots(ed, slots);
+  assert.equal(back[0].pd, 6); assert.equal(back[0].sets[0].rpe, 8.5); assert.equal(back[0].sets[0].vas, 3);
+  delete ed[0].pd; delete ed[0].sets[0].vas;
+  const b2 = toSlots(ed, slots);
+  assert.equal('pd' in b2[0], false); assert.equal('vas' in b2[0].sets[0], false); assert.equal(b2[0].se, 4);
+});
