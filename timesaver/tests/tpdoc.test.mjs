@@ -17,7 +17,7 @@ test('수업 고르기: 이름이 같고 90분 안, 없으면 이름 없는 같�
 
 test('입력창 ↔ 룬PT 칸 변환: 같은 운동의 별표·rid 는 이어 가고 항상 6칸', () => {
   const ed = toEditor(day()[0].slots, id => id === 'chest0' ? '벤치프레스' : '');
-  assert.deepEqual(ed, [{ id: 'chest0', name: '벤치프레스', sets: [{ t: 'M', w: 40, r: 10 }] }]);
+  assert.deepEqual(ed, [{ id: 'chest0', name: '벤치프레스', sets: [{ t: 'M', w: 40, r: 10, done: true }] }]);
   ed[0].sets.push({ t: 'W', w: 20, r: null });
   const out = toSlots(ed, day()[0].slots);
   assert.equal(out.length, 6);
@@ -75,4 +75,19 @@ test('통증·힘든 정도·난이도·자신감도 오가고, 지우면 지워
   delete ed[0].pd; delete ed[0].sets[0].vas;
   const b2 = toSlots(ed, slots);
   assert.equal('pd' in b2[0], false); assert.equal('vas' in b2[0].sets[0], false); assert.equal(b2[0].se, 4);
+});
+
+test('실천 체크: 체크한 세트만 완료로 오가고, 적어 두기만 한 세트는 미완료로 남아요', () => {
+  const slots = [{ id: 'chest0', nm: 'x', sets: [{ t: 'M', w: 40, r: 10, done: false }, { t: 'M', w: 40, r: 8, done: true }, { t: 'M', w: null, r: null }] }, null, null, null, null, null];
+  const ed = toEditor(slots, () => 'n');
+  assert.deepEqual(ed[0].sets.map(s => s.done), [false, true, false]);
+  const back = toSlots(ed, slots);
+  assert.deepEqual(back[0].sets.map(s => s.done), [false, true, false]);
+  ed[0].sets[0].done = true; ed[0].sets[1].done = false;
+  assert.deepEqual(toSlots(ed, slots)[0].sets.map(s => s.done), [true, false, false]);
+});
+
+test('체크 값이 없는 옛 임시 저장은 예전 규칙(무게·횟수가 있으면 완료)으로 이어 가요', () => {
+  const out = toSlots([{ id: 'chest0', name: 'x', sets: [{ t: 'M', w: 40, r: 10 }, { t: 'M', w: 40, r: null }] }], []);
+  assert.deepEqual(out[0].sets.map(s => s.done), [true, false]);
 });

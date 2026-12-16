@@ -1,10 +1,14 @@
-/* 타임세이버 첫 화면의 "루틴": 운동 담기(최대 6개) → 순서 끌어 옮기기 → 세트별 무게·횟수 → 저장
+/* 타임세이버 첫 화면의 "루틴": 운동 담기(최대 6개) → 위·아래 버튼으로 순서 → 세트별 무게·횟수·실천 체크 → 저장
    서버 함수 wlp_routine_set (wlp-schema-19.sql). 필요: ex.js(WLP_EX · WLP_LIST · WLP_P) · 전역 sb, toast, TD(), tdPerson */
 (function () {
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const IC = {
-    grip: '<circle cx="9" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="18" r="1"/>',
+    up: '<path d="m18 15-6-6-6 6"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
+    right: '<path d="m9 18 6-6-6-6"/>',
+    fold: '<path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/>',
+    unfold: '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>',
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
     back: '<path d="m15 18-6-6 6-6"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
@@ -13,25 +17,35 @@
   };
   const svg = k => '<svg class="cpi" viewBox="0 0 24 24">' + IC[k] + '</svg>';
   const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const dn = s => s.done == null ? (s.w != null && s.r != null) : !!s.done;   // 세트를 실천했나 (체크한 것만. 값이 없는 옛 임시 저장은 예전 규칙)
   const MAX = 6, TL = { W: '준비', M: '본', F: '실패' }, NEXT = { M: 'W', W: 'F', F: 'M' };
   let host = null, st = null, TP = null;
-  const tp = () => TP || (TP = import('./lib/tpdoc.mjs?v=33'));
+  const tp = () => TP || (TP = import('./lib/tpdoc.mjs?v=34'));
   const exId = id => (typeof WLP_EX !== 'undefined' && WLP_EX[id] && !WLP_EX[id].missing ? WLP_EX[id].name : '');
   const uidP = async () => { const r = await sb.auth.getSession(); return r.data && r.data.session && r.data.session.user.id };
 
   const exName = x => (typeof WLP_EX !== 'undefined' && WLP_EX[x.id] && !WLP_EX[x.id].missing ? WLP_EX[x.id].name : x.name) || '(이름 없음)';
   const blank = () => [0, 1, 2].map(() => ({ t: 'M', w: null, r: null, done: false }));
   const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) || n < 0 ? null : n };
-  const clean = list => list.filter(x => x && x.id).slice(0, MAX).map(x => ({ id: x.id, name: exName(x), sets: (x.sets || []).map(s => ({ t: s.t || 'M', w: s.w, r: s.r, done: s.w != null && s.r != null })) }));
+  const clean = list => list.filter(x => x && x.id).slice(0, MAX).map(x => ({ id: x.id, name: exName(x), sets: (x.sets || []).map(s => ({ t: s.t || 'M', w: s.w, r: s.r, done: dn(s) })) }));
   const cleanFull = list => list.filter(x => x && x.id).slice(0, MAX).map(x => {   // 룬PT 에 쓸 때: 통증·힘든 정도·어려운 정도·자신감까지
-    const o = { id: x.id, name: exName(x), sets: (x.sets || []).map(s => { const q = { t: s.t || 'M', w: s.w, r: s.r, done: s.w != null && s.r != null }; if (s.vas != null) q.vas = s.vas; if (s.rpe != null) q.rpe = s.rpe; return q }) };
+    const o = { id: x.id, name: exName(x), sets: (x.sets || []).map(s => { const q = { t: s.t || 'M', w: s.w, r: s.r, done: dn(s) }; if (s.vas != null) q.vas = s.vas; if (s.rpe != null) q.rpe = s.rpe; return q }) };
     if (x.pd != null) o.pd = x.pd; if (x.se != null) o.se = x.se; return o;
   });
   const keep = (x, sets) => Object.assign({}, x, { sets });
   const colorOf = id => (typeof WLP_PC !== 'undefined' && typeof WLP_EX !== 'undefined' && WLP_EX[id] && WLP_PC[WLP_EX[id].part]) || '#8a94a6';
   const eqTag = e => e ? ((e.eq && typeof RuneCatalog !== 'undefined' && RuneCatalog.EQ_LABEL[e.eq]) || (e.m ? '머신' : '')) : '';
   const subOf = id => { const e = typeof WLP_EX !== 'undefined' && WLP_EX[id]; return e && !e.missing ? [(typeof WLP_P !== 'undefined' && WLP_P[e.part]) || '', eqTag(e)].filter(Boolean).join(' · ') : '' };
-  const sumOf = x => { const ss = x.sets.filter(s => s.w != null && s.r != null), l = ss[ss.length - 1]; return x.sets.length + '세트' + (l ? ' · ' + l.w + 'kg×' + l.r : '') };
+  const nDone = x => x.sets.filter(dn).length;
+  const sumOf = x => { const ss = x.sets.filter(s => s.w != null && s.r != null), l = ss[ss.length - 1]; return nDone(x) + '/' + x.sets.length + ' 세트' + (l ? ' · ' + l.w + 'kg×' + l.r : '') };
+  const subSum = x => { const a = subOf(x.id); return (a ? a + ' · ' : '') + sumOf(x) };
+  const pct = x => Math.round(nDone(x) / Math.max(1, x.sets.length) * 100);
+  const statOf = () => { let t = 0, d = 0; st.list.forEach(x => { t += x.sets.length; d += nDone(x) }); return '운동 ' + st.list.length + '개 · 세트 ' + d + '/' + t + ' 완료' };
+  function initOpen() {   // 처음 열 때: 아직 끝나지 않은 첫 운동만 펼쳐요. 나머지는 접어요
+    const f = st.list.findIndex(x => x.sets.some(s => !dn(s))), o = {};
+    st.list.forEach((x, i) => { o[x.id] = i === f }); st.open = o;
+  }
+  function fillOpen() { st.list.forEach(x => { if (!(x.id in st.open)) st.open[x.id] = false }) }
   const MK = { vas: ['통증', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]], rpe: ['힘든 정도', [6, 7, 8, 9, 9.5, 10]], pd: ['어려운 정도', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]], se: ['자신감', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]] };
 
   function close() { if (st) { clearTimeout(st.tm); clearInterval(st.poll); document.removeEventListener('visibilitychange', st.vis) } if (host) { host.remove(); host = null } st = null; document.body.classList.add('hm-lock') }
@@ -63,7 +77,7 @@
     } catch (e) { return toast('루틴을 불러오지 못했어요') }
     st = { it, p, list, pick: false, part: '', q: '', busy: false, day, time, uid, T, hasItem: !!tpItem, tpTs, ver: 0, savedVer: 0, saving: false, tm: 0, poll: 0, mid: null };
     if (draft && draft.dirty && Array.isArray(draft.list)) { st.list = draft.list.slice(0, MAX); touch() }   // 저장 못 하고 닫힌 입력이 있으면 이어서 저장해요
-    mount();
+    initOpen(); mount();
     st.vis = () => { if (document.visibilityState === 'visible') pullIn() };
     document.addEventListener('visibilitychange', st.vis);
     st.poll = setInterval(pullIn, 12000);
@@ -108,7 +122,7 @@
       if (r.ts > s.tpTs) {
         s.tpTs = r.ts;
         const nl = r.item ? s.T.toEditor(r.item.slots, exId).map(x => keep(x, x.sets.length ? x.sets : blank())) : s.list;
-        if (JSON.stringify(cleanFull(nl)) !== JSON.stringify(cleanFull(s.list))) { s.list = nl; s.hasItem = !!r.item; mount(); toast('룬PT에서 바뀐 내용을 불러왔어요') }
+        if (JSON.stringify(cleanFull(nl)) !== JSON.stringify(cleanFull(s.list))) { s.list = nl; s.hasItem = !!r.item; fillOpen(); mount(); toast('룬PT에서 바뀐 내용을 불러왔어요') }
       }
     } catch (e) { /* 다음에 다시 시도해요 */ }
     s.pulling = false;
@@ -128,29 +142,43 @@
   const strip = (op, k, cur) => `<div class="rt-sv" role="group" aria-label="${MK[k][0]}">${MK[k][1].map(n => `<button type="button" class="${cur === n ? 'on' : ''}" data-sv="${op}|${n}">${n}</button>`).join('')}</div>`;
   const mkBtn = (op, k, v) => `<button type="button" class="rt-m${v == null ? '' : k === 'vas' && v >= 4 ? ' wr' : ' has'}${st.op === op ? ' open' : ''}" data-op="${op}">${MK[k][0]}${v == null ? ' ·' : ' ' + v}</button>`;
   function listHTML() {
-    const L = st.list;
+    const L = st.list, any = L.some(x => st.open[x.id]);
     return `<div class="cp-in"><h2>${esc(st.p.name)} · ${hm(st.it.start_min)}</h2>
-      <div class="rt-list" id="rt-list">${L.map((x, i) => `<div class="rt-ex" data-i="${i}" style="--pc:${colorOf(x.id)}"><div class="rt-hd"><span class="rt-h" aria-label="순서 바꾸기"><svg class="cpi" viewBox="0 0 24 24">${IC.grip}</svg></span><i class="rt-no">${i + 1}</i><span class="rt-nm"><b>${esc(exName(x))}</b><small>${esc(subOf(x.id))}${subOf(x.id) ? ' · ' : ''}${esc(sumOf(x))}</small></span><button type="button" class="rt-x" data-del="${i}" aria-label="운동 빼기">${svg('x')}</button></div>
-        ${x.sets.map((s, j) => `<div class="rt-sw"><div class="rt-set"><button type="button" class="rt-t ${s.t === 'W' ? 'w' : s.t === 'F' ? 'f' : ''}" data-st="${i}.${j}" aria-label="${j + 1}세트 종류 바꾸기">${TL[s.t] || '본'}</button><input type="text" inputmode="decimal" data-w="${i}.${j}" value="${s.w == null ? '' : s.w}" aria-label="무게"><em>kg</em><input type="text" inputmode="numeric" data-r="${i}.${j}" value="${s.r == null ? '' : s.r}" aria-label="횟수"><em>회</em><button type="button" class="rt-x" data-ds="${i}.${j}" aria-label="세트 빼기">${svg('x')}</button></div>
+      ${L.length ? `<div class="rt-tb"><span class="rt-stat">${esc(statOf())}</span><button type="button" class="rt-fold" data-k="fold">${svg(any ? 'fold' : 'unfold')}${any ? '모두 접기' : '모두 펼치기'}</button></div>` : ''}
+      <div class="rt-list" id="rt-list">${L.map((x, i) => { const op = !!st.open[x.id]; return `<div class="rt-ex" data-i="${i}" style="--pc:${colorOf(x.id)}"><div class="rt-hd" data-tg="${i}"><span class="rt-cv">${svg(op ? 'down' : 'right')}</span><i class="rt-no">${nDone(x) === x.sets.length && x.sets.length ? svg('check') : i + 1}</i><span class="rt-nm"><b>${esc(exName(x))}</b><small>${esc(subSum(x))}</small></span><span class="rt-ar"><button type="button" class="rt-ab" data-mv="${i}|-1" aria-label="위로"${i === 0 ? ' disabled' : ''}>${svg('up')}</button><button type="button" class="rt-ab" data-mv="${i}|1" aria-label="아래로"${i === L.length - 1 ? ' disabled' : ''}>${svg('down')}</button></span><button type="button" class="rt-x" data-del="${i}" aria-label="운동 빼기">${svg('x')}</button></div>
+        <div class="rt-bar"><i style="width:${pct(x)}%"></i></div>
+        ${op ? `${x.sets.map((s, j) => `<div class="rt-sw"><div class="rt-set${dn(s) ? ' dn' : ''}"><button type="button" class="rt-ck${dn(s) ? ' on' : ''}" data-ck="${i}.${j}" aria-label="${j + 1}세트 실천 체크" aria-pressed="${dn(s)}">${svg('check')}</button><button type="button" class="rt-t ${s.t === 'W' ? 'w' : s.t === 'F' ? 'f' : ''}" data-st="${i}.${j}" aria-label="${j + 1}세트 종류 바꾸기">${TL[s.t] || '본'}</button><input type="text" inputmode="decimal" data-w="${i}.${j}" value="${s.w == null ? '' : s.w}" aria-label="무게"><em>kg</em><input type="text" inputmode="numeric" data-r="${i}.${j}" value="${s.r == null ? '' : s.r}" aria-label="횟수"><em>회</em><button type="button" class="rt-x" data-ds="${i}.${j}" aria-label="세트 빼기">${svg('x')}</button></div>
           <div class="rt-mk">${mkBtn(i + '|' + j + '|vas', 'vas', s.vas)}${mkBtn(i + '|' + j + '|rpe', 'rpe', s.rpe)}</div>${st.op === i + '|' + j + '|vas' ? strip(i + '|' + j + '|vas', 'vas', s.vas) : st.op === i + '|' + j + '|rpe' ? strip(i + '|' + j + '|rpe', 'rpe', s.rpe) : ''}</div>`).join('')}
         <button type="button" class="rt-add" data-as="${i}">${svg('plus')}세트</button>
-        <div class="rt-mk rt-end">${mkBtn(i + '||pd', 'pd', x.pd)}${mkBtn(i + '||se', 'se', x.se)}</div>${st.op === i + '||pd' ? strip(i + '||pd', 'pd', x.pd) : st.op === i + '||se' ? strip(i + '||se', 'se', x.se) : ''}</div>`).join('')}</div>
+        <div class="rt-mk rt-end">${mkBtn(i + '||pd', 'pd', x.pd)}${mkBtn(i + '||se', 'se', x.se)}</div>${st.op === i + '||pd' ? strip(i + '||pd', 'pd', x.pd) : st.op === i + '||se' ? strip(i + '||se', 'se', x.se) : ''}` : ''}</div>`; }).join('')}</div>
       ${L.length < MAX ? `<button type="button" class="cp-b" data-k="add">${svg('plus')}운동 담기</button>` : ''}
       ${!L.length ? `<button type="button" class="cp-b" data-k="prev">${svg('hist')}지난 수업 루틴 가져오기</button>` : ''}
       <div class="cp-acts"><button type="button" class="cp-b" data-k="no">닫기</button><button type="button" class="cp-b pri" data-k="save"${st.busy ? ' disabled' : ''}>${svg('check')}저장</button></div></div>`;
   }
+  function patchMeta() {   // 체크·입력할 때 화면 전체를 다시 그리지 않고 요약·진행 막대·번호만 고쳐요
+    if (!host || !st) return;
+    const cards = host.querySelectorAll('.rt-ex');
+    st.list.forEach((x, i) => {
+      const c = cards[i]; if (!c) return;
+      c.querySelector('.rt-nm small').textContent = subSum(x);
+      c.querySelector('.rt-bar i').style.width = pct(x) + '%';
+      c.querySelector('.rt-no').innerHTML = nDone(x) === x.sets.length && x.sets.length ? svg('check') : String(i + 1);
+      c.querySelectorAll('.rt-set').forEach((r, j) => { const s = x.sets[j]; if (!s) return; const d = dn(s), b = r.querySelector('.rt-ck'); r.classList.toggle('dn', d); b.classList.toggle('on', d); b.setAttribute('aria-pressed', String(d)) });
+    });
+    const t = host.querySelector('.rt-stat'); if (t) t.textContent = statOf();
+  }
   function bindList() {
     const q = s => host.querySelector(s), all = s => [...host.querySelectorAll(s)];
     const ij = v => v.split('.').map(Number);
-    all('[data-w]').forEach(e => e.oninput = () => { const [i, j] = ij(e.dataset.w); st.list[i].sets[j].w = num(e.value); touch() });
-    all('[data-r]').forEach(e => e.oninput = () => { const [i, j] = ij(e.dataset.r); const n = num(e.value); st.list[i].sets[j].r = n == null ? null : Math.round(n); touch() });
+    all('[data-w]').forEach(e => e.oninput = () => { const [i, j] = ij(e.dataset.w); st.list[i].sets[j].w = num(e.value); touch(); patchMeta() });
+    all('[data-r]').forEach(e => e.oninput = () => { const [i, j] = ij(e.dataset.r); const n = num(e.value); st.list[i].sets[j].r = n == null ? null : Math.round(n); touch(); patchMeta() });
     all('[data-st]').forEach(e => e.onclick = () => {   // 본 → 준비 → 실패 순으로 바꿔요 (입력칸은 그대로 둬요)
       const [i, j] = ij(e.dataset.st), s = st.list[i].sets[j]; s.t = NEXT[s.t || 'M'] || 'M';
       e.textContent = TL[s.t]; e.classList.toggle('w', s.t === 'W'); e.classList.toggle('f', s.t === 'F'); touch();
     });
     all('[data-del]').forEach(e => e.onclick = () => { st.list.splice(+e.dataset.del, 1); touch(); mount() });
     all('[data-ds]').forEach(e => e.onclick = () => { const [i, j] = ij(e.dataset.ds); st.list[i].sets.splice(j, 1); touch(); mount() });
-    all('[data-as]').forEach(e => e.onclick = () => { const x = st.list[+e.dataset.as], l = x.sets[x.sets.length - 1]; if (x.sets.length >= 20) return; x.sets.push({ t: 'M', w: l ? l.w : null, r: l ? l.r : null }); touch(); mount() });
+    all('[data-as]').forEach(e => e.onclick = () => { const x = st.list[+e.dataset.as], l = x.sets[x.sets.length - 1]; if (x.sets.length >= 20) return; x.sets.push({ t: 'M', w: l ? l.w : null, r: l ? l.r : null, done: false }); touch(); mount() });
     all('[data-op]').forEach(e => e.onclick = () => { st.op = st.op === e.dataset.op ? '' : e.dataset.op; mount() });
     all('[data-sv]').forEach(e => e.onclick = () => {   // 같은 값을 다시 누르면 지워요
       const [i, j, k, v] = e.dataset.sv.split('|'), o = j === '' ? st.list[+i] : st.list[+i].sets[+j], val = +v;
@@ -161,25 +189,14 @@
     const prev = q('[data-k=prev]'); if (prev) prev.onclick = loadPrev;
     q('[data-k=no]').onclick = async () => { clearTimeout(st.tm); await persist(); close() };
     q('[data-k=save]').onclick = save;
-    all('.rt-h').forEach(h => h.onpointerdown = e => drag(e, h.closest('.rt-ex')));
-  }
-
-  function drag(e, card) {   // 손잡이를 잡고 위아래로 끌어 순서를 바꿔요. 옮길 때마다 목록 순서도 같이 맞춰요
-    e.preventDefault(); const box = card.parentNode, h = e.currentTarget, orig = st.list.slice(); let over = false;
-    try { h.setPointerCapture(e.pointerId) } catch (x) { /* 캡처 못 해도 진행 */ }
-    card.classList.add('drag');
-    const move = ev => {
-      const sibs = [...box.children].filter(c => c !== card);
-      const next = sibs.find(c => { const r = c.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2 });
-      if (next) { if (card.nextSibling !== next) box.insertBefore(card, next) } else if (box.lastElementChild !== card) box.append(card);
-      st.list = [...box.children].map(c => orig[+c.dataset.i]);
-    };
-    const end = () => {
-      if (over) return; over = true;
-      ['pointermove', 'pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => h.removeEventListener(t, t === 'pointermove' ? move : end));
-      if (st) { touch(); mount() }   // 칸 번호를 새 순서로 다시 붙여요
-    };
-    h.addEventListener('pointermove', move); h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end); h.addEventListener('lostpointercapture', end);
+    all('[data-ck]').forEach(e => e.onclick = () => { const [i, j] = ij(e.dataset.ck), x = st.list[i].sets[j]; x.done = !dn(x); touch(); patchMeta() });
+    all('[data-tg]').forEach(h => h.onclick = ev => { if (ev.target.closest('button')) return; const x = st.list[+h.dataset.tg]; st.open[x.id] = !st.open[x.id]; mount() });
+    all('[data-mv]').forEach(e => e.onclick = () => {   // 위·아래 버튼으로 순서 바꾸기
+      const [i, d] = e.dataset.mv.split('|').map(Number), k = i + d; if (k < 0 || k >= st.list.length) return;
+      [st.list[i], st.list[k]] = [st.list[k], st.list[i]]; touch(); mount();
+      const c = host.querySelectorAll('.rt-ex')[k]; if (c) { c.classList.add('mv'); try { c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) } catch (x) { /* 스크롤 실패는 건너뛰어요 */ } }
+    });
+    const fold = q('[data-k=fold]'); if (fold) fold.onclick = () => { const any = st.list.some(x => st.open[x.id]); st.list.forEach(x => { st.open[x.id] = !any }); mount() };
   }
 
   /* 종목 고르기: 룬PT 와 같은 마인드맵 (운동 → 부위 → 도구 → 종목). 담은 운동은 위 줄에 번호로 보이고, 이름으로 검색도 돼요 */
@@ -234,7 +251,7 @@
       else if (a === 'ex') {
         const k = st.list.findIndex(x => x.id === v);
         if (k >= 0) st.list.splice(k, 1);   // 담긴 운동을 다시 누르면 빼요
-        else { if (st.list.length >= MAX) return toast('운동은 6개까지예요'); const ex = WLP_EX[v]; st.list.push({ id: v, name: ex && ex.name, sets: blank() }) }
+        else { if (st.list.length >= MAX) return toast('운동은 6개까지예요'); const ex = WLP_EX[v]; st.list.push({ id: v, name: ex && ex.name, sets: blank() }); st.open[v] = true }
         touch();
       }
       draw();
@@ -247,7 +264,7 @@
       if (r.error) throw r.error;
       const s = r.data && r.data[0] && r.data[0].slots;
       if (!s || !s.length) return toast('지난 수업 루틴이 없어요');
-      st.list = s.filter(x => x && x.id).slice(0, MAX).map(x => ({ id: x.id, name: x.name, sets: blank() })); touch(); mount();
+      st.list = s.filter(x => x && x.id).slice(0, MAX).map(x => ({ id: x.id, name: x.name, sets: blank() })); initOpen(); touch(); mount();
     } catch (e) { toast('불러오지 못했어요') }
   }
 

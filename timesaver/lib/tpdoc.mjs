@@ -23,7 +23,7 @@ export function toEditor(slots, exName) {
       id: x.id,
       name: (exName && exName(x.id)) || x.nm || x.name || '',
       sets: (x.sets || []).map(s => {
-        const q = { t: s.t === 'W' || s.t === 'F' ? s.t : 'M', w: s.w == null ? null : s.w, r: s.r == null ? null : s.r };
+        const q = { t: s.t === 'W' || s.t === 'F' ? s.t : 'M', w: s.w == null ? null : s.w, r: s.r == null ? null : s.r, done: !!s.done };   // done = 선생님이 체크한 세트
         if (num(s.vas) != null) q.vas = +s.vas; if (num(s.rpe) != null) q.rpe = +s.rpe;
         return q;
       })
@@ -39,7 +39,7 @@ export function toSlots(list, old) {
   const out = (list || []).filter(x => x && x.id).slice(0, MAX).map(x => {
     const p = prev[x.id] || {};
     const sets = (x.sets || []).map(s => {
-      const w = s.w == null ? null : s.w, r = s.r == null ? null : s.r, q = { t: s.t === 'W' || s.t === 'F' ? s.t : 'M', w, r, done: w != null && r != null };
+      const w = s.w == null ? null : s.w, r = s.r == null ? null : s.r, q = { t: s.t === 'W' || s.t === 'F' ? s.t : 'M', w, r, done: s.done == null ? (w != null && r != null) : !!s.done };   // 체크 값이 없는 옛 임시 저장만 예전 규칙(무게·횟수 있으면 완료)
       if (num(s.vas) != null) q.vas = +s.vas; if (num(s.rpe) != null) q.rpe = +s.rpe;
       return q;
     });
