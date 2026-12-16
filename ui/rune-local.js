@@ -464,6 +464,7 @@ function has(name) { try { return Function('return typeof ' + name)() === 'funct
       if (!(it.slots || []).some(Boolean) && d.seed && d.seed.length) it.slots = fromSeed(d.seed);   // 룬PT 쪽이 비어 있으면 타임세이버에서 적은 것으로 시작
       cur = it; ADM.cur = it; ADM.snapId = it.id; ADM.snap = JSON.stringify(it.slots); ADM.live = innerWidth < 900 && !it.memo; ADM.pop = true;
       persist(); render(); lastSent = JSON.stringify(slotsOut(it));
+      requestAnimationFrame(function () { requestAnimationFrame(function () { post({ type: 'ts-embed-opened' }); }); });   // 입력창이 그려졌어요
       clearInterval(timer); timer = setInterval(function () { sendSlots(false); }, 1500);   // 입력하는 대로 타임세이버에도 이어 줘요
     } catch (e) { post({ type: 'ts-embed-error', msg: '수업 입력창을 열지 못했어요' }); }
   }
