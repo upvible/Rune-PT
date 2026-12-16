@@ -103,6 +103,7 @@
   const deviceId = () => { let d = localStorage.getItem('wlp-device'); if (!d) { d = 'dev-' + Math.random().toString(36).slice(2, 8); localStorage.setItem('wlp-device', d) } return d };
 
   async function send(it, p, hw, blob, strokes, ms, extra) {
+    try { if (window.WLP_ROUTINE) await WLP_ROUTINE.pull(it, p) } catch (e) { /* 룬PT 쪽 최신 운동을 못 가져와도 완료는 진행해요 */ }
     const path = WLP_SIGN.sigPath(it.day, it.id);
     const up = await sb.storage.from('signatures').upload(path, blob, { contentType: 'image/png', upsert: false });   // 서명 파일이 먼저, 수업 기록은 그 다음
     if (up.error && !/already exists|duplicate|409/i.test((up.error.message || '') + (up.error.statusCode || ''))) throw up.error;
