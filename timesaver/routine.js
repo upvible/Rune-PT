@@ -26,7 +26,7 @@
     host.innerHTML = st.pick ? pickHTML() : listHTML(); (st.pick ? bindPick : bindList)();
   }
 
-  async function open(id) {
+  async function openLegacy(id) {
     const o = TD(), it = o.items.find(x => String(x.id) === String(id)); if (!it) return;
     const p = tdPerson(it, o.people, o.les);
     if (!p) return toast('회원 카드를 먼저 연결해 주세요');
@@ -141,5 +141,56 @@
     }
   }
 
-  window.WLP_ROUTINE = { open };
+
+  /* 룬PT 의 수업 입력창을 이 화면 안에 끼워서 열어요 (ui/rune-local.js 의 '#ts' 입구). 입력하는 대로 수업 일지에도 이어 저장해요.
+     룬PT 에 로그인되어 있지 않거나 선생님 계정이 아니면 예전 입력창으로 열어요. */
+  async function open(id) {
+    const o = TD(), it = o.items.find(x => String(x.id) === String(id)); if (!it) return;
+    const p = tdPerson(it, o.people, o.les);
+    if (!p) return toast('회원 카드를 먼저 연결해 주세요');
+    let seed = [];
+    try { const r = await sb.from('wlp_lessons').select('slots').eq('schedule_id', it.id).maybeSingle(); seed = ((r.data && r.data.slots) || []).filter(x => x && x.id); } catch (e) { /* 없으면 빈 칸으로 열어요 */ }
+    const day = String(it.day).slice(0, 10), time = hm(it.start_min);
+    const wrap = document.createElement('div'); wrap.className = 'cp rte'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true');
+    wrap.innerHTML = `<div class="rte-in"><div class="rte-bar"><b>${esc(p.name)} · ${time}</b><button type="button" class="cp-b" data-k="x">닫기</button></div><iframe class="rte-fr" title="룬PT 수업 입력" src="../index.html#ts"></iframe></div>`;
+    document.body.append(wrap);
+    const fr = wrap.querySelector('iframe'); let saving = false, pend = null, finished = false, timer = 0, lastJson = JSON.stringify(seed.length ? clean(seed) : []);
+    const flush = async () => {   // 한 번에 하나씩, 가장 최근 것만 저장해요
+      if (saving) return; saving = true;
+      try {
+        while (pend) {
+          const s = pend; pend = null;
+          const r = await sb.rpc('wlp_routine_set', { p_schedule: it.id, p_person: p.id, p_slots: clean(s) });
+          if (r.error) throw r.error;
+        }
+      } catch (e) { toast('수업 일지에 이어 저장하지 못했어요 (룬PT에는 저장돼 있어요)') }
+      saving = false;
+    };
+    const queue = slots => { if (!Array.isArray(slots)) return; const j = JSON.stringify(clean(slots)); if (j === lastJson) return; lastJson = j; pend = slots; flush() };
+    const end = async (fallback) => {
+      if (finished) return; finished = true; clearTimeout(timer);
+      window.removeEventListener('message', onMsg);
+      for (let i = 0; i < 20 && (saving || pend); i++) await new Promise(r => setTimeout(r, 200));
+      wrap.remove(); document.body.classList.add('hm-lock');
+      if (fallback) openLegacy(id);
+    };
+    function onMsg(e) {
+      if (e.origin !== location.origin || e.source !== fr.contentWindow || !e.data) return;
+      const d = e.data;
+      if (d.type === 'ts-embed-ready') fr.contentWindow.postMessage({ type: 'ts-open', day, time, name: p.name, seed }, location.origin);
+      else if (d.type === 'ts-embed-slots') queue(d.slots);
+      else if (d.type === 'ts-embed-closed') { queue(d.slots); end(false) }
+      else if (d.type === 'ts-embed-error') { toast(d.msg || '룬PT 입력창을 열지 못했어요'); end(true) }
+    }
+    window.addEventListener('message', onMsg);
+    wrap.querySelector('[data-k=x]').onclick = () => {   // 룬PT 창에게 마무리하라고 알리고, 답이 없으면 4초 뒤 닫아요
+      try { fr.contentWindow.postMessage({ type: 'ts-close' }, location.origin) } catch (e) { return end(false) }
+      timer = setTimeout(() => end(false), 4000);
+    };
+    timer = setTimeout(() => { if (!finished && !fr.dataset.ok) { toast('룬PT 입력창이 열리지 않았어요'); end(true) } }, 25000);
+    const okOnce = e => { if (e.source === fr.contentWindow && e.data && e.data.type === 'ts-embed-ready') { fr.dataset.ok = 1; window.removeEventListener('message', okOnce) } };
+    window.addEventListener('message', okOnce);
+  }
+
+  window.WLP_ROUTINE = { open, openLegacy };
 })();
