@@ -1,15 +1,16 @@
 // 스케줄러 화면: 월간·주간·일별 전환, 일정 수정, 룬PT·WLP 가져오기, 다른 선생님의 일일 스케줄(시간 블록만).
 // 저장은 lib/cellstore.mjs(브라우저/서버 어댑터)에 맡긴다. 이 파일은 화면과 이벤트만 다룬다.
 import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
-import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=38';
+import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=39';
 import { KINDS, STATUSES, CAT_CHIPS, catOf, catPatch, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
-import { decide, livePeople, hasPass, similarOf } from './lib/people-match.mjs?v=38';
-import { HOURPX } from './ui/calendar.mjs?v=38';
+import { planBatch, undoPlan } from './lib/pend.mjs?v=39';
+import { decide, livePeople, hasPass, similarOf } from './lib/people-match.mjs?v=39';
+import { HOURPX } from './ui/calendar.mjs?v=39';
 import { HOLD_MS, SNAP_MIN, dropTarget, sameSpot, edgeScroll } from './lib/drag.mjs';
 import { normalizeFeedUrl, guessKind, sigOf } from './lib/feed.mjs';
-import { feedApi, runSync } from './lib/feedstore.mjs?v=38';
+import { feedApi, runSync } from './lib/feedstore.mjs?v=39';
 
 const today = () => dayOf(Date.now() + KST);
 const mobile = () => typeof matchMedia === 'function' && matchMedia('(max-width:640px)').matches;
@@ -106,20 +107,96 @@ export function createScheduler(ctx) {
     } catch (e) { /* 다음에 다시 시도 */ }
     SC.resolving = false;
   }
+  // ---- 확인이 필요한 일정: 옵션을 고르고 오른쪽 체크박스로 모아서 한 번에 적용 ----
+  const PS = () => SC.ps || (SC.ps = { pick: {}, chk: {}, done: {}, undo: null, q: Promise.resolve(), seq: 0 });
+  const pendVisible = () => pendRaw().filter(x => x.d.state !== 'auto').slice(0, 6);
+  const pendWhen = e => e.day.slice(5).replace('-', '/') + ' ' + hmOf(e.startMin);
+  const pendOpts = d => d.state === 'pick'
+    ? d.picks.map(p => ({ op: 'p:' + p.id, l: p.name, sub: '수업권 있음 · 잔여 ' + (Number(p.left != null ? p.left : p.pass_left) || 0) + '회' }))
+    : d.picks.map(p => ({ op: 'p:' + p.id, l: p.name, sub: '수업권 없음' })).concat([{ op: 'ot', l: 'OT 회원', sub: '' }]);
+  const pendLabel = op => {
+    if (op === 'ot') return 'OT 회원'; if (op === 'no') return '수업 아님';
+    const p = (SC.people || []).find(x => x.id === op.slice(2)); return p ? p.name + ' · ' + (hasPass(p) ? '수업권 있음' : '수업권 없음') : '';
+  };
+  const pendPatch = (e, op) => {
+    if (op === 'ot') return { kind: 'ot', member: decide(e.title, SC.people || []).name };
+    if (op === 'no') return { kind: 'other' };
+    const p = (SC.people || []).find(x => x.id === op.slice(2));
+    return p ? { kind: (p.kind === 'OT' || e.kind === 'ot') ? 'ot' : e.kind === 'sv' ? 'sv' : 'pt', member: p.name } : {};
+  };
+  const pendPicks = () => { const P = PS(); return pendVisible().filter(x => P.pick[x.e.id] && P.chk[x.e.id]).map(x => ({ id: x.e.id, op: P.pick[x.e.id], patch: pendPatch(x.e, P.pick[x.e.id]), ev: x.e })); };
   function pendHTML() {
     if (readOnly() || !getSb() || !SC.people || !SC.store || SC.store.kind === 'local') return '';
-    const L = pendRaw().filter(x => x.d.state !== 'auto'); if (!L.length) return '';
-    const bt = (id, op, label) => '<button type="button" class="sm" data-sch="pend" data-id="' + esc(id) + '" data-op="' + esc(op) + '">' + label + '</button>';
+    const P = PS(), all0 = pendRaw().filter(x => x.d.state !== 'auto'), L = all0.slice(0, 6), dn = Object.values(P.done);
+    if (!L.length && !dn.length) return '';
     const all = livePeople(SC.people).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-    const opts = '<option value="">회원 직접 고르기</option>' + all.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + (hasPass(p) ? ' (잔여 ' + (Number(p.left != null ? p.left : p.pass_left) || 0) + '회)' : '') + '</option>').join('');
-    return '<div class="card pend"><div class="bar" style="margin-bottom:8px"><b>' + ic('alert', 14) + '확인이 필요한 일정</b><span class="badge c-warn">' + L.length + '</span></div>'
-      + L.slice(0, 6).map(({ e, d }) => {
-        const q = d.sim ? esc(d.name) + '님은 이 회원인가요? (이름이 조금 달라요)' : d.state === 'pick' || d.picks.length ? esc(d.name) + '님은 누구인가요?' : esc(d.name) + '님은 OT 회원인가요?';
-        const btns = d.state === 'pick' ? d.picks.map(p => bt(e.id, 'p:' + p.id, esc(p.name) + ' <span class="muted">잔여 ' + (Number(p.left != null ? p.left : p.pass_left) || 0) + '회</span>')).join('')
-          : d.picks.map(p => bt(e.id, 'p:' + p.id, esc(p.name) + ' <span class="muted">수업권 없음</span>')).join('') + bt(e.id, 'ot', 'OT 회원');
-        return '<div class="pend-i"><div><b>' + esc(e.day.slice(5).replace('-', '/') + ' ' + hmOf(e.startMin)) + '</b> <span class="muted">' + esc(e.title) + '</span></div><div class="pend-q">' + q + '</div>'
-          + '<div class="bar" style="gap:6px">' + btns + '<select class="pend-sel" data-id="' + esc(e.id) + '" aria-label="회원 직접 고르기">' + opts + '</select>' + bt(e.id, 'no', '수업 아님') + '</div></div>';
-      }).join('') + (L.length > 6 ? '<span class="muted">외 ' + (L.length - 6) + '개</span>' : '') + '</div>';
+    const opts = cur => '<option value="">회원 직접 고르기</option>' + all.map(p => '<option value="' + esc(p.id) + '"' + (cur === 'p:' + p.id ? ' selected' : '') + '>' + esc(p.name) + (hasPass(p) ? ' (잔여 ' + (Number(p.left != null ? p.left : p.pass_left) || 0) + '회)' : '') + '</option>').join('');
+    const rowH = ({ e, d }) => {
+      const op = P.pick[e.id], on = !!(op && P.chk[e.id]);
+      const q = d.sim ? esc(d.name) + '님은 이 회원인가요? (이름이 조금 달라요)' : d.state === 'pick' || d.picks.length ? esc(d.name) + '님은 누구인가요?' : esc(d.name) + '님은 OT 회원인가요?';
+      const chips = pendOpts(d).concat([{ op: 'no', l: '수업 아님', sub: '' }]).map(o => '<button type="button" class="sm pd-c' + (op === o.op ? ' on' : '') + '" data-sch="pk" data-id="' + esc(e.id) + '" data-op="' + esc(o.op) + '" aria-pressed="' + (op === o.op) + '">' + esc(o.l) + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</button>').join('');
+      return '<div class="pend-i pd' + (on ? ' on' : '') + '"><div class="pd-main"><div><b>' + esc(pendWhen(e)) + '</b> <span class="muted">' + esc(e.title) + '</span></div><div class="pend-q">' + q + '</div>'
+        + '<div class="bar" style="gap:6px">' + chips + '<select class="pend-sel" data-id="' + esc(e.id) + '" aria-label="회원 직접 고르기">' + opts(op) + '</select></div></div>'
+        + '<button type="button" class="pd-ck' + (on ? ' on' : '') + '" data-sch="pck" data-id="' + esc(e.id) + '" aria-pressed="' + on + '" aria-label="' + (op ? (on ? '체크 끄기' : '체크 켜기') : '옵션을 먼저 고르세요') + '"' + (op ? '' : ' disabled') + '>' + ic('check', 20) + '</button></div>';
+    };
+    const rows = L.map(rowH);
+    dn.slice().sort((a, b) => a.idx - b.idx).forEach(x => rows.splice(Math.min(x.idx, rows.length), 0, '<div class="pend-i pd-done">' + ic('check', 18) + '<span><b>' + esc(x.when) + '</b> <span class="muted">' + esc(x.title) + '</span><br><b>' + esc(x.text) + '</b></span></div>'));
+    const picks = L.length ? pendPicks() : [], n = picks.length, extra = picks.some(p => p.op === 'no') ? planBatch(own(), picks, applyEdit).extra : 0;
+    return '<div class="card pend"><div class="bar" style="margin-bottom:8px"><b>' + ic('alert', 14) + '확인이 필요한 일정</b><span class="badge c-warn">' + all0.length + '</span></div>'
+      + rows.join('') + (all0.length > 6 ? '<span class="muted">외 ' + (all0.length - 6) + '개</span>' : '')
+      + (P.undo ? '<div class="pend-undo"><span>' + P.undo.n + '개 정했어요</span><button type="button" class="sm" data-sch="pundo">' + ic('undo', 14) + '되돌리기</button></div>' : '')
+      + (L.length ? '<div class="pend-foot"><span><b>' + n + '개 선택</b>' + (extra ? '<br><small class="pd-warn">수업 아님은 같은 제목 ' + extra + '개를 함께 바꿔요</small>' : '') + '</span><button type="button" class="pri" data-sch="papply"' + (n ? '' : ' disabled') + '>' + n + '개 적용</button></div>' : '') + '</div>';
+  }
+  function pendPick(id, op, keep) {   // 옵션 고르기 (저장은 "적용"을 눌러야 해요). 고른 걸 다시 누르면 해제
+    const P = PS();
+    if (!op || (!keep && P.pick[id] === op)) { delete P.pick[id]; delete P.chk[id]; } else { P.pick[id] = op; P.chk[id] = true; }
+    draw();
+  }
+  function pendTick(id) { const P = PS(); if (!P.pick[id]) return; P.chk[id] = !P.chk[id]; draw(); }
+  async function pendApply() {
+    const P = PS(), vis = pendVisible(), picks = pendPicks(); if (!picks.length) return;
+    const plan = planBatch(own(), picks, applyEdit), batch = ++P.seq, DB = getDB(), ex = DB && DB.cfg ? (DB.cfg.exclude || (DB.cfg.exclude = [])) : null;
+    const hadExclude = plan.exclude.filter(k => ex && ex.includes(k)), u = { batch, ids: picks.map(p => p.id), prev: plan.prev, exclude: plan.exclude, hadExclude, alias: [], n: picks.length };
+    const wm = new Map(plan.writes.map(e => [e.id, e])); SC.events = own().map(e => wm.get(e.id) || e);   // 바로 화면에 반영하고 저장은 뒤에서 순서대로
+    picks.forEach(p => { P.done[p.id] = { id: p.id, batch, idx: vis.findIndex(v => v.e.id === p.id), when: pendWhen(p.ev), title: p.ev.title, text: pendLabel(p.op) }; delete P.pick[p.id]; delete P.chk[p.id]; });
+    if (ex) { plan.exclude.forEach(k => { if (!ex.includes(k)) ex.push(k); }); if (plan.exclude.length) touch('cfg'); }
+    P.undo = u; draw();
+    setTimeout(() => { Object.keys(P.done).forEach(id => { if (P.done[id].batch === batch) delete P.done[id]; }); if (P.undo && P.undo.batch === batch) P.undo = null; draw(); }, 10000);
+    P.q = P.q.then(async () => {
+      try {
+        await SC.store.upsert(plan.writes);
+        const sb0 = getSb();
+        for (const p of picks) {   // 비슷한 이름(문회숙→문희숙)을 골랐으면 다음부터 그 표기도 이 회원으로 알아봐요
+          if (p.op.indexOf('p:') !== 0 || !sb0) continue;
+          const pe = (SC.people || []).find(x => x.id === p.op.slice(2)), gn = nameOf0(p.ev.title);
+          if (pe && gn && gn !== pe.name && similarOf(gn, [pe]).length && !(pe.aliases || []).includes(gn)) {
+            const prevAl = pe.aliases || [], al = prevAl.concat(gn), r0 = await sb0.sb.from('wlp_people').update({ aliases: al, updated_at: new Date().toISOString() }).eq('id', pe.id);
+            if (!r0.error) { pe.aliases = al; u.alias.push({ pid: pe.id, prev: prevAl }); }
+          }
+        }
+        window.dispatchEvent(new CustomEvent('ts-synced'));   // 오늘 수업도 다시 읽어요
+      } catch (er) {   // 저장하지 못하면 원래대로
+        const pm = new Map(plan.prev.map(e => [e.id, e])); SC.events = own().map(e => pm.get(e.id) || e);
+        if (ex) plan.exclude.filter(k => !hadExclude.includes(k)).forEach(k => { const i = ex.indexOf(k); if (i >= 0) ex.splice(i, 1); }); if (plan.exclude.length) touch('cfg');
+        picks.forEach(p => { delete P.done[p.id]; }); if (P.undo && P.undo.batch === batch) P.undo = null;
+        note('저장하지 못해서 원래대로 돌렸어요', 1); draw();
+      }
+    });
+  }
+  async function pendUndo() {
+    const P = PS(), u = P.undo; if (!u) return; P.undo = null;
+    const DB = getDB(), ex = DB && DB.cfg ? (DB.cfg.exclude || (DB.cfg.exclude = [])) : [], up = undoPlan(u, ex);
+    const pm = new Map(up.writes.map(e => [e.id, e])); SC.events = own().map(e => pm.get(e.id) || e);
+    up.dropExclude.forEach(k => { const i = ex.indexOf(k); if (i >= 0) ex.splice(i, 1); }); if (up.dropExclude.length) touch('cfg');
+    u.ids.forEach(id => { delete P.done[id]; }); draw();
+    P.q = P.q.then(async () => {
+      try {
+        await SC.store.upsert(up.writes);
+        const sb0 = getSb();
+        if (sb0) for (const a of u.alias) { const r0 = await sb0.sb.from('wlp_people').update({ aliases: a.prev, updated_at: new Date().toISOString() }).eq('id', a.pid); if (!r0.error) { const pe = (SC.people || []).find(x => x.id === a.pid); if (pe) pe.aliases = a.prev; } }
+        window.dispatchEvent(new CustomEvent('ts-synced')); note('되돌렸어요');
+      } catch (er) { note('되돌리지 못했어요', 1); try { await reload(); } catch (e2) { /* 다음에 다시 읽어요 */ } draw(); }
+    });
   }
   async function pendDo(id, op) {
     const e = own().find(x => x.id === id); if (!e && op.indexOf('g:') !== 0) return;
@@ -400,7 +477,10 @@ export function createScheduler(ctx) {
     else if (a === 'feedrune') await feedRune();
     else if (a === 'feedsync') await feedSync('');
     else if (a === 'refresh') await quickSync(true);
-    else if (a === 'pend') await pendDo(d.id, d.op);
+    else if (a === 'pk') pendPick(d.id, d.op);
+    else if (a === 'pck') pendTick(d.id);
+    else if (a === 'papply') await pendApply();
+    else if (a === 'pundo') await pendUndo();
     else if (a === 'feedoff') await feedOff();
     else if (a === 'impx') { SC.imp = null; draw(); }
     else if (a === 'impgo') await doImport();
@@ -416,7 +496,7 @@ export function createScheduler(ctx) {
   }
   async function dayClick(el) { const day = el.dataset.day; if (!day) return false; SC.day = day; if (!(SC.mode === 'month' && mobile())) SC.mode = 'day'; SC.form = null; SC.sel = null; draw(); if (SC.busyOn) { await loadBusy(); draw(); } return true; }
   async function change(t) {
-    if (t.classList && t.classList.contains('pend-sel')) { if (t.value) await pendDo(t.dataset.id, 'p:' + t.value); return true; }
+    if (t.classList && t.classList.contains('pend-sel')) { pendPick(t.dataset.id, t.value ? 'p:' + t.value : '', true); return true; }
     if (t.id === 'sch-owner') {
       SC.viewOwner = t.value || null; SC.form = null; SC.sel = null;
       try { SC.events = SC.viewOwner ? await SC.store.listOf(SC.viewOwner) : await SC.store.all(); } catch (e) { note('불러오지 못했어요', 1); }
