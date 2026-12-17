@@ -68,6 +68,11 @@ export function initHome({ sb, uid }) {
     const e = Sc.events().find(x => x.day === String(it.day).slice(0, 10) && x.startMin === it.start_min && x.status !== 'cancel');
     return e && e.note ? [e.note.memo, e.note.gm].filter(Boolean).join(' · ') : '';
   };
+  window.__tsGone = it => {   // 오늘 수업 카드: 구글 캘린더에서 사라진 일정인지
+    const Sc = window.__tsSch; if (!Sc || !Sc.SC.loaded || !it) return false;
+    const e = Sc.events().find(x => x.day === String(it.day).slice(0, 10) && x.startMin === it.start_min && x.status === 'planned');
+    return !!(e && e.note && e.note._gone);
+  };
   window.addEventListener('ts-info', gc);
   const setDay = day => {   // 오늘 수업 화면의 날짜 넘기기
     const o = TD(), t = kstToday(); o.day = day === t ? null : day; o.loaded = false; o.pop = null;

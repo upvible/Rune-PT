@@ -91,6 +91,35 @@ test('캘린더에서 사라지면 취소로 남긴다(기간 밖은 그대로)'
   assert.ok(sigOf(ex[0]));
 });
 
+test('구글과 한 번도 이어지지 않은 옛 수업은 지우지 않고 "구글에 없음"만 붙인다', () => {
+  const F = '2026-12-01', T = '2026-12-31', items = feedEvents(ics(), F, T).items;   // 구글: 12/10 10시 김수진
+  const old = { id: 'w9', day: '2026-12-10', startMin: 600, endMin: 660, kind: 'pt', status: 'planned', title: '가나다', member: '가나다', note: {}, source: 'wlp', srcKey: '90', srcKeys: [{ src: 'wlp', key: '90' }], kindSure: true };
+  const opt = { today: '2026-12-17' };
+  const p = planSync([old], items, F, T, opt);
+  assert.equal(p.cancel.length, 0); assert.equal(p.remove.length, 0);
+  const m = p.update.find(e => e.id === 'w9'); assert.ok(m && m.note._gone === 1 && m.status === 'planned');
+  assert.equal(p.add.length, 1);   // 김수진은 평소대로 새로 들어온다
+  const again = planSync(p.update.concat(p.add), items, F, T, opt);   // 표시가 붙은 뒤 또 가져와도 그대로
+  assert.deepEqual([again.add.length, again.update.length, again.cancel.length], [0, 0, 0]);
+  const kept = [Object.assign({}, m, { note: { _keep: 1 } })];     // "그대로 두기"를 누르면 다시 붙이지 않는다
+  assert.equal(planSync(kept, items, F, T, opt).update.length, 0);
+  assert.equal(planSync([old], items, F, T).update.length, 0);     // 오늘 날짜를 모르면 이 규칙은 쓰지 않는다
+  assert.equal(planSync([Object.assign({}, old, { day: '2026-12-20' })], items, F, T, opt).update.length, 0);   // 앞으로의 수업은 건드리지 않는다
+  const same = Object.assign({}, old, { title: '김수진', member: '김수진' });   // 구글에 같은 사람이 있으면 표시 없이 이어 붙인다
+  assert.ok(!(planSync([same], items, F, T, opt).update.find(e => e.id === 'w9') || { note: {} }).note._gone);
+});
+
+test('메모가 붙은 가져온 일정도 구글에서 사라지면 취소하지 않고 표시만 붙인다. 완료된 수업은 건드리지 않는다', () => {
+  const F = '2026-12-01', T = '2026-12-31', items = feedEvents(ics(), F, T).items;
+  const ex = planSync([], items, F, T).add[0];
+  const withMemo = Object.assign({}, ex, { note: Object.assign({}, ex.note, { memo: '스쿼트 60kg' }) });
+  const p = planSync([withMemo], [], F, T);
+  assert.equal(p.cancel.length, 0); assert.equal(p.update[0].note._gone, 1); assert.equal(p.update[0].note.memo, '스쿼트 60kg');
+  const done = Object.assign({}, withMemo, { status: 'done' });
+  const q = planSync([done], [], F, T);
+  assert.deepEqual([q.cancel.length, q.update.length], [0, 0]);
+});
+
 import { runSync, feedApi } from '../lib/feedstore.mjs';
 test('runSync: 서버에서 받아 저장소에 넣고, 두 번째는 변화 없음', async () => {
   const saved = [];

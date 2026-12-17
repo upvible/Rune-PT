@@ -1,15 +1,15 @@
 // 스케줄러 화면: 월간·주간·일별 전환, 일정 수정, 룬PT·WLP 가져오기, 다른 선생님의 일일 스케줄(시간 블록만).
 // 저장은 lib/cellstore.mjs(브라우저/서버 어댑터)에 맡긴다. 이 파일은 화면과 이벤트만 다룬다.
 import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
-import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=36';
+import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=37';
 import { KINDS, STATUSES, CAT_CHIPS, catOf, catPatch, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
-import { decide, livePeople, hasPass, similarOf } from './lib/people-match.mjs?v=36';
-import { HOURPX } from './ui/calendar.mjs?v=36';
+import { decide, livePeople, hasPass, similarOf } from './lib/people-match.mjs?v=37';
+import { HOURPX } from './ui/calendar.mjs?v=37';
 import { HOLD_MS, SNAP_MIN, dropTarget, sameSpot, edgeScroll } from './lib/drag.mjs';
 import { normalizeFeedUrl, guessKind, sigOf } from './lib/feed.mjs';
-import { feedApi, runSync } from './lib/feedstore.mjs?v=36';
+import { feedApi, runSync } from './lib/feedstore.mjs?v=37';
 
 const today = () => dayOf(Date.now() + KST);
 const mobile = () => typeof matchMedia === 'function' && matchMedia('(max-width:640px)').matches;
@@ -24,7 +24,7 @@ const label = (mode, day) => {
   const ws = weekStart(dayMs(day)), we = ws + 6 * DAY, a = new Date(ws), b = new Date(we);
   return (a.getUTCMonth() + 1) + '/' + a.getUTCDate() + ' ~ ' + (b.getUTCMonth() + 1) + '/' + b.getUTCDate();
 };
-const view = e => { const b = dayMs(e.day); return { id: e.id, title: (isPaidKind(e.kind) && e.member) || e.title || '(제목 없음)', start: b + e.startMin * 6e4, end: b + e.endMin * 6e4, cat: catOf(e), member: e.member, status: e.status === 'planned' || e.status === 'done' ? 'done' : e.status, conf: !(e.source === 'ics' && !e.kindSure && isPaidKind(e.kind)) }; };
+const view = e => { const b = dayMs(e.day); return { id: e.id, title: (isPaidKind(e.kind) && e.member) || e.title || '(제목 없음)', start: b + e.startMin * 6e4, end: b + e.endMin * 6e4, cat: catOf(e), member: e.member, status: e.status === 'planned' || e.status === 'done' ? 'done' : e.status, gone: !!(e.note && e.note._gone && e.status === 'planned'), conf: !(e.source === 'ics' && !e.kindSure && isPaidKind(e.kind)) }; };
 
 export function createScheduler(ctx) {
   const { $, getSb, getLink, note, mergeNames, getDB, touch, useForSettle } = ctx;
@@ -181,7 +181,7 @@ export function createScheduler(ctx) {
     const e = f.ev, ro = readOnly() ? ' disabled' : '', n = e.note || {}, dr = f.draft || {}, cur = catOf(e);
     const chips = '<div class="chips" role="group" aria-label="카테고리">' + CAT_CHIPS.map(([c, l]) => '<button type="button" class="chip k-' + c + (cur === c ? ' on' : '') + '" data-sch="cat" data-c="' + c + '"' + ro + '>' + l + '</button>').join('') + '</div>';
     const sub = f.isNew ? '' : '<span class="sub ' + submitState(e, Date.now()) + '">' + SUB_TXT[submitState(e, Date.now())] + (e.rev > 1 ? ' · 수정 ' + (e.rev - 1) + '회' : '') + '</span>';
-    return '<button type="button" class="scrim" data-sch="close" aria-label="닫기"></button><div class="card sheet" style="background:var(--bg)"><div class="bar" style="margin-bottom:8px"><b>' + (f.isNew ? '새 일정' : esc(e.title || e.member || '일정')) + '</b><span class="sp"></span>' + sub + '</div>' + chips + '<div class="form">'
+    return '<button type="button" class="scrim" data-sch="close" aria-label="닫기"></button><div class="card sheet" style="background:var(--bg)"><div class="bar" style="margin-bottom:8px"><b>' + (f.isNew ? '새 일정' : esc(e.title || e.member || '일정')) + '</b><span class="sp"></span>' + sub + '</div>' + (n._gone && e.status === 'planned' && !f.isNew ? '<div class="gone-bar" role="status"><b>구글 캘린더에 없는 일정</b>' + (readOnly() ? '' : '<button type="button" class="sm" data-sch="gonecx">취소로 바꾸기</button><button type="button" class="sm" data-sch="gonekeep">그대로 두기</button>') + '</div>' : '') + chips + '<div class="form">'
       + '<div class="nb g"><textarea id="sf-memo" rows="2" placeholder="1. 수업 내용"' + ro + '>' + esc(dr.memo !== undefined ? dr.memo : n.memo || '') + '</textarea></div>'
       + '<div class="nb r"><textarea id="sf-task" rows="2" placeholder="2. 과제"' + ro + '>' + esc(dr.task !== undefined ? dr.task : n.task || '') + '</textarea></div>'
       + '<div class="nb y"><textarea id="sf-next" rows="2" placeholder="3. 다음 도전"' + ro + '>' + esc(dr.next !== undefined ? dr.next : n.next || '') + '</textarea></div></div>'
@@ -384,6 +384,14 @@ export function createScheduler(ctx) {
     else if (a === 'cat') await setCat(d.c);
     else if (a === 'save') await save();
     else if (a === 'del') { const f = SC.form; if (f && window.confirm('이 일정을 지울까요?')) { try { await SC.store.remove(f.ev.id); await reload(); SC.form = null; SC.sel = null; note('지웠어요'); } catch (e) { note('지우지 못했어요', 1); } draw(); } }
+    else if (a === 'gonecx' || a === 'gonekeep') {   // 구글에 없는 일정: 취소로 바꾸거나(기록은 그대로) 그대로 두기
+      const f = SC.form; if (f) {
+        const ev = Object.assign({}, f.ev, { note: Object.assign({}, f.ev.note) }); delete ev.note._gone;
+        if (a === 'gonecx') { ev.status = 'cancel'; ev.note._gc = 1; } else ev.note._keep = 1;
+        try { await SC.store.upsert([ev]); await reload(); SC.form = null; SC.sel = null; note(a === 'gonecx' ? '취소로 바꿨어요' : '그대로 두었어요'); window.dispatchEvent(new CustomEvent('ts-synced')); } catch (e) { note('저장하지 못했어요', 1); }
+        draw();
+      }
+    }
     else if (a === 'close') { SC.form = null; SC.sel = null; draw(); }
     else if (a === 'imp') await startImport();
     else if (a === 'feed') await feedOpen();

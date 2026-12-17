@@ -1,5 +1,5 @@
 // 캘린더 주소 연결 서버 호출 (schema-5.sql). token 이 있으면 전용 링크로, 없으면 로그인으로 확인한다.
-import { feedEvents, planSync, feedMeta } from './feed.mjs?v=36';
+import { feedEvents, planSync, feedMeta } from './feed.mjs?v=37';
 import { dayOf, addDays } from './cell.mjs';
 
 export function feedApi(sb, token) {
@@ -16,7 +16,7 @@ export function feedApi(sb, token) {
 export async function runSync(api, store, existing, todayStr, opts) {
   const text = await api.fetch(), from = addDays(todayStr, -30), to = addDays(todayStr, 180);
   const { items, warns } = feedEvents(text, from, to);
-  const p = planSync(existing, items, from, to, opts), all = p.add.concat(p.update, p.cancel);
+  const p = planSync(existing, items, from, to, Object.assign({ today: todayStr }, opts)), all = p.add.concat(p.update, p.cancel);
   let failed = 0, err = '';
   if (all.length) {
     try { await store.upsert(all); }
