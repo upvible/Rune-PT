@@ -16,6 +16,9 @@ export function pickItem(list, time, name) {
 }
 
 // 룬PT 칸 → 타임세이버 입력창 모양 (통증 vas · 힘든 정도 rpe · 난이도 pd · 자신감 se 도 같이)
+// 푸시업 자세(v) · 유산소 단위(car) · 덤벨 좌우(lr, w2, r2): 타임세이버가 몰라도 지우지 않고 그대로 이어 가요
+const XK = ['v', 'car', 'lr', 'w2', 'r2'];
+const xcopy = (q, s) => { XK.forEach(k => { if (s[k] != null) q[k] = s[k] }); return q; };
 const num = v => (v == null || v === '' || isNaN(+v) ? null : +v);
 export function toEditor(slots, exName) {
   return (slots || []).filter(x => x && x.id).slice(0, MAX).map(x => {
@@ -25,6 +28,7 @@ export function toEditor(slots, exName) {
       sets: (x.sets || []).map(s => {
         const q = { t: s.t === 'W' || s.t === 'F' ? s.t : 'M', w: s.w == null ? null : s.w, r: s.r == null ? null : s.r, done: !!s.done };   // done = 선생님이 체크한 세트
         if (num(s.vas) != null) q.vas = +s.vas; if (num(s.rpe) != null) q.rpe = +s.rpe;
+        xcopy(q, s);
         return q;
       })
     };
@@ -41,6 +45,7 @@ export function toSlots(list, old) {
     const sets = (x.sets || []).map(s => {
       const w = s.w == null ? null : s.w, r = s.r == null ? null : s.r, q = { t: s.t === 'W' || s.t === 'F' ? s.t : 'M', w, r, done: s.done == null ? (w != null && r != null) : !!s.done };   // 체크 값이 없는 옛 임시 저장만 예전 규칙(무게·횟수 있으면 완료)
       if (num(s.vas) != null) q.vas = +s.vas; if (num(s.rpe) != null) q.rpe = +s.rpe;
+      xcopy(q, s);
       return q;
     });
     const o = Object.assign({}, p, { id: x.id, nm: x.name || p.nm || '', sets });

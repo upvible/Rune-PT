@@ -1,6 +1,6 @@
 // 캘린더 주소(ICS) 연결: 주소 확인, 일정 변환, 기존 일정과 맞추기. 읽기만 하므로 원본 캘린더는 바뀌지 않는다.
-import { parseICS, instances, dayStart, ymd, DAY } from './core.mjs?v=35';
-import { newEvent, sameName, isPaidKind } from './cell.mjs?v=35';
+import { parseICS, instances, dayStart, ymd, DAY } from './core.mjs?v=36';
+import { newEvent, sameName, isPaidKind } from './cell.mjs?v=36';
 import { suggest, emptyCfg, NOISE, PAID } from './classify.mjs';
 import { nameOf } from './people-match.mjs';
 

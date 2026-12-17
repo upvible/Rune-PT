@@ -91,3 +91,25 @@ test('체크 값이 없는 옛 임시 저장은 예전 규칙(무게·횟수가 
   const out = toSlots([{ id: 'chest0', name: 'x', sets: [{ t: 'M', w: 40, r: 10 }, { t: 'M', w: 40, r: null }] }], []);
   assert.deepEqual(out[0].sets.map(s => s.done), [true, false]);
 });
+
+test('푸시업 자세·유산소 단위·덤벨 좌우 값은 저장해도 지워지지 않아요', () => {
+  const sl = [
+    slot('pu', [{ t: 'M', w: 66, r: 12, done: true, v: 'inc40' }]),
+    slot('cd1', [{ t: 'M', w: 3, r: 20, done: false, car: 'km' }]),
+    slot('db', [{ t: 'M', w: 10, r: 8, done: true, lr: 1, w2: 12, r2: 9 }])
+  ];
+  const ed = toEditor(sl);
+  assert.equal(ed[0].sets[0].v, 'inc40');
+  assert.equal(ed[1].sets[0].car, 'km');
+  assert.deepEqual([ed[2].sets[0].lr, ed[2].sets[0].w2, ed[2].sets[0].r2], [1, 12, 9]);
+  ed[0].sets[0].v = 'dec30';   // 자세만 바꿔도 나머지는 그대로
+  const back = toSlots(ed, sl);
+  assert.equal(back[0].sets[0].v, 'dec30');
+  assert.equal(back[1].sets[0].car, 'km');
+  assert.deepEqual([back[2].sets[0].lr, back[2].sets[0].w2, back[2].sets[0].r2], [1, 12, 9]);
+});
+
+test('일반 세트에는 특수 값이 새로 생기지 않아요', () => {
+  const back = toSlots(toEditor([slot('chest0')]), []);
+  assert.deepEqual(Object.keys(back[0].sets[0]).sort(), ['done', 'r', 't', 'w']);
+});
