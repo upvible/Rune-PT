@@ -1,16 +1,17 @@
 // 스케줄러 화면: 월간·주간·일별 전환, 일정 수정, 룬PT·WLP 가져오기, 다른 선생님의 일일 스케줄(시간 블록만).
 // 저장은 lib/cellstore.mjs(브라우저/서버 어댑터)에 맡긴다. 이 파일은 화면과 이벤트만 다룬다.
 import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
-import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=39';
+import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=40';
 import { KINDS, STATUSES, CAT_CHIPS, catOf, catPatch, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
-import { planBatch, undoPlan } from './lib/pend.mjs?v=39';
-import { decide, livePeople, hasPass, similarOf } from './lib/people-match.mjs?v=39';
-import { HOURPX } from './ui/calendar.mjs?v=39';
+import { planBatch, undoPlan } from './lib/pend.mjs?v=40';
+import { buildMarks, marksOf } from './lib/signs.mjs?v=40';
+import { decide, livePeople, hasPass, similarOf } from './lib/people-match.mjs?v=40';
+import { HOURPX } from './ui/calendar.mjs?v=40';
 import { HOLD_MS, SNAP_MIN, dropTarget, sameSpot, edgeScroll } from './lib/drag.mjs';
 import { normalizeFeedUrl, guessKind, sigOf } from './lib/feed.mjs';
-import { feedApi, runSync } from './lib/feedstore.mjs?v=39';
+import { feedApi, runSync } from './lib/feedstore.mjs?v=40';
 
 const today = () => dayOf(Date.now() + KST);
 const mobile = () => typeof matchMedia === 'function' && matchMedia('(max-width:640px)').matches;
@@ -68,7 +69,7 @@ export function createScheduler(ctx) {
 
   /* ---------- 그리기 ---------- */
   function calendar() {
-    const base = dayMs(SC.day), V = own().map(view);
+    const base = dayMs(SC.day), V = own().map(e => { const v = view(e); v.mk = marksOf(SC.marks, e); return v; });
     if (SC.mode === 'month') {
       const d = new Date(base), rs = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), re = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
       if (mobile()) {
@@ -382,6 +383,27 @@ export function createScheduler(ctx) {
       + (!ro && !SC.form ? '<button type="button" class="fab" data-sch="new" aria-label="새 일정">' + ic('plus', 24) + '</button>' : '');
     box.innerHTML = h;
     box.querySelectorAll('.nb textarea').forEach(t => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; });
+    ensureMarks();
+  }
+
+  // 루틴 입력됨·서명 받음 표시용 기록: 보고 있는 주의 수업 기록(wlp_lessons)과 룬PT 수업 칸(tp:날짜)을 한 번에 읽어요
+  // 읽기에 실패하면 표시를 아예 숨겨요 ("아직"으로 잘못 보이지 않게)
+  function ensureMarks() {
+    if (!SC.open || !SC.loaded || SC.mode === 'month' || SC.marksBusy) return;
+    const s = getSb(); if (!s || !s.sb || !s.uid) return;
+    const from = weekStart(dayMs(SC.day)), key = dayOf(from) + '|' + (SC.viewOwner || '');
+    if (SC.marksFor === key && Date.now() - SC.marksAt < 60000) return;
+    SC.marksBusy = true;
+    const days = Array.from({ length: 7 }, (_, i) => dayOf(from + i * DAY)), owner = SC.viewOwner || s.uid;
+    Promise.all([
+      s.sb.from('wlp_lessons').select('day,start_min,status,kind,slots').eq('staff_id', owner).gte('day', days[0]).lte('day', days[6]),
+      s.sb.from('app_state').select('key,data').eq('owner_id', owner).in('key', days.map(d => 'tp:' + d))
+    ]).then(([a, b]) => {
+      if (a.error) throw a.error;
+      SC.marks = buildMarks(a.data || [], b.error ? [] : (b.data || []));
+      SC.marksFor = key; SC.marksAt = Date.now();
+    }).catch(() => { SC.marks = null; SC.marksFor = key; SC.marksAt = Date.now(); })
+      .finally(() => { SC.marksBusy = false; if (SC.open) draw(); });
   }
 
   /* ---------- 동작 ---------- */
@@ -576,6 +598,7 @@ export function createScheduler(ctx) {
       if (!ok || SC.form || SC.dragging) return; step(dx < 0 ? 1 : -1); SC.sel = null; draw(); if (SC.busyOn) { await loadBusy(); draw(); }
     }, { passive: true });
   }
-  async function openPanel() { SC.open = !SC.open; if (SC.open && !SC.loaded) { draw(); await ensure(); } draw(); if (SC.open) autoFeed(); }
+  window.addEventListener('ts-synced', () => { SC.marksAt = 0; });
+  async function openPanel() { SC.marksAt = 0; SC.open = !SC.open; if (SC.open && !SC.loaded) { draw(); await ensure(); } draw(); if (SC.open) autoFeed(); }
   return { SC, draw, click, dayClick, slotClick, change, openPanel, ensure, events: own, refresh: quickSync, pendDo, lastTxt };
 }
