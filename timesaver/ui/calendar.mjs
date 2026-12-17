@@ -37,7 +37,7 @@ export function weekGridHTML(o) {
     let col = '<div class="wk-c" data-slot="' + new Date(ds).toISOString().slice(0, 10) + '" data-h0="' + h0 + '" style="height:' + (h1 - h0) * HOURPX + 'px">';
     list.forEach(e => {
       const i = lay.get(e.id), top = ((e.start - ds) / 6e4 - h0 * 60) * HOURPX / 60, hgt = Math.max(20, ((Math.min(e.end, ds + DAY) - e.start) / 6e4) * HOURPX / 60 - 2);
-      const cls = 'blk k-' + (e.cat || 'pt') + (e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '') + (sel === e.id ? ' sel' : '') + (e.conf === false ? ' unc' : '') + (i.lanes > 1 ? ' nar' : '');
+      const cls = 'blk k-' + (e.cat || 'pt') + (e.gone ? ' gone' : '') + (e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '') + (sel === e.id ? ' sel' : '') + (e.conf === false ? ' unc' : '') + (i.lanes > 1 ? ' nar' : '');
       col += '<button class="' + cls + '" data-sel="' + esc(e.id) + '" title="' + esc(hm(e.start) + ' ' + (e.title || '') + ' · ' + (CATN[e.cat] || '') + (e.member ? ' · ' + e.member : '')) + '" style="top:' + top + 'px;height:' + hgt + 'px;left:' + (i.lane / i.lanes * 100) + '%;width:calc(' + (100 / i.lanes) + '% - 2px)">'
         + '<b>' + esc(hm(e.start)) + '</b> ' + esc(e.title || '(제목 없음)') + (e.member && PAID(e.cat) ? '<br><i>' + esc(e.member) + '</i>' : '') + '</button>';
     });
@@ -53,7 +53,7 @@ export function monthGridHTML(o) {
   for (let d = first; d < last; d += DAY) {
     const dt = new Date(d), inM = d >= rs && d < re, L = SE.filter(e => dayStart(e.start) === d);
     g += '<div class="mcell' + (inM ? '' : ' out') + '" data-day="' + dt.toISOString().slice(0, 10) + '"><b>' + dt.getUTCDate() + '</b>'
-      + L.slice(0, 3).map(e => '<button class="mchip k-' + e.cat + (e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '') + (sel === e.id ? ' sel' : '') + '" data-sel="' + esc(e.id) + '" title="' + esc(e.title) + '">' + esc(hm(e.start) + ' ' + (e.member || e.title || '')) + '</button>').join('')
+      + L.slice(0, 3).map(e => '<button class="mchip k-' + e.cat + (e.gone ? ' gone' : '') + (e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '') + (sel === e.id ? ' sel' : '') + '" data-sel="' + esc(e.id) + '" title="' + esc(e.title) + '">' + esc(hm(e.start) + ' ' + (e.member || e.title || '')) + '</button>').join('')
       + (L.length > 3 ? '<span class="more">+' + (L.length - 3) + '</span>' : '') + '</div>';
   }
   return g + '</div>';
@@ -85,7 +85,7 @@ export function dayTimelineHTML(o) {
   const L = o.list.slice().sort((a, b) => a.start - b.start);
   if (!L.length) return strip + '<div class="tl-empty">이 날은 일정이 없어요</div>';
   return strip + '<div class="tl">' + L.map(e => {
-    const cat = e.cat || 'pt', lab = e.conf === false ? '확인 필요' : (CATN[cat] || ''), st = e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '', sub = [lab, e.member && PAID(cat) && e.member !== e.title ? e.member : ''].filter(Boolean).join(' · ');
-    return '<div class="tl-it"><span class="tl-tm">' + esc(hm(e.start)) + '</span><button type="button" class="tl-bx k-' + cat + st + (o.sel === e.id ? ' sel' : '') + (e.conf === false ? ' unc' : '') + '" data-sel="' + esc(e.id) + '"><b>' + esc(e.title || '(제목 없음)') + '</b><small>' + esc(hm(e.start) + '–' + hm(e.end) + (sub ? ' · ' + sub : '')) + '</small></button></div>';
+    const cat = e.cat || 'pt', lab = e.conf === false ? '확인 필요' : (CATN[cat] || ''), st = e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '', sub = [lab, e.gone ? '구글에 없음' : '', e.member && PAID(cat) && e.member !== e.title ? e.member : ''].filter(Boolean).join(' · ');
+    return '<div class="tl-it"><span class="tl-tm">' + esc(hm(e.start)) + '</span><button type="button" class="tl-bx k-' + cat + st + (e.gone ? ' gone' : '') + (o.sel === e.id ? ' sel' : '') + (e.conf === false ? ' unc' : '') + '" data-sel="' + esc(e.id) + '"><b>' + esc(e.title || '(제목 없음)') + '</b><small>' + esc(hm(e.start) + '–' + hm(e.end) + (sub ? ' · ' + sub : '')) + '</small></button></div>';
   }).join('') + '</div>';
 }

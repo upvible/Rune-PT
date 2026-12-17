@@ -124,6 +124,7 @@ export function planSync(existing, items, from, to, opts) {
       continue;
     }
     claimed.add(cur.id);
+    if (cur.note && (cur.note._gone || cur.note._keep)) { const n2 = Object.assign({}, cur.note); delete n2._gone; delete n2._keep; cur = Object.assign({}, cur, { note: n2 }); put(cur); }   // 구글에 다시 나타나면 '구글에 없음' 표시를 걷는다
     if (cur.status === 'cancel' && cur.note && cur.note._gc && !it.cancelled) {   // 가져오기가 취소로 바꿨던 일정이 구글에 다시 나타나면 되살린다
       const note = Object.assign({}, cur.note); delete note._gc;
       put(moved(Object.assign({}, cur, { status: 'planned', note }), it));
@@ -135,8 +136,20 @@ export function planSync(existing, items, from, to, opts) {
   }
   // 캘린더에서 사라진 일정: 기간 안이고 손대지 않았으면 취소로 남긴다
   for (const e of new Set(byKey.values())) {
-    if (claimed.has(e.id) || keysOf(e).some(k => seen.has(k)) || e.day < from || e.day > to || !untouched(e)) continue;
+    if (claimed.has(e.id) || keysOf(e).some(k => seen.has(k)) || e.day < from || e.day > to) continue;
+    if (!untouched(e)) {   // 기록이 있거나 직접 만든 일정은 지우거나 취소하지 않고 '구글에 없음' 표시만 붙인다 (사람이 '그대로 두기'를 누른 것은 다시 붙이지 않는다)
+      if (e.status === 'planned' && !(e.note && (e.note._gone || e.note._keep))) put(Object.assign({}, e, { note: Object.assign({}, e.note, { _gone: 1 }) }));
+      continue;
+    }
     cancel.push(Object.assign({}, e, { status: 'cancel', note: Object.assign({}, e.note, { _gc: 1 }) }));   // _gc: 가져오기가 취소한 표시 (사람이 취소한 것과 구분)
+  }
+  // 구글과 한 번도 이어지지 않은 수업(WLP·룬PT)이 오늘까지 예정인 채로 남아 있고 같은 시간대 구글에 같은 사람이 없으면 '구글에 없음' 표시만 붙인다 (지우지 않는다)
+  const today = opts && opts.today;
+  if (today && items.length) for (const e of existing) {
+    if (keysOf(e).length || claimed.has(e.id) || taken.has(e.id) || out.has(e.id) || e.source === 'ics' || e.source === 'manual' || e.status !== 'planned' || !isPaidKind(e.kind) || !nameKey(e)) continue;
+    if (e.day < from || e.day > today || (e.note && (e.note._gone || e.note._keep))) continue;
+    if (items.some(i => !i.cancelled && i.day === e.day && twinOf(e, { day: i.day, startMin: i.startMin, endMin: i.endMin, title: i.title, kind: guessKind(i.title, no).kind, member: '' }))) continue;
+    put(Object.assign({}, e, { note: Object.assign({}, e.note, { _gone: 1 }) }));
   }
   // 이미 같은 수업이 둘로 들어와 있으면 하나로 합친다
   const cancelIds = new Set(cancel.map(e => e.id));
