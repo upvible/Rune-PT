@@ -37,7 +37,7 @@ async function tdLoad() {
     const [a, b, c] = await Promise.all([
       sb.from('wlp_schedule').select('*').eq('staff_id', me).eq('day', t).order('start_min'),
       sb.from('wlp_people').select('*').eq('owner_id', me).is('merged_into', null).order('name'),
-      sb.from('wlp_lessons').select('id,schedule_id,person_id,status,goal,hw,special,next_topic').eq('staff_id', me).eq('day', t)]);
+      sb.from('wlp_lessons').select('id,schedule_id,person_id,status,goal,hw,special,next_topic,mv').eq('staff_id', me).eq('day', t)]);
     const bad = [a, b, c].find(x => x.error); if (bad) throw bad.error;
     o.items = a.data || []; o.people = b.data || []; o.les = {}; (c.data || []).forEach(l => { o.les[l.schedule_id] = l });
     o.remain = {};   // 카드의 잔여는 서버 계산(노쇼·취소 규칙 포함)을 써요. 못 읽으면 입력해 둔 값을 그대로 보여요
@@ -62,7 +62,8 @@ function vToday() {
     const kind = isPT ? 'PT' : /OT/.test(it.kind) ? 'OT' : '서비스', rm = p && o.remain && o.remain[p.id] != null ? o.remain[p.id] : p && p.pass_left, left = rm != null && isPT ? ` · 잔여 ${rm}회` : '';
     const chip = it.status === '노쇼' ? '<span class="tdchip" style="background:#b4441c;color:#fff">노쇼</span>' : it.status === '취소' ? '<span class="tdchip" style="background:#b4441c;color:#fff">취소</span>' : done ? `<span class="tdchip" style="background:#1F6F5C;color:#fff">${TD_IC.check}완료</span>` : '';
     const more = done ? '' : `<button class="tdb" data-a="tdMore" data-v="${it.id}" aria-label="더 보기">${TD_IC.more}</button>`;
-    const btns = (!p ? `<button class="tdb ye" data-a="tdLink" data-v="${it.id}">${TD_IC.link}회원 연결</button>` :
+    const mvBtns = () => { const m = o.les && o.les[it.id] && o.les[it.id].mv, noted = !!(m && Array.isArray(m.chal) && m.chal.some(c => c.res)); return `<button class="tdb ${noted || done ? 'bl' : 'ye'}" data-a="tdMv" data-v="${it.id}">${TD_IC.list}${noted || done ? '노트 보기' : '무브먼트 노트'}</button>` + (noted && isPT && it.status === '예정' && String(it.day).slice(0, 10) <= schToday() ? `<button class="tdb gr" data-a="tdDone" data-v="${it.id}">${TD_IC.check}서명받기</button>` : '') + more };
+    const btns = p && p.note_mode === 'member' && isPT ? mvBtns() : (!p ? `<button class="tdb ye" data-a="tdLink" data-v="${it.id}">${TD_IC.link}회원 연결</button>` :
       `<button class="tdb ye" data-a="tdPop" data-v="hw:${it.id}">${TD_IC.hist}지난과제</button>` +
       (isPT && it.status === '예정' ? `<button class="tdb bl" data-a="tdPop" data-v="ch:${it.id}">${TD_IC.target}오늘 도전</button>` + (String(it.day).slice(0, 10) <= schToday() ? `<button class="tdb gr" data-a="tdDone" data-v="${it.id}">${TD_IC.check}수업 완료</button>` : '') : '')) + (p && window.WLP_ROUTINE && it.status !== '노쇼' && it.status !== '취소' ? `<button class="tdb ye" data-a="tdRt" data-v="${it.id}">${TD_IC.list}루틴</button>` : '') + more;
     return `<div class="card" style="gap:10px${done ? ';opacity:.75' : ''}"><div class="row" style="justify-content:space-between;gap:8px"><span><b style="font-size:17px">${tdHm(it.start_min)}</b> <b style="font-size:17px">${tdEsc(it.member_name || '')}</b></span>${chip}</div>
@@ -213,6 +214,11 @@ const TD_A = {
     }
     o.les[p.it.id] = Object.assign(o.les[p.it.id] || { schedule_id: p.it.id, person_id: p.person.id }, { goal: text });
     o.pop = null; toast('오늘 도전을 저장했어요'); render();
+  },
+  tdMv: async (b, v) => {   // 무브먼트 노트: 타임세이버는 home.mjs 가 전용 창(WLP_MVTS)을 연결해요. 그 밖의 화면은 수업일지(회원중심 화면)를 열어요
+    const it = TD().items.find(x => String(x.id) === String(v)); if (!it) return;
+    const sc = SC_(); if (!sc.items.find(x => x.id === it.id)) sc.items.push(it);
+    S.tr.tab = 'sched'; render(); await lsOpen(it.id);
   },
   tdDone: async (b, v) => {   // 수업 완료 = 기존 수업일지 열기 (서명 연결은 3단계)
     const it = TD().items.find(x => String(x.id) === String(v)); if (!it) return;

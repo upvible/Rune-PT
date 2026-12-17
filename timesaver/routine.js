@@ -20,7 +20,7 @@
   const dn = s => s.done == null ? (s.w != null && s.r != null) : !!s.done;   // 세트를 실천했나 (체크한 것만. 값이 없는 옛 임시 저장은 예전 규칙)
   const MAX = 6, TL = { W: '준비', M: '본', F: '실패' }, NEXT = { M: 'W', W: 'F', F: 'M' };
   let host = null, st = null, TP = null;
-  const tp = () => TP || (TP = import('./lib/tpdoc.mjs?v=36'));
+  const tp = () => TP || (TP = import('./lib/tpdoc.mjs?v=37'));
   const exId = id => (typeof WLP_EX !== 'undefined' && WLP_EX[id] && !WLP_EX[id].missing ? WLP_EX[id].name : '');
   const uidP = async () => { const r = await sb.auth.getSession(); return r.data && r.data.session && r.data.session.user.id };
 
@@ -68,7 +68,7 @@
 
   /* 입력창: 룬PT 와 같은 저장소(app_state 'tp:날짜')를 직접 읽고 써요. 룬PT 에서 적은 내용이 그대로 보이고, 여기서 적은 내용도 룬PT 에 바로 보여요.
      입력할 때마다 0.8초 뒤 자동 저장하고(이 기기에도 임시 보관), 룬PT 쪽에서 바뀌면 입력 중이 아닐 때 가져와요. */
-  async function open(id) {
+  async function open(id, seed) {   // seed: 무브먼트 노트에서 고른 운동 [{id,name}] — 입력창에 없으면 담아요
     const o = TD(), it = o.items.find(x => String(x.id) === String(id)); if (!it) return;
     const p = tdPerson(it, o.people, o.les);
     if (!p) return toast('회원 카드를 먼저 연결해 주세요');
@@ -89,6 +89,7 @@
     } catch (e) { return toast('루틴을 불러오지 못했어요') }
     st = { it, p, list, pick: false, part: '', q: '', busy: false, day, time, uid, T, hasItem: !!tpItem, tpTs, ver: 0, savedVer: 0, saving: false, tm: 0, poll: 0, mid: null };
     if (draft && draft.dirty && Array.isArray(draft.list)) { st.list = draft.list.slice(0, MAX); touch() }   // 저장 못 하고 닫힌 입력이 있으면 이어서 저장해요
+    if (Array.isArray(seed)) { let add = 0; seed.forEach(x => { if (x && x.id && st.list.length < MAX && !st.list.some(y => y.id === x.id)) { st.list.push({ id: x.id, name: x.name, sets: blank(x) }); add++ } }); if (add) touch() }
     initOpen(); mount();
     st.vis = () => { if (document.visibilityState === 'visible') pullIn() };
     document.addEventListener('visibilitychange', st.vis);
