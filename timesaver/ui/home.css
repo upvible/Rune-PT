@@ -171,3 +171,16 @@ body.hm-lock{overflow:hidden}
 .mv-card{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}.mv-r{display:flex;align-items:center;gap:6px;justify-content:space-between}
 .mv-chips{display:flex;flex-wrap:wrap;gap:8px}.mv-chip{min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}.mv-chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .mv-role{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px}.mv-ck{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700}.mv-ck input{width:22px;height:22px}.mv-lab{width:88px;min-height:48px;flex:none}.mv-pk{flex:1;justify-content:flex-start}.mv-ep{color:var(--muted)}
+
+.pend-i.pd{flex-direction:row;align-items:flex-start;gap:10px}
+.pd-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.pd-c{display:inline-flex;flex-direction:column;align-items:flex-start;min-height:44px;padding:6px 12px;text-align:left}
+.pd-c small{font-size:12px;font-weight:400;color:var(--muted)}
+.pd-c.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.pd-c.on small{color:inherit;opacity:.8}
+.pd-ck{flex:none;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border:2px solid var(--muted);border-radius:10px;background:transparent;color:var(--bg)}
+.pd-ck svg{opacity:0}.pd-ck.on{background:var(--ink);border-color:var(--ink)}.pd-ck.on svg{opacity:1}.pd-ck:disabled{opacity:.4}
+.pend-i.pd-done{flex-direction:row;align-items:center;gap:10px;min-height:44px;color:var(--sv)}
+.pend-foot{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:5;display:flex;align-items:center;gap:12px;margin-top:8px;padding:10px 0 2px;border-top:1px solid var(--line);background:var(--surface)}
+.pend-foot>span{flex:1;min-width:0}.pend-foot .pri{min-height:48px;padding:0 20px;flex:none}.pd-warn{color:var(--muted)}
+.pend-undo{display:flex;align-items:center;gap:8px;margin-top:8px;padding:2px 2px 2px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.pend-undo>span{flex:1}.pend-undo .sm{min-height:44px}
