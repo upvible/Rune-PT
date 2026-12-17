@@ -25,7 +25,10 @@
     if (!p) return toast('회원 카드를 먼저 연결해 주세요');
     if (it.status === '완료') return toast('이미 완료된 수업이에요');
     if (!WLP_SIGN.canSign(it, p)) return toast(it.kind !== 'PT' ? 'OT·서비스 수업은 서명 없이 기록만 해요' : '임시 이름이에요. 정식 이름의 회원 카드로 바꾼 뒤 서명해 주세요');
-    draft = {}; hwStep(it, p);
+    draft = {};
+    const mv = p.note_mode === 'member' && o.les && o.les[it.id] && o.les[it.id].mv;   // 회원중심 노트가 있으면 서명 칸을 노트 내용으로 채워요
+    if (mv && typeof WLP_MV !== 'undefined') { const h = WLP_MV.homework(mv); draft = { hw1: h[0] || '', hw2: h[1] || '', hw3: h[2] || '', res: WLP_MV.challengeResult(mv), spe: WLP_MV.special(mv), nx: (mv.next && mv.next.name) || '', ng: (mv.next && mv.next.goal) || '' } }
+    hwStep(it, p);
   }
 
   function hwStep(it, p) {

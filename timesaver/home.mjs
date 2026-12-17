@@ -37,6 +37,7 @@ export function initHome({ sb, uid }) {
   document.body.classList.add('hm-on', 'hm-lock');   // 오늘 수업이 보이는 동안은 뒤의 페이지가 따로 스크롤되지 않게
 
   TD_A.tdRt = (b, v) => window.WLP_ROUTINE.open(v);   // 루틴 입력 (routine.js)
+  TD_A.tdMv = (b, v) => window.WLP_MVTS.open(v);   // 무브먼트 노트 (movement.js) — 회원중심 회원 카드
   TD_A.tdDone = (b, v) => window.WLP_COMPLETE.open(v);   // 수업 완료 = 과제 → 서명 (complete.js)
   const body = host.querySelector('#hm-body');
   window.render = () => { if (document.getElementById('hm-body')) body.innerHTML = window.vToday(); };
