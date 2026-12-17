@@ -42,7 +42,7 @@
 
   function row(p) {
     const l = left(p), br = WLP_MLIST.bar(l, p.pass_left), lk = M.links && WLP_MLIST.linkText(M.links[p.id]);
-    const chips = [p.temp ? '<span class="mb-chip">임시</span>' : '', br && br.warn ? '<span class="mb-chip warn">재등록</span>' : '', lk ? '<span class="mb-chip">' + lk + '</span>' : ''].join('');
+    const chips = [p.temp ? '<span class="mb-chip">임시</span>' : '', br && br.warn ? '<span class="mb-chip warn">재등록</span>' : '', lk ? '<span class="mb-chip">' + lk + '</span>' : '', WLP_MLIST.noteMode(p) === 'member' ? '<span class="mb-chip">회원중심</span>' : ''].join('');
     return `<div class="card mb-row"><div class="mb-top"><b>${E(p.name)}</b><span class="mb-k">${p.kind === 'OT' ? 'OT' : 'PT'}</span><span class="mb-sp"></span>${chips}</div>
       ${p.kind === 'OT' ? '' : `<div class="mb-bar" role="img" aria-label="잔여 ${l == null ? '미입력' : l + '회'}"><i style="width:${br ? br.pct : 0}%" class="${br && br.warn ? 'w' : ''}"></i></div>
       <div class="mb-sub">${l == null ? '잔여 미입력' : '잔여 ' + l + '회'}${p.pass_svc ? ' · 서비스 ' + p.pass_svc + '회' : ''}${M.last[p.id] ? ' · 마지막 ' + md(M.last[p.id]) : ''}</div>`}
@@ -72,9 +72,10 @@
     if (s.kind === 'new') return `<div class="mb-sh" data-m="x"><div class="mb-card"><h2>회원 등록</h2><input id="mb-nm" type="text" maxlength="30" placeholder="이름" aria-label="이름"><input id="mb-n" type="number" inputmode="numeric" min="0" placeholder="잔여 횟수 (선택)" aria-label="잔여 횟수">
       <div class="cp-acts"><button type="button" class="mb-b" data-m="x">닫기</button><button type="button" class="mb-b pri" data-m="newok">등록</button></div></div></div>`;
     if (s.kind === 'edit') return `<div class="mb-sh" data-m="x"><div class="mb-card"><h2>${E(p.name)} · 정보 수정</h2>
-      <label class="mb-l">이름<input id="mb-en" type="text" maxlength="30" value="${E(p.name)}" autocomplete="off"></label>
-      <label class="mb-l">구글 캘린더에 적는 다른 표기 (쉼표로 구분)<input id="mb-ea" type="text" maxlength="80" value="${E((p.aliases || []).join(', '))}" autocomplete="off"></label>
-      <label class="mb-l">메모<textarea id="mb-eno" rows="3" maxlength="300">${E(p.note || '')}</textarea></label>
+      <label class="mb-l">이름<input id="mb-en" type="text" maxlength="30" value="${E(s.en != null ? s.en : p.name)}" autocomplete="off"></label>
+      <label class="mb-l">구글 캘린더에 적는 다른 표기 (쉼표로 구분)<input id="mb-ea" type="text" maxlength="80" value="${E(s.ea != null ? s.ea : (p.aliases || []).join(', '))}" autocomplete="off"></label>
+      <label class="mb-l">메모<textarea id="mb-eno" rows="3" maxlength="300">${E(s.eno != null ? s.eno : (p.note || ''))}</textarea></label>
+      ${p.kind === 'OT' ? '' : `<div class="mb-l">노트 방식</div><div class="mb-seg" role="radiogroup" aria-label="노트 방식">${['exercise', 'member'].map(k => `<button type="button" role="radio" aria-checked="${(s.mode || WLP_MLIST.noteMode(p)) === k}" class="${(s.mode || WLP_MLIST.noteMode(p)) === k ? 'on' : ''}" data-m="mode" data-v="${k}">${k === 'member' ? '회원중심 노트' : '운동중심 노트'}</button>`).join('')}</div>`}
       <div class="cp-acts"><button type="button" class="mb-b" data-m="x">닫기</button><button type="button" class="mb-b pri" data-m="editok">저장</button></div></div></div>`;
     if (s.kind === 'rune') {
       const q = (s.q || '').replace(/\s+/g, ''), L = (s.list || []).filter(x => !q || x.name.replace(/\s+/g, '').includes(q)).sort((a, b) => (b.name === p.name) - (a.name === p.name));
@@ -115,6 +116,7 @@
       p.temp = false; draw(); toast(p.name + '님을 정식 회원으로 바꿨어요');
     },
     edit: v => { M.sheet = { kind: 'edit', id: v }; draw(); },
+    mode: v => { const s = M.sheet, g = id => (document.getElementById(id) || {}).value; s.mode = v; s.en = g('mb-en'); s.ea = g('mb-ea'); s.eno = g('mb-eno'); draw(); },
     async editok() {
       const p = M.people.find(x => x.id === M.sheet.id), g = id => document.getElementById(id).value.trim(); if (!p) return;
       const name = g('mb-en'), note = g('mb-eno'); if (!name) return toast('이름을 입력해 주세요');
@@ -122,11 +124,13 @@
       if (name !== p.name && !al.includes(p.name)) al.push(p.name);   // 이름을 바꾸면 옛 이름도 구글 표기로 남겨요 (캘린더에 옛 이름으로 적혀 있어도 알아봐요)
       if (name !== p.name && M.people.some(x => x.id !== p.id && x.name === name) && !window.confirm(name + ' 카드가 이미 있어요. 그래도 이름을 바꿀까요?')) return;
       const base = { name, note: note || null, updated_at: new Date().toISOString() };
-      let r = await sb.from('wlp_people').update(Object.assign({ aliases: al }, base)).eq('id', p.id), noAl = false;
+      const mode = p.kind === 'OT' ? WLP_MLIST.noteMode(p) : (M.sheet.mode || WLP_MLIST.noteMode(p)), modeChg = mode !== WLP_MLIST.noteMode(p);
+      let r = await sb.from('wlp_people').update(Object.assign({ aliases: al }, base, modeChg ? { note_mode: mode } : {})).eq('id', p.id), noAl = false, noMode = false;
+      if (r.error && /note_mode/i.test(r.error.message || '')) { noMode = true; r = await sb.from('wlp_people').update(Object.assign({ aliases: al }, base)).eq('id', p.id); }
       if (r.error && /aliases/i.test(r.error.message || '')) { r = await sb.from('wlp_people').update(base).eq('id', p.id); noAl = true; }
       if (r.error) return toast('저장하지 못했어요: ' + r.error.message.slice(0, 40));
-      Object.assign(p, base, noAl ? {} : { aliases: al }); M.people.sort((a, b) => a.name.localeCompare(b.name, 'ko')); M.sheet = null; draw();
-      toast(noAl && al.length ? '저장했어요 · 구글 표기는 서버 설정(SQL 8단계) 뒤에 저장돼요' : '저장했어요');
+      Object.assign(p, base, noAl ? {} : { aliases: al }, modeChg && !noMode ? { note_mode: mode } : {}); M.people.sort((a, b) => a.name.localeCompare(b.name, 'ko')); M.sheet = null; draw();
+      toast(noMode ? '저장했어요 · 노트 방식은 서버 설정(SQL 20단계) 뒤에 저장돼요' : noAl && al.length ? '저장했어요 · 구글 표기는 서버 설정(SQL 8단계) 뒤에 저장돼요' : '저장했어요');
     },
     rec(v) { const p = M.people.find(x => x.id === v); if (p && window.WLP_REC) WLP_REC.open(p) },
     async rune(v) {   // 룬PT 에서 연결이 수락된 회원 중에서 고르기
