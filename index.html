@@ -1825,7 +1825,7 @@ function viewToday(){
   return `<div class="g4"><div class="row"><div><h1 class="h1">${ADM.cur?'수업 룬 페이지':'룬PT'}</h1><div class="mu">${ADM.cur?ADM.cur.time+' · '+(ADM.cur.name||'회원 미지정'):dt+(curNo()>1?' · 오늘 '+curNo()+'번째 운동':'')}</div></div><div class="vb">완료 볼륨 (예정 ${fmt(pt)})<br><b>${fmt(tv)}</b> kg</div></div>
   ${ADM.cur?'':modePanel()}
   ${ADM.cur?'':sessBar()}${fieldBlock(d)}
-  ${ADM.cur?'':reviewHTML(d)}${ADM.cur?'<button class="btn" data-act="admdone">저장하고 제출</button>'+signBtn(ADM.cur):'<button class="btn" data-act="save">오늘 기록 저장</button>'+'<button class="btn ghost" style="margin-top:8px" data-act="report">운동 성적표 보기</button>'}${ADM.cur?'':moreBtn(d)}</div>`;
+  ${ADM.cur?'<button class="btn" data-act="admdone">저장하고 제출</button>'+signBtn(ADM.cur):'<button class="btn" data-act="save">오늘 기록 저장</button>'+'<button class="btn ghost" style="margin-top:8px" data-act="report">운동 성적표 보기</button>'}${ADM.cur?'':moreBtn(d)}</div>`;
 }
 /* ===== 하루 여러 번 운동: 회차 전환·삭제 (앞선 운동을 지우거나 다시 열 수 있어요) ===== */
 let DELB=0,SDC=false;
@@ -2555,13 +2555,11 @@ function memRowsHTML(){
   ms=ms.map((m,i)=>[m,i]).sort((a,b)=>((memoNew(a[0].uid)?0:1)-(memoNew(b[0].uid)?0:1))||a[1]-b[1]).map(a=>a[0]);
   return ((q||MGF!=='')?`<div class='mu' style='margin-bottom:6px'>${MGF!==''?(GR[MGF]?GR[MGF].t+' · '+GR[MGF].d:'미분류'):'검색 결과'} ${ms.length}명 / 전체 ${all.length}명</div>`:'')+ms.map(m=>`<div style='display:flex;gap:6px;align-items:stretch'><button class='ex' style='flex:1;min-width:0' data-act='amem' data-id='${m.id}'><span style='min-width:0'>${esc(m.name)}${grBadge(m)}${m.uid?(m.lk==='pending'?' ⏳':m.lk==='active'?' 🔗✔':' 🔗'):''}${memoNew(m.uid)?` <span class='mmk sm' style='color:${MGC[grOf(m)||0]};border-color:${MGC[grOf(m)||0]}'>! 새 메모</span>`:''}${m.temp?` <small class='mu'>(임시)</small>`:''}${togetherTxt(m)?`<br><small class='mu' style='font-size:11px'>${togetherTxt(m)}</small>`:''}</span><span class='mu'>수업 ${cnt(m)}회 · 기록 ${(m.log||[]).length}건${rmt(m)}</span></button>${m.uid?(memoMap()[m.uid]?`<button class='btn ghost sm${memoNew(m.uid)?' mmbtn':''}' style='white-space:nowrap' data-act='mmopen' data-uid='${m.uid}'>📝 ${memoMap()[m.uid].memo_n}</button>`:''):`<button class='btn ghost sm' style='white-space:nowrap' data-act='medit' data-id='${m.id}'>수정</button>`}</div>`).join('')||`<div class='mu'>${q?'검색한 이름의 회원이 없어요':'아직 회원이 없어요'}</div>`;
 }
-function reviewHTML(d){
-  const fl=d.slots.filter(Boolean);
-  if(!fl.length)return '';
-  const done=fl.every(x=>x.sets.every(s=>s.done));
-  const rv=(S.reviews&&S.reviews[T])||{r:0,t:''};
-  if(!done&&!rv.g&&!rv.t)return `<div class='pn mu'>모든 세트를 완료하면 오늘 운동 소감을 남길 수 있어요</div>`;
-  return `<div class='pn'><div class='h2'>오늘 운동은 어딃셨나요?</div><div class='mu'>운동 강도·퍼포먼스를 스스로 평가해요</div><div class='stars' role='group' aria-label='자체 평가 등급'>${['S','A','B','C'].map(g=>`<button class='sb ${rv.g===g?'on':''}' data-act='grade' data-g='${g}' aria-label='${g}등급'>${g}</button>`).join('')}</div><div class='mu' style='margin-bottom:6px'>S 최상 · A 좋음 · B 보통 · C 아쉬움</div><textarea class='fi' id='rvt' rows='3' style='width:100%' placeholder='오늘의 다짐이나 소감을 적어보세요'>${esc(rv.t)}</textarea></div>`;
+function reviewDone(d){const fl=(d.slots||[]).filter(Boolean);return fl.length>0&&fl.every(x=>x.sets.every(s=>s.done))}
+let RVP=null;   // 소감 모달 다음에 열 화면(성적표·승급)
+function reviewHTML(){
+  const rv=(S.reviews&&S.reviews[T])||{g:'',t:''};
+  return `<div class='row'><div class='h2'>오늘 운동은 어떠셨나요?</div><button class='x' data-act='rvmgo' aria-label='닫기'>✕</button></div><div class='stars' role='group' aria-label='자체 평가 등급' style='margin:12px 0'>${['S','A','B','C'].map(g=>`<button class='sb ${rv.g===g?'on':''}' data-act='rvmg' data-g='${g}' aria-label='${g}등급'>${g}</button>`).join('')}</div><textarea class='fi' id='rvt' rows='3' style='width:100%' placeholder='오늘의 다짐이나 소감을 적어보세요'>${esc(rv.t||'')}</textarea><div class='row' style='gap:8px;margin-top:10px'><button class='btn ghost' style='flex:1' data-act='rvmgo'>건너뛰기</button><button class='btn' style='flex:1' data-act='rvmgo'>저장</button></div>`;
 }
 const revCal=()=>{const r=(S.reviews||{})[CD];if(!r||(!r.g&&!r.t))return '';return `<div class='sp'>${r.g?`<b style='font-size:18px;color:var(--gd)'>${r.g}</b> <span class='mu'>자체 평가</span>`:''}${r.t?`<div class='mu' style='margin-top:4px'>${esc(r.t)}</div>`:''}</div>`};
 let ACM=(()=>{const d=new Date();return{y:d.getFullYear(),m:d.getMonth()}})();
@@ -4385,7 +4383,11 @@ const A={
     if(!up.length)toast(curNo()>1?`오늘 ${curNo()}번째 운동 기록을 저장했어요`:'오늘 기록을 저장했어요');
     let nq=[];try{S.qseen=S.qseen||{};nq=tierRows().filter(q=>q.tr&&q.tr.arr===T&&!q.tr.win&&S.qseen[q.m.id]!==T);nq.forEach(q=>S.qseen[q.m.id]=T);if(nq.length)DB.save(S)}catch(e){}
     QN=nq.length?{qs:nq,next:reportHTML(sl)}:null;
-    openM(up.length?promoHTML(up):QN?questHTML():reportHTML(sl))},
+    const nx=up.length?promoHTML(up):QN?questHTML():reportHTML(sl);
+    if(reviewDone(draft())){RVP=nx;openM(reviewHTML());return}
+    openM(nx)},
+  rvmg:d=>{S.reviews=S.reviews||{};const r=S.reviews[T]||(S.reviews[T]={g:'',t:''});r.g=r.g===d.g?'':d.g;const sl=draft().slots.filter(Boolean);if(sl.length)putToday(sl);persist();document.querySelectorAll('#md .sb').forEach(b=>b.classList.toggle('on',b.dataset.g===r.g))},
+  rvmgo:()=>{const t=$('#rvt');if(t){S.reviews=S.reviews||{};const r=S.reviews[T]||(S.reviews[T]={g:'',t:''});r.t=t.value}const sl=draft().slots.filter(Boolean);if(sl.length)putToday(sl);persist();const nx=RVP;RVP=null;if(nx)openM(nx);else closeM()},
   idleno:()=>{draft().snz=Date.now();DB.save(S);closeM()},
   report:()=>{const sl=draft().slots.filter(Boolean);if(!sl.length){toast('먼저 룬에 종목을 장착해 주세요');return}openM(reportHTML(sl))},
   grades:()=>{const sl=draft().slots.filter(Boolean);if(!sl.length){toast('먼저 룬에 종목을 장착해 주세요');return}openM(gradeHTML(sl))},
