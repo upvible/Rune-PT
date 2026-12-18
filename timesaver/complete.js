@@ -24,7 +24,7 @@
     const p = tdPerson(it, o.people, o.les);
     if (!p) return toast('회원 카드를 먼저 연결해 주세요');
     if (it.status === '완료') return toast('이미 완료된 수업이에요');
-    if (!WLP_SIGN.canSign(it, p)) return toast(it.kind !== 'PT' ? 'OT·서비스 수업은 서명 없이 기록만 해요' : '임시 이름이에요. 정식 이름의 회원 카드로 바꾼 뒤 서명해 주세요');
+    if (!WLP_SIGN.canSign(it, p) && !WLP_SIGN.canCollect(it, p)) return toast(it.kind !== 'PT' ? 'OT·서비스 수업은 서명 없이 기록만 해요' : '이미 완료된 수업이에요');
     draft = {};
     const mv = p.note_mode === 'member' && o.les && o.les[it.id] && o.les[it.id].mv;   // 회원중심 노트가 있으면 서명 칸을 노트 내용으로 채워요
     if (mv && typeof WLP_MV !== 'undefined') { const h = WLP_MV.homework(mv); draft = { hw1: h[0] || '', hw2: h[1] || '', hw3: h[2] || '', res: WLP_MV.challengeResult(mv), spe: WLP_MV.special(mv), nx: (mv.next && mv.next.name) || '', ng: (mv.next && mv.next.goal) || '' } }
@@ -112,17 +112,18 @@
     if (up.error && !/already exists|duplicate|409/i.test((up.error.message || '') + (up.error.statusCode || ''))) throw up.error;
     const base = { p_schedule: it.id, p_person: p.id, p_sig_path: path, p_device: deviceId(), p_strokes: strokes, p_ms: ms, p_hw: hw };
     const more = Object.fromEntries(Object.entries(extra || {}).filter(([, v]) => v));
-    let r = await sb.rpc('wlp_complete_class', Object.assign(base, more)), skipped = false;
-    if (r.error && Object.keys(more).length && (r.error.code === 'PGRST202' || /could not find|schema cache/i.test(r.error.message || ''))) {   // 19단계 SQL 실행 전: 예전 방식으로 완료하고 안내만
+    const pending = !!p.temp;   // 임시 이름이면 서명만 보관하고, 정산 때 회원에 연결해요 (wlp-schema-23.sql)
+    let r = await sb.rpc(pending ? 'wlp_complete_class_pending' : 'wlp_complete_class', pending ? base : Object.assign(base, more)), skipped = false;
+    if (r.error && !pending && Object.keys(more).length && (r.error.code === 'PGRST202' || /could not find|schema cache/i.test(r.error.message || ''))) {   // 19단계 SQL 실행 전: 예전 방식으로 완료하고 안내만
       r = await sb.rpc('wlp_complete_class', base); skipped = true;
     }
     if (r.error && r.error.code !== 'P0409') throw r.error;
     close(); draft = {};
-    it.status = '완료';
+    if (!pending) it.status = '완료';
     const left = r.data && r.data.remain && r.data.remain.left;
-    toast(r.error ? '이미 완료된 수업이에요' : skipped ? '완료했어요 · 도전 결과·특이사항은 저장하지 못했어요 (SQL 19단계 필요)' : '수업을 완료했어요' + (left != null ? ' · 잔여 ' + left + '회' : ''));
+    toast(r.error ? '이미 서명을 받은 수업이에요' : pending ? '서명을 보관했어요 · 정산 때 회원에 연결해요' : skipped ? '완료했어요 · 도전 결과·특이사항은 저장하지 못했어요 (SQL 19단계 필요)' : '수업을 완료했어요' + (left != null ? ' · 잔여 ' + left + '회' : ''));
     const o = TD(); o.loaded = false; if (typeof render === 'function') render();
-    if (!r.error && p.member_id && window.WLP_RUNE) WLP_RUNE.send(it, p).then(x => { if (x === 'ok' || x === 'upd') toast('룬PT 회원 앱으로 루틴을 보냈어요'); else if (x !== 'none') toast('룬PT 회원 앱으로 보내지 못했어요: ' + x); });
+    if (!r.error && !pending && p.member_id && window.WLP_RUNE) WLP_RUNE.send(it, p).then(x => { if (x === 'ok' || x === 'upd') toast('룬PT 회원 앱으로 루틴을 보냈어요'); else if (x !== 'none') toast('룬PT 회원 앱으로 보내지 못했어요: ' + x); });
   }
 
   window.WLP_COMPLETE = { open };

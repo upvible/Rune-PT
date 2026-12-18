@@ -40,3 +40,8 @@ test('다른 날·다른 시각의 기록과 섞이지 않는다', () => {
   const m = buildMarks([{ day: '2026-12-18', start_min: 420, status: '완료', kind: 'PT', slots: [{ id: 'a' }] }], []);
   assert.deepEqual(marksOf(m, E('pt', 420)), { rt: false, sg: false });
 });
+
+test('서명만 보관된 수업(회원 연결 전)은 서명 표시가 찍히고 sp 로 구분된다', () => {
+  const m = buildMarks([], [], [{ class_day: '2026-12-18', class_start_min: 660 }]);
+  assert.deepEqual(marksOf(m, E('pt', 660, { day: '2026-12-18' })), { rt: false, sg: true, sp: true });
+});
