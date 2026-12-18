@@ -10,6 +10,7 @@ import { computeAll, isOTOnly, suggestShift, levelLabel, ST_NAME, nextLabel, sum
 import { emptyDB, emptyMonth, exportJSON, importJSON, localAdapter, serverAdapter, createPersist, isEmptyDB } from './lib/store.mjs';
 import { weekGridHTML, monthGridHTML, weekStart } from './ui/calendar.mjs?v=40';
 import { ic } from './ui/icons.mjs';
+import { buildSignList, signListText } from './lib/signlist.mjs';
 
 const $ = id => document.getElementById(id);
 const lines = s => s.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
@@ -437,13 +438,46 @@ function updateCells() {
     if (k === 'closeReg' || k === 'closeSvc') { const x = k === 'closeReg' ? r.closeReg : r.closeSvc; td.style.color = x != null && x < 0 ? 'var(--bad)' : ''; td.style.fontWeight = '700'; }
   });
 }
+/* ---- 서명 리스트: 고른 달에 진행한 수업의 서명을 수업 순서대로, 서명 시각(초 단위)과 함께 ---- */
+const SIG = { month: '', list: null, busy: false, err: '', img: null };
+async function loadSigList() {
+  if (!sb || !sbUid) { SIG.err = '로그인한 뒤에 볼 수 있어요'; SIG.list = []; SIG.month = S.month; return; }
+  const [a, b] = monthRange(S.month), day = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
+  SIG.busy = true; SIG.err = ''; SIG.img = null; renderExport();
+  try {
+    const [r, pe] = await Promise.all([
+      sb.from('wlp_class_done').select('schedule_id,person_id,class_day,class_start_min,completed_at,status,duration_ms,signature_path,signature_purged_at').eq('staff_id', sbUid).gte('class_day', day(a)).lt('class_day', day(b)),
+      sb.from('wlp_people').select('id,name').eq('owner_id', sbUid)]);
+    if (r.error) throw r.error;
+    SIG.list = buildSignList(r.data || [], pe.error ? [] : (pe.data || [])); SIG.month = S.month;
+  } catch (e) { SIG.list = []; SIG.err = /wlp_class_done|status/i.test(String(e && e.message)) ? '서버 설정(SQL 23)을 먼저 실행해 주세요' : '불러오지 못했어요'; }
+  SIG.busy = false; renderExport();
+}
+async function showSigImg(path) {
+  SIG.img = { path, url: '', err: '' }; renderExport();
+  const r = await sb.storage.from('signatures').createSignedUrl(path, 120);
+  SIG.img = r.error || !r.data ? { path, url: '', err: '이미지를 열지 못했어요' } : { path, url: r.data.signedUrl, err: '' }; renderExport();
+}
+function sigHTML() {
+  if (!SIG.list && !SIG.busy) return '';
+  if (SIG.busy) return '<p class="muted" style="margin-top:10px">불러오는 중…</p>';
+  const l = SIG.list || [];
+  return '<div style="margin-top:12px"><div class="bar"><b>' + esc(SIG.month) + ' 서명 ' + l.length + '건</b><button type="button" id="btn-sigcopy">' + ic('copy') + '목록 복사</button><button type="button" id="btn-sigx">' + ic('x') + '닫기</button></div>'
+    + (SIG.err ? '<p class="muted">' + esc(SIG.err) + '</p>' : '')
+    + '<div class="scroll"><table><thead><tr><th>수업</th><th>회원</th><th>서명 시각</th><th>상태</th><th></th></tr></thead><tbody>'
+    + (l.map(x => '<tr><td>' + esc(x.day.slice(5).replace('-', '/') + ' ' + x.time) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.signedAt) + '</td><td>' + (x.pending ? '보관' : '확정') + '</td><td>'
+      + (x.path ? '<button type="button" data-sigimg="' + esc(x.path) + '">서명 보기</button>' : x.purged ? '<span class="muted">삭제됨</span>' : '') + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">이 달에 받은 서명이 없어요</td></tr>')
+    + '</tbody></table></div>'
+    + (SIG.img ? '<div class="card" style="margin-top:8px">' + (SIG.img.url ? '<img src="' + esc(SIG.img.url) + '" alt="서명" style="max-width:100%;background:#fff;border:1px solid #8884;border-radius:8px">' : '<span class="muted">' + esc(SIG.img.err || '불러오는 중…') + '</span>') + '<div class="bar" style="margin-top:6px"><button type="button" id="btn-sigimgx">' + ic('x') + '닫기</button></div></div>' : '')
+    + '</div>';
+}
 function renderExport() {
   const I = S.imp, opts = I ? I.rows[0].map((h, i) => [i, h]) : [];
   const sel = (id, cur, none, label) => '<label class="v">' + label + '<select id="' + id + '">' + (none ? '<option value="-1">사용 안 함</option>' : '') + opts.map(([i, h]) => '<option value="' + i + '"' + (i === cur ? ' selected' : '') + '>' + esc(h) + '</option>').join('') + '</select></label>';
   $('export').innerHTML = '<h2>내보내기</h2><div class="twocol"><div style="display:flex;flex-direction:column;gap:8px"><label class="v">회원목록 CSV<input type="file" id="csvfile" accept=".csv,text/csv"></label>'
     + (I ? sel('c-name', I.nameCol, 0, '이름 열') + sel('c-reg', I.regCol, 1, '정규 잔여 열') + sel('c-svc', I.svcCol, 1, '서비스 잔여 열')
       + '<div class="bar"><button type="button" id="btn-fill">월초 잔여 채우기</button><button type="button" id="btn-upd" class="pri">' + ic('download') + '갱신된 회원목록</button></div><span class="muted">' + esc(importReport(I, S.calc)) + '</span>' : '')
-    + '</div><div class="bar" style="align-content:flex-start"><button type="button" id="btn-sum" class="pri">' + ic('download') + '정산 요약</button><button type="button" id="btn-carry">' + ic('download') + nextLabel(S.month) + ' 이월 잔여</button><button type="button" id="btn-pure">' + ic('download') + '순수 PT 일정</button><button type="button" id="btn-copy">' + ic('copy') + '보고문 복사</button></div></div>'
+    + '</div><div class="bar" style="align-content:flex-start"><button type="button" id="btn-sum" class="pri">' + ic('download') + '정산 요약</button><button type="button" id="btn-carry">' + ic('download') + nextLabel(S.month) + ' 이월 잔여</button><button type="button" id="btn-pure">' + ic('download') + '순수 PT 일정</button><button type="button" id="btn-copy">' + ic('copy') + '보고문 복사</button><button type="button" id="btn-sig">' + ic('file') + '서명 리스트</button></div></div>' + sigHTML()
     + (S.preview ? '<textarea id="preview" readonly style="min-height:150px;margin-top:10px" aria-label="내보낼 내용">' + esc(S.preview) + '</textarea>' : '');
 }
 function download(name, text, mime) {
@@ -640,6 +674,11 @@ document.addEventListener('click', async ev => {
   }
   else if (d.unalias) { delete DB.alias[d.unalias]; persist.touch('alias'); render(); }
   else if (d.toot) { S.res.filter(e => e.member === d.toot && e.cat === 'pt').forEach(e => setOv(e.id, { cat: 'ot' })); render(); }
+  else if (b.id === 'btn-sig') loadSigList();
+  else if (b.id === 'btn-sigx') { SIG.list = null; SIG.img = null; renderExport(); }
+  else if (b.id === 'btn-sigimgx') { SIG.img = null; renderExport(); }
+  else if (b.id === 'btn-sigcopy') { S.preview = signListText(SIG.list || [], SIG.month); renderExport(); }
+  else if (b.dataset.sigimg) showSigImg(b.dataset.sigimg);
   else if (b.id === 'btn-sum') saveCSV('정산요약_' + S.month + '.csv', summaryCSV(S.calc));
   else if (b.id === 'btn-carry') saveCSV('이월잔여_' + S.month + '.csv', carryCSV(S.calc, S.month));
   else if (b.id === 'btn-pure') saveCSV('순수PT일정_' + S.month + '.csv', pureCSV(S.res));
