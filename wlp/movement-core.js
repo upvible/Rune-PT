@@ -1,0 +1,70 @@
+/* 무브먼트 노트 계산 (화면 없이 테스트 가능): 에피소드 이름 · 오늘 목표 제안 · 안(1·2·3) 기본값 · 대본 · 과제 · 제출 칸 글
+   노트 내용 mv 모양:
+     {v:1, cond:'good'|'normal'|'bad'|null, condMemo, ep:{id|null, no, name, mode:'new'|'cont'},
+      chal:[{name, lv, roles:{1,2,3}, res:'ok'|'part'|'miss'|null}],
+      items:[{ci, role:1|2|3, label, exId|null, name}], hw:[글]|null, sat:1~5|null, acc:'납득'|'반쯤'|'아직'|null, next:{name, goal}} */
+const WLP_MV = (() => {
+  'use strict';
+  const LV = ['올리기', '유지', '보완', '빼기', '전환'];
+  const COND = [['good', '좋음'], ['normal', '보통'], ['bad', '안 좋음']];
+  const RES = [['ok', '성공'], ['part', '부분'], ['miss', '미달']];
+  const ACC = ['납득', '반쯤', '아직'];
+  const ROLE = { 1: '안정', 2: '도전', 3: '전환' };
+  const MAX_EP = 5, MAX_CH = 3, MAX_ITEMS = 6;
+  const cut = (s, n) => String(s == null ? '' : s).trim().slice(0, n);
+  const epLabel = e => 'ep' + (e && e.no != null ? e.no : '?') + '. ' + ((e && e.name) || '이름을 지어 주세요');
+  const visibleEps = list => (list || []).filter(e => !e.hidden).sort((a, b) => b.no - a.no).slice(0, MAX_EP);
+  /* 지난 결과와 오늘 컨디션으로 오늘 목표를 제안 (정하는 사람은 트레이너) */
+  function suggest(prevRes, cond) {
+    if (cond === 'bad') return prevRes === 'miss' ? '빼기' : '보완';
+    if (prevRes === 'ok') return '올리기';
+    if (prevRes === 'miss') return '보완';
+    return '유지';
+  }
+  /* 결정 → 어떤 안(1 안정·2 도전·3 전환)을 쓸지 기본값 */
+  function defRoles(lv) {
+    if (lv === '올리기' || lv === '유지') return { 1: false, 2: true, 3: false };
+    if (lv === '전환') return { 1: false, 2: false, 3: true };
+    return { 1: true, 2: false, 3: false };      // 보완 · 빼기
+  }
+  const newChal = (name, lv) => ({ name: cut(name, 20), lv: lv || '유지', roles: defRoles(lv || '유지'), res: null });
+  function fresh(prev) {      // prev: 지난 수업의 mv (없으면 null)
+    const pc = prev && Array.isArray(prev.chal) ? prev.chal.filter(c => c && c.name) : [];
+    const chal = pc.length ? pc.slice(0, MAX_CH).map(c => newChal(c.name, suggest(c.res, null))) : [newChal('', '유지')];
+    return { v: 1, cond: null, condMemo: '', ep: null, chal, items: [], hw: null, sat: null, acc: null, next: { name: (prev && prev.next && prev.next.name) || '', goal: (prev && prev.next && prev.next.goal) || '' } };
+  }
+  const included = (mv, it) => { const c = mv.chal[it.ci]; return !!(c && c.lv !== '빼기' && c.roles && c.roles[it.role]) };
+  const activeItems = mv => (mv.items || []).filter(it => it.name && included(mv, it));
+  /* 오늘 과제 1~3 (타임세이버 서명 칸용): 도전마다 포함된 첫 운동 */
+  function homework(mv) {
+    if (Array.isArray(mv.hw)) return mv.hw.map(x => cut(x, 60)).filter(Boolean).slice(0, 3);
+    const out = [];
+    mv.chal.forEach((c, ci) => { const it = activeItems(mv).filter(x => x.ci === ci).sort((a, b) => a.role - b.role)[0]; if (it) out.push(cut(it.label ? it.name + ' · ' + it.label : it.name, 60)) });
+    return out.slice(0, 3);
+  }
+  function script(mv) {       // 오늘의 대본: 장면(도전)마다 한 줄
+    return mv.chal.filter(c => c.name).map((c, ci) => {
+      const its = activeItems(mv).filter(x => x.ci === ci);
+      const how = c.lv === '빼기' ? '오늘은 쉬어 가요' : its.length ? its.map(x => x.name).join(' → ') : '운동을 아직 안 골랐어요';
+      return { title: c.name, lv: c.lv, text: how };
+    });
+  }
+  const condLabel = c => (COND.find(x => x[0] === c) || [0, ''])[1];
+  const resLabel = r => (RES.find(x => x[0] === r) || [0, ''])[1];
+  function challengeResult(mv) {     // 타임세이버 '도전 결과' 칸
+    return mv.chal.filter(c => c.name && c.res).map(c => c.name + ' ' + resLabel(c.res)).join(' · ');
+  }
+  function special(mv) {             // '특이사항' 칸
+    return [mv.cond ? '컨디션 ' + condLabel(mv.cond) : '', mv.condMemo || '', mv.acc ? '납득 ' + mv.acc : '', mv.sat ? '만족 ' + mv.sat + '/5' : ''].filter(Boolean).join(' · ');
+  }
+  function nextChallenge(mv) {       // '다음 수업 도전(종목/목표)' 칸
+    return [cut(mv.next && mv.next.name, 30), cut(mv.next && mv.next.goal, 30)].filter(Boolean).join(' / ');
+  }
+  function report(mv, ep) {          // 다음 수업 직전 리포트 한 장
+    return { title: epLabel(ep || mv.ep), scenes: mv.chal.filter(c => c.name).map(c => c.name + ' · ' + c.lv + (c.res ? ' · ' + resLabel(c.res) : '')),
+      reaction: [mv.cond ? '컨디션 ' + condLabel(mv.cond) : '', mv.acc ? '납득 ' + mv.acc : '', mv.sat ? '만족 ' + mv.sat + '/5' : ''].filter(Boolean),
+      hw: homework(mv), next: nextChallenge(mv) };
+  }
+  return { LV, COND, RES, ACC, ROLE, MAX_EP, MAX_CH, MAX_ITEMS, epLabel, visibleEps, suggest, defRoles, newChal, fresh, included, activeItems, homework, script, challengeResult, special, nextChallenge, report, condLabel, resLabel };
+})();
+if (typeof module !== 'undefined') module.exports = WLP_MV;

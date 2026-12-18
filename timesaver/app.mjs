@@ -3,13 +3,14 @@ import { DAY, KST, pad, ym, hm, mdw, dayStart, monthRange, esc, parseICS, instan
 import { CATS, CATN, PAID, NOISE, resolveAll, buildGroups, buildClusters, clusterPatch, clusterKeepBoth, setAlias, mergeWarning, similarTitleSets } from './lib/classify.mjs';
 import { analyze } from './lib/sensors.mjs';
 import { readXlsx } from './lib/xlsx.mjs';
-import { createScheduler } from './sch.mjs';
+import { createScheduler } from './sch.mjs?v=41';
 import { toTS, cellOv } from './lib/cell.mjs';
 import { BUCKETS, ALERT_TEXT, pickSheet, findHeader, guessCols, parseMembers, forecast, addMonths, fmt1, renewCSV, snapshot } from './lib/renew.mjs';
 import { computeAll, isOTOnly, suggestShift, levelLabel, ST_NAME, nextLabel, summaryCSV, carryCSV, pureCSV, reportText, updatedListCSV, importReport, guessColumns, fillOpening } from './lib/settle.mjs';
 import { emptyDB, emptyMonth, exportJSON, importJSON, localAdapter, serverAdapter, createPersist, isEmptyDB } from './lib/store.mjs';
-import { weekGridHTML, monthGridHTML, weekStart } from './ui/calendar.mjs';
+import { weekGridHTML, monthGridHTML, weekStart } from './ui/calendar.mjs?v=41';
 import { ic } from './ui/icons.mjs';
+import { buildSignList, signListText } from './lib/signlist.mjs';
 
 const $ = id => document.getElementById(id);
 const lines = s => s.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
@@ -18,7 +19,7 @@ let DB = emptyDB(), persist = { touch() {}, touchAll() {}, flush() {} }, server 
 const S = {
   wk: null, sel: null, raw: [], fileName: '', allDay: 0, warns: [], month: null, months: [], imp: null, nsInPT: true,
   src: 'ics', cellEv: [], cellOv: {}, tab: 'members', sensors: true, sim: null, calcBase: [], hideOT: false, ptOnly: false, setQ: '', open: new Set(), res: [], groups: [], clusters: [], calc: [], keepSel: {}, sq: '', sSel: null, sAll: false, sv: 'list', swk: null,
-  axF: new Set(['pt', 'unk']), rvOnly: false, uncOnly: true, gf: 'all', notice: null, preview: '',
+  cancels: {}, cancelsMonth: null, axF: new Set(['pt', 'unk']), rvOnly: false, uncOnly: true, gf: 'all', notice: null, preview: '',
 };
 
 /* ---------- 저장 ---------- */
@@ -67,7 +68,29 @@ async function initStorage() {
 
 /* ---------- 상태 계산 ---------- */
 const mergeOv = (base, mine) => { const o = Object.assign({}, base); Object.keys(mine || {}).forEach(id => { o[id] = Object.assign({}, base[id], mine[id]); }); return o; };
-function recalc() { S.calc = computeAll(S.res, DB.cfg.members, store(), { nsInPT: S.nsInPT, nsDefaultDed: dedDefault() }); }
+function recalc() { S.calc = computeAll(S.res, DB.cfg.members, store(), { nsInPT: S.nsInPT, nsDefaultDed: dedDefault(), cancels: S.cancels }); }
+/* 앱에서 취소로 바꾼 기록을 읽어 정산표의 잔여에 반영해요 (전날 밤 12시 전 변경은 차감 없음 · 보상은 서비스권 +1). 일정 제목만으로는 취소한 시각을 몰라서 서버 기록을 써요 */
+async function loadCancels() {
+  const mon = S.month; if (!sb || !sbUid || !mon || S.cancelsMonth === mon) return;
+  S.cancelsMonth = mon;
+  try {
+    const [rs, re] = monthRange(mon), d0 = new Date(rs).toISOString().slice(0, 10), d1 = new Date(re).toISOString().slice(0, 10);
+    const a = await sb.from('wlp_lessons').select('person_id,day,status_set_at,cancel_comp').eq('staff_id', sbUid).eq('kind', 'PT').eq('status', '취소').gte('day', d0).lt('day', d1);
+    if (a.error) { S.cancelsMonth = null; return; }
+    const out = {};
+    if (a.data && a.data.length) {
+      const b = await sb.from('wlp_people').select('id,name').in('id', [...new Set(a.data.map(x => x.person_id))]), nm = {};
+      ((b && b.data) || []).forEach(p => { nm[p.id] = p.name; });
+      a.data.forEach(l => {
+        const n = nm[l.person_id]; if (!n) return;
+        const free = l.status_set_at && new Date(l.status_set_at).getTime() < new Date(l.day + 'T00:00:00+09:00').getTime();   // 수업 날 00:00(한국) = 전날 밤 12시
+        if (free) return; const x = out[n] || (out[n] = { ded: 0, comp: 0 }); x.ded++; if (l.cancel_comp) x.comp++;
+      });
+    }
+    if (S.cancelsMonth !== mon || S.month !== mon) return;
+    S.cancels = out; recalc(); render();
+  } catch (e) { S.cancelsMonth = null; }
+}
 function recompute() {
   if (!S.month) return;
   const [rs, re] = monthRange(S.month), st = store();
@@ -78,7 +101,7 @@ function recompute() {
   S.res = A.res; S.sim = A.sim;
   S.groups = buildGroups(S.res);
   S.clusters = buildClusters(S.res, stV);
-  recalc();
+  recalc(); loadCancels();
   S.calcBase = S.sim ? computeAll(A.base, DB.cfg.members, st, { nsInPT: S.nsInPT, nsDefaultDed: dedDefault() }) : [];
   const names = new Set(DB.cfg.members);
   S.res.forEach(e => { if (e.member) names.add(e.member); }); Object.values(DB.alias).forEach(n => names.add(n));
@@ -415,13 +438,46 @@ function updateCells() {
     if (k === 'closeReg' || k === 'closeSvc') { const x = k === 'closeReg' ? r.closeReg : r.closeSvc; td.style.color = x != null && x < 0 ? 'var(--bad)' : ''; td.style.fontWeight = '700'; }
   });
 }
+/* ---- 서명 리스트: 고른 달에 진행한 수업의 서명을 수업 순서대로, 서명 시각(초 단위)과 함께 ---- */
+const SIG = { month: '', list: null, busy: false, err: '', img: null };
+async function loadSigList() {
+  if (!sb || !sbUid) { SIG.err = '로그인한 뒤에 볼 수 있어요'; SIG.list = []; SIG.month = S.month; return; }
+  const [a, b] = monthRange(S.month), day = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
+  SIG.busy = true; SIG.err = ''; SIG.img = null; renderExport();
+  try {
+    const [r, pe] = await Promise.all([
+      sb.from('wlp_class_done').select('schedule_id,person_id,class_day,class_start_min,completed_at,status,duration_ms,signature_path,signature_purged_at').eq('staff_id', sbUid).gte('class_day', day(a)).lt('class_day', day(b)),
+      sb.from('wlp_people').select('id,name').eq('owner_id', sbUid)]);
+    if (r.error) throw r.error;
+    SIG.list = buildSignList(r.data || [], pe.error ? [] : (pe.data || [])); SIG.month = S.month;
+  } catch (e) { SIG.list = []; SIG.err = /wlp_class_done|status/i.test(String(e && e.message)) ? '서버 설정(SQL 23)을 먼저 실행해 주세요' : '불러오지 못했어요'; }
+  SIG.busy = false; renderExport();
+}
+async function showSigImg(path) {
+  SIG.img = { path, url: '', err: '' }; renderExport();
+  const r = await sb.storage.from('signatures').createSignedUrl(path, 120);
+  SIG.img = r.error || !r.data ? { path, url: '', err: '이미지를 열지 못했어요' } : { path, url: r.data.signedUrl, err: '' }; renderExport();
+}
+function sigHTML() {
+  if (!SIG.list && !SIG.busy) return '';
+  if (SIG.busy) return '<p class="muted" style="margin-top:10px">불러오는 중…</p>';
+  const l = SIG.list || [];
+  return '<div style="margin-top:12px"><div class="bar"><b>' + esc(SIG.month) + ' 서명 ' + l.length + '건</b><button type="button" id="btn-sigcopy">' + ic('copy') + '목록 복사</button><button type="button" id="btn-sigx">' + ic('x') + '닫기</button></div>'
+    + (SIG.err ? '<p class="muted">' + esc(SIG.err) + '</p>' : '')
+    + '<div class="scroll"><table><thead><tr><th>수업</th><th>회원</th><th>서명 시각</th><th>상태</th><th></th></tr></thead><tbody>'
+    + (l.map(x => '<tr><td>' + esc(x.day.slice(5).replace('-', '/') + ' ' + x.time) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.signedAt) + '</td><td>' + (x.pending ? '보관' : '확정') + '</td><td>'
+      + (x.path ? '<button type="button" data-sigimg="' + esc(x.path) + '">서명 보기</button>' : x.purged ? '<span class="muted">삭제됨</span>' : '') + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">이 달에 받은 서명이 없어요</td></tr>')
+    + '</tbody></table></div>'
+    + (SIG.img ? '<div class="card" style="margin-top:8px">' + (SIG.img.url ? '<img src="' + esc(SIG.img.url) + '" alt="서명" style="max-width:100%;background:#fff;border:1px solid #8884;border-radius:8px">' : '<span class="muted">' + esc(SIG.img.err || '불러오는 중…') + '</span>') + '<div class="bar" style="margin-top:6px"><button type="button" id="btn-sigimgx">' + ic('x') + '닫기</button></div></div>' : '')
+    + '</div>';
+}
 function renderExport() {
   const I = S.imp, opts = I ? I.rows[0].map((h, i) => [i, h]) : [];
   const sel = (id, cur, none, label) => '<label class="v">' + label + '<select id="' + id + '">' + (none ? '<option value="-1">사용 안 함</option>' : '') + opts.map(([i, h]) => '<option value="' + i + '"' + (i === cur ? ' selected' : '') + '>' + esc(h) + '</option>').join('') + '</select></label>';
   $('export').innerHTML = '<h2>내보내기</h2><div class="twocol"><div style="display:flex;flex-direction:column;gap:8px"><label class="v">회원목록 CSV<input type="file" id="csvfile" accept=".csv,text/csv"></label>'
     + (I ? sel('c-name', I.nameCol, 0, '이름 열') + sel('c-reg', I.regCol, 1, '정규 잔여 열') + sel('c-svc', I.svcCol, 1, '서비스 잔여 열')
       + '<div class="bar"><button type="button" id="btn-fill">월초 잔여 채우기</button><button type="button" id="btn-upd" class="pri">' + ic('download') + '갱신된 회원목록</button></div><span class="muted">' + esc(importReport(I, S.calc)) + '</span>' : '')
-    + '</div><div class="bar" style="align-content:flex-start"><button type="button" id="btn-sum" class="pri">' + ic('download') + '정산 요약</button><button type="button" id="btn-carry">' + ic('download') + nextLabel(S.month) + ' 이월 잔여</button><button type="button" id="btn-pure">' + ic('download') + '순수 PT 일정</button><button type="button" id="btn-copy">' + ic('copy') + '보고문 복사</button></div></div>'
+    + '</div><div class="bar" style="align-content:flex-start"><button type="button" id="btn-sum" class="pri">' + ic('download') + '정산 요약</button><button type="button" id="btn-carry">' + ic('download') + nextLabel(S.month) + ' 이월 잔여</button><button type="button" id="btn-pure">' + ic('download') + '순수 PT 일정</button><button type="button" id="btn-copy">' + ic('copy') + '보고문 복사</button><button type="button" id="btn-sig">' + ic('file') + '서명 리스트</button></div></div>' + sigHTML()
     + (S.preview ? '<textarea id="preview" readonly style="min-height:150px;margin-top:10px" aria-label="내보낼 내용">' + esc(S.preview) + '</textarea>' : '');
 }
 function download(name, text, mime) {
@@ -529,7 +585,7 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('change', ev => {
   const t = ev.target;
-  if (t.id === 'sch-owner') { SCHD.change(t); return; }
+  if (t.id === 'sch-owner' || (t.classList && t.classList.contains('pend-sel'))) { SCHD.change(t); return; }
   if (t.dataset.cfg) {
     const k = t.dataset.cfg;
     if (k === 'nsDefaultDed') DB.cfg.nsDefaultDed = t.checked; else DB.cfg[k] = lines(t.value).map(x => (k === 'noshow' || k === 'cancel' || k === 'exclude') ? x.toLowerCase() : x);
@@ -618,6 +674,11 @@ document.addEventListener('click', async ev => {
   }
   else if (d.unalias) { delete DB.alias[d.unalias]; persist.touch('alias'); render(); }
   else if (d.toot) { S.res.filter(e => e.member === d.toot && e.cat === 'pt').forEach(e => setOv(e.id, { cat: 'ot' })); render(); }
+  else if (b.id === 'btn-sig') loadSigList();
+  else if (b.id === 'btn-sigx') { SIG.list = null; SIG.img = null; renderExport(); }
+  else if (b.id === 'btn-sigimgx') { SIG.img = null; renderExport(); }
+  else if (b.id === 'btn-sigcopy') { S.preview = signListText(SIG.list || [], SIG.month); renderExport(); }
+  else if (b.dataset.sigimg) showSigImg(b.dataset.sigimg);
   else if (b.id === 'btn-sum') saveCSV('정산요약_' + S.month + '.csv', summaryCSV(S.calc));
   else if (b.id === 'btn-carry') saveCSV('이월잔여_' + S.month + '.csv', carryCSV(S.calc, S.month));
   else if (b.id === 'btn-pure') saveCSV('순수PT일정_' + S.month + '.csv', pureCSV(S.res));
@@ -666,11 +727,19 @@ $('btn-exp-db').innerHTML = ic('download') + '기록 내보내기';
 $('btn-imp-db').innerHTML = ic('upload') + '기록 가져오기';
 $('droptxt').innerHTML = ic('upload') + '.ics 파일 선택 또는 끌어놓기';
 function startHome() {   // 오늘 수업 첫 화면 (실패하면 이유를 화면 아래에 보여 줘요)
-  import('./home.mjs?v=7').then(m => m.initHome({ sb, uid: sbUid })).catch(e => {
+  import('./home.mjs?v=41').then(m => m.initHome({ sb, uid: sbUid })).catch(e => {
     const d = document.createElement('div'); d.setAttribute('role', 'alert');
     d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#b3261e;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px';
     d.textContent = '오늘 수업 화면을 열지 못했어요: ' + String((e && e.message) || e).slice(0, 120); document.body.append(d);
   });
 }
-initStorage().catch(() => { syncState = { kind: 'error' }; drawStat(); }).finally(() => { SCHD.openPanel(); });   // 메인 화면은 스케줄러부터, 로그인했으면 오늘 수업이 위에
+function showLogin() {   // 로그아웃 상태 (전용 링크가 없을 때)에는 예전 화면 대신 로그인 화면만 보여요
+  const d = document.createElement('div'); d.id = 'hm-login'; d.className = 'hm-login';
+  d.innerHTML = '<div class="hl-in"><svg class="hmi" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg><h1>타임세이버</h1><a class="hl-b" href="../index.html">로그인</a></div>';
+  document.body.append(d);
+}
+initStorage().catch(() => { syncState = { kind: 'error' }; drawStat(); }).finally(() => { SCHD.openPanel(); document.body.classList.add('ts-ready'); if (syncState.kind === 'login' && !linkToken) showLogin(); });   // 메인 화면은 스케줄러부터, 로그인했으면 오늘 수업이 위에
+window.__tsSch = SCHD;   // 오늘 수업 화면이 구글 가져온 시각·수업으로 안 본 일정을 보여 줄 때 써요
+window.addEventListener('ts-cal', () => SCHD.refresh(false));   // 캘린더를 열 때·앱으로 돌아올 때 구글 캘린더를 다시 확인 (5분에 한 번)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) SCHD.refresh(false); });
 window.__ts = { S, get DB() { return DB; } };

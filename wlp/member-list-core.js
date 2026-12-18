@@ -15,6 +15,7 @@ const WLP_MLIST = (() => {
     return st.last_used_at ? '링크 사용 중' : '링크 보냄';
   }
   const eligible = p => !!p && !p.temp && !p.merged_into && p.kind !== 'OT';
-  return { RENEW_AT, needRenew, bar, linkText, eligible };
+  const noteMode = p => (p && p.mv_mode === 'member' ? 'member' : 'exercise');   // 모르는 값·빈 값은 기존 방식
+  return { RENEW_AT, needRenew, bar, linkText, eligible, noteMode };
 })();
 if (typeof module !== 'undefined') module.exports = WLP_MLIST;

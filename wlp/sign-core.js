@@ -7,10 +7,14 @@ const WLP_SIGN = (() => {
     if (!sch || sch.kind !== 'PT') return 'yellow';
     return person && !person.temp && !person.merged_into ? 'blue' : 'red';
   }
+  /* 임시 이름 PT 도 서명은 먼저 받아요(보관). 정산 때 정식 회원에 연결해야 횟수가 줄어요 */
+  const canCollect = (sch, person, status) => !!sch && sch.kind === 'PT' && !!person && !person.merged_into && (status || sch.status) !== '완료';
   const canSign = (sch, person, status) => light(sch, person) === 'blue' && (status || sch.status) !== '완료';
   /* 서버 경로와 같아야 해요: YYYY/MM/{schedule_id}.png */
   const sigPath = (day, id) => String(day).slice(0, 4) + '/' + String(day).slice(5, 7) + '/' + id + '.png';
-  /* person: {pass_left, pass_n, pass_base_day, kind}, lessons: [{kind,status,day,schedule_id}], adj: {schedule_id: 'waive'|'bonus'} */
+  /* 전날 밤 12시(= 수업 날 00:00 한국시간) 전에 바꾼 노쇼·취소는 차감하지 않아요. 처리 시각(set_at)이 없는 옛 기록은 차감해요 */
+  const isFree = l => !!l.set_at && new Date(l.set_at).getTime() < new Date(String(l.day).slice(0, 10) + 'T00:00:00+09:00').getTime();
+  /* person: {pass_left, pass_n, pass_base_day, kind}, lessons: [{kind,status,day,schedule_id,set_at,comp}], adj: {schedule_id: 'waive'|'bonus'} (옛 예외) */
   function remain(person, lessons, adj) {
     if (!person || person.kind === 'OT' || person.pass_left == null) return { left: null };
     adj = adj || {};
@@ -18,9 +22,10 @@ const WLP_SIGN = (() => {
     const pt = (lessons || []).filter(l => l.kind === 'PT');
     const done = Math.max(pt.filter(l => l.status === '완료').length - (person.pass_n || 0), 0);
     const nc = pt.filter(l => (l.status === '노쇼' || l.status === '취소') && l.day > base);
-    const deducted = nc.filter(l => !adj[l.schedule_id]).length, bonus = nc.filter(l => adj[l.schedule_id] === 'bonus').length;
-    const used = done + deducted, total = person.pass_left + bonus;
-    return { left: Math.max(total - used, 0), total, used: Math.min(used, total) };
+    const deducted = nc.filter(l => !adj[l.schedule_id] && !isFree(l)), bonus = nc.filter(l => adj[l.schedule_id] === 'bonus').length;
+    const svcBonus = deducted.filter(l => l.status === '취소' && l.comp).length;
+    const used = done + deducted.length, total = person.pass_left + bonus;
+    return { left: Math.max(total - used, 0), total, used: Math.min(used, total), svcBonus };
   }
   const DOW = ['일', '월', '화', '수', '목', '금', '토'];
   const dt = d => new Date(String(d).slice(0, 10) + 'T00:00:00Z');
@@ -34,6 +39,6 @@ const WLP_SIGN = (() => {
   }
   /* 주소 # 뒤의 토큰만 받아요 (base64url 20~64자) */
   const tokenFrom = hash => { const t = String(hash || '').replace(/^#/, ''); return /^[A-Za-z0-9_-]{20,64}$/.test(t) ? t : null };
-  return { light, canSign, sigPath, remain, daysUntil, dayLabel, dowLong, timeLabel, tokenFrom };
+  return { light, canSign, canCollect, sigPath, remain, isFree, daysUntil, dayLabel, dowLong, timeLabel, tokenFrom };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = WLP_SIGN;

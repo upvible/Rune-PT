@@ -1,6 +1,14 @@
 // 일정 표시 컴포넌트(주간·월간). 정산 로직을 모르고 "일정 목록"만 받는다. 이후 일정 화면 3종에서 재사용한다.
 import { DAY, KST, WD, pad, hm, mdw, dayStart, esc } from '../lib/core.mjs';
 import { CATN, PAID } from '../lib/classify.mjs';
+import { ic } from './icons.mjs';
+
+// 루틴 입력됨·서명 받음 표시. mk = {rt, sg}, sg 가 null 이면 서명 대상이 아니라서 루틴만 보여요
+const mkHTML = (mk, small) => {
+  if (!mk) return '';
+  const one = (on, icon, name) => '<span class="mk' + (on ? ' on' : '') + '" role="img" aria-label="' + name + (on ? ' 완료' : ' 아직') + '">' + ic(icon, small ? 10 : 18) + '</span>';
+  return '<span class="mks' + (small ? ' sm' : '') + '">' + one(mk.rt, 'clipboard-list', '루틴') + (mk.sg === null ? '' : one(mk.sg, 'pen-line', '서명')) + '</span>';
+};
 
 export const HOURPX = 46;
 export const weekStart = t => dayStart(t) - new Date(t).getUTCDay() * DAY;
@@ -37,9 +45,9 @@ export function weekGridHTML(o) {
     let col = '<div class="wk-c" data-slot="' + new Date(ds).toISOString().slice(0, 10) + '" data-h0="' + h0 + '" style="height:' + (h1 - h0) * HOURPX + 'px">';
     list.forEach(e => {
       const i = lay.get(e.id), top = ((e.start - ds) / 6e4 - h0 * 60) * HOURPX / 60, hgt = Math.max(20, ((Math.min(e.end, ds + DAY) - e.start) / 6e4) * HOURPX / 60 - 2);
-      const cls = 'blk k-' + (e.cat || 'pt') + (e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '') + (sel === e.id ? ' sel' : '') + (e.conf === false ? ' unc' : '') + (i.lanes > 1 ? ' nar' : '');
+      const cls = 'blk k-' + (e.cat || 'pt') + (e.gone ? ' gone' : '') + (e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '') + (sel === e.id ? ' sel' : '') + (e.conf === false ? ' unc' : '') + (i.lanes > 1 ? ' nar' : '');
       col += '<button class="' + cls + '" data-sel="' + esc(e.id) + '" title="' + esc(hm(e.start) + ' ' + (e.title || '') + ' · ' + (CATN[e.cat] || '') + (e.member ? ' · ' + e.member : '')) + '" style="top:' + top + 'px;height:' + hgt + 'px;left:' + (i.lane / i.lanes * 100) + '%;width:calc(' + (100 / i.lanes) + '% - 2px)">'
-        + '<b>' + esc(hm(e.start)) + '</b> ' + esc(e.title || '(제목 없음)') + (e.member && PAID(e.cat) ? '<br><i>' + esc(e.member) + '</i>' : '') + '</button>';
+        + '<b>' + esc(hm(e.start)) + '</b> ' + esc(e.title || '(제목 없음)') + (e.member && PAID(e.cat) ? '<br><i>' + esc(e.member) + '</i>' : '') + mkHTML(e.mk, true) + '</button>';
     });
     grid += col + '</div>';
   }
@@ -53,7 +61,7 @@ export function monthGridHTML(o) {
   for (let d = first; d < last; d += DAY) {
     const dt = new Date(d), inM = d >= rs && d < re, L = SE.filter(e => dayStart(e.start) === d);
     g += '<div class="mcell' + (inM ? '' : ' out') + '" data-day="' + dt.toISOString().slice(0, 10) + '"><b>' + dt.getUTCDate() + '</b>'
-      + L.slice(0, 3).map(e => '<button class="mchip k-' + e.cat + (e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '') + (sel === e.id ? ' sel' : '') + '" data-sel="' + esc(e.id) + '" title="' + esc(e.title) + '">' + esc(hm(e.start) + ' ' + (e.member || e.title || '')) + '</button>').join('')
+      + L.slice(0, 3).map(e => '<button class="mchip k-' + e.cat + (e.gone ? ' gone' : '') + (e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '') + (sel === e.id ? ' sel' : '') + '" data-sel="' + esc(e.id) + '" title="' + esc(e.title) + '">' + esc(hm(e.start) + ' ' + (e.member || e.title || '')) + '</button>').join('')
       + (L.length > 3 ? '<span class="more">+' + (L.length - 3) + '</span>' : '') + '</div>';
   }
   return g + '</div>';
@@ -71,3 +79,21 @@ export function monthDotsHTML(o) {
   return g + '</div>';
 }
 export { mdw };
+
+// 부드러운 하루 보기(타임라인): 위에 그 주 날짜 칩, 아래에 시간순 일정 카드. 일정 누르기는 data-sel 그대로라 기존 수정 창이 열려요.
+// opts: {day:'YYYY-MM-DD', week:[그 주 전체 일정], list:[그날 일정], sel}
+export function dayTimelineHTML(o) {
+  const base = Date.parse(o.day + 'T00:00:00Z'), ws = weekStart(base), todayK = dayStart(Date.now() + KST);
+  let strip = '<div class="tl-strip" role="group" aria-label="날짜">';
+  for (let d = 0; d < 7; d++) {
+    const ds = ws + d * DAY, dt = new Date(ds), has = o.week.some(e => dayStart(e.start) === ds);
+    strip += '<div class="tl-d' + (ds === base ? ' on' : '') + (ds === todayK ? ' today' : '') + '" data-day="' + dt.toISOString().slice(0, 10) + '" role="button" tabindex="0">' + WD[dt.getUTCDay()] + '<b>' + dt.getUTCDate() + '</b><i' + (has ? ' class="has"' : '') + '></i></div>';
+  }
+  strip += '</div>';
+  const L = o.list.slice().sort((a, b) => a.start - b.start);
+  if (!L.length) return strip + '<div class="tl-empty">이 날은 일정이 없어요</div>';
+  return strip + '<div class="tl">' + L.map(e => {
+    const cat = e.cat || 'pt', lab = e.conf === false ? '확인 필요' : (CATN[cat] || ''), st = e.status === 'noshow' ? ' ns' : e.status === 'cancel' ? ' cx' : '', sub = [lab, e.gone ? '구글에 없음' : '', e.member && PAID(cat) && e.member !== e.title ? e.member : ''].filter(Boolean).join(' · ');
+    return '<div class="tl-it"><span class="tl-tm">' + esc(hm(e.start)) + '</span><button type="button" class="tl-bx k-' + cat + st + (e.gone ? ' gone' : '') + (o.sel === e.id ? ' sel' : '') + (e.conf === false ? ' unc' : '') + '" data-sel="' + esc(e.id) + '"><b>' + esc(e.title || '(제목 없음)') + '</b><small>' + esc(hm(e.start) + '–' + hm(e.end) + (sub ? ' · ' + sub : '')) + '</small>' + mkHTML(e.mk, false) + '</button></div>';
+  }).join('') + '</div>';
+}

@@ -1,14 +1,17 @@
 // 스케줄러 화면: 월간·주간·일별 전환, 일정 수정, 룬PT·WLP 가져오기, 다른 선생님의 일일 스케줄(시간 블록만).
 // 저장은 lib/cellstore.mjs(브라우저/서버 어댑터)에 맡긴다. 이 파일은 화면과 이벤트만 다룬다.
 import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
-import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart } from './ui/calendar.mjs';
+import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=41';
 import { KINDS, STATUSES, CAT_CHIPS, catOf, catPatch, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
-import { HOURPX } from './ui/calendar.mjs';
+import { planBatch, undoPlan } from './lib/pend.mjs?v=41';
+import { buildMarks, marksOf } from './lib/signs.mjs?v=41';
+import { decide, livePeople, hasPass, similarOf } from './lib/people-match.mjs?v=41';
+import { HOURPX } from './ui/calendar.mjs?v=41';
 import { HOLD_MS, SNAP_MIN, dropTarget, sameSpot, edgeScroll } from './lib/drag.mjs';
-import { normalizeFeedUrl } from './lib/feed.mjs';
-import { feedApi, runSync } from './lib/feedstore.mjs';
+import { normalizeFeedUrl, guessKind, sigOf } from './lib/feed.mjs';
+import { feedApi, runSync } from './lib/feedstore.mjs?v=41';
 
 const today = () => dayOf(Date.now() + KST);
 const mobile = () => typeof matchMedia === 'function' && matchMedia('(max-width:640px)').matches;
@@ -23,11 +26,11 @@ const label = (mode, day) => {
   const ws = weekStart(dayMs(day)), we = ws + 6 * DAY, a = new Date(ws), b = new Date(we);
   return (a.getUTCMonth() + 1) + '/' + a.getUTCDate() + ' ~ ' + (b.getUTCMonth() + 1) + '/' + b.getUTCDate();
 };
-const view = e => { const b = dayMs(e.day); return { id: e.id, title: e.title || e.member || '(제목 없음)', start: b + e.startMin * 6e4, end: b + e.endMin * 6e4, cat: catOf(e), member: e.member, status: e.status === 'planned' || e.status === 'done' ? 'done' : e.status, conf: true }; };
+const view = e => { const b = dayMs(e.day); return { id: e.id, title: (isPaidKind(e.kind) && e.member) || e.title || '(제목 없음)', start: b + e.startMin * 6e4, end: b + e.endMin * 6e4, cat: catOf(e), member: e.member, status: e.status === 'planned' || e.status === 'done' ? 'done' : e.status, gone: !!(e.note && e.note._gone && e.status === 'planned'), conf: !(e.source === 'ics' && !e.kindSure && isPaidKind(e.kind)) }; };
 
 export function createScheduler(ctx) {
   const { $, getSb, getLink, note, mergeNames, getDB, touch, useForSettle } = ctx;
-  const SC = { open: false, mode: savedMode(), day: today(), events: [], loaded: false, store: null, err: '', sel: null, form: null, imp: null, feed: null, busyOn: false, busy: [], staff: {}, center: false, viewOwner: null, busyDay: null };
+  const SC = { open: false, mode: savedMode(), day: today(), events: [], loaded: false, store: null, err: '', sel: null, form: null, imp: null, feed: null, busyOn: false, busy: [], staff: {}, center: false, viewOwner: null, busyDay: null, people: null, info: null, syncing: false, lastAuto: 0 };
   const readOnly = () => !!SC.viewOwner;
   const own = () => SC.events;
 
@@ -47,6 +50,7 @@ export function createScheduler(ctx) {
     }
     if (!store) { store = cellLocal(window.localStorage); await store.autoSubmit(); SC.events = await store.all(); }
     SC.store = store; SC.loaded = true;
+    loadPeople().then(autoResolve);   // 회원 목록은 따로 불러와요 (화면을 먼저 보여 주려고 기다리지 않아요)
   }
   async function reload() { SC.events = await SC.store.all(); }
 
@@ -65,7 +69,7 @@ export function createScheduler(ctx) {
 
   /* ---------- 그리기 ---------- */
   function calendar() {
-    const base = dayMs(SC.day), V = own().map(view);
+    const base = dayMs(SC.day), V = own().map(e => { const v = view(e); v.mk = marksOf(SC.marks, e); return v; });
     if (SC.mode === 'month') {
       const d = new Date(base), rs = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), re = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
       if (mobile()) {
@@ -75,9 +79,179 @@ export function createScheduler(ctx) {
       }
       return '<div class="scroll" style="padding:1px">' + monthGridHTML({ rs, re, list: V.filter(e => e.start >= rs - 7 * DAY && e.start < re + 7 * DAY), sel: SC.sel }) + '</div>';
     }
-    if (SC.mode === 'day') { const L = V.filter(e => e.start >= base && e.start < base + DAY); return '<div class="scroll">' + weekGridHTML({ wk: base, all: L, list: L, rs: base, re: base + DAY, sel: SC.sel, days: 1 }) + '</div>'; }
+    if (SC.mode === 'day') { const wk = weekStart(base), L = V.filter(e => e.start >= base && e.start < base + DAY); return dayTimelineHTML({ day: SC.day, week: V.filter(e => e.start >= wk && e.start < wk + 7 * DAY), list: L, sel: SC.sel }); }
     const wk = weekStart(base), L = V.filter(e => e.start >= wk && e.start < wk + 7 * DAY);
     return '<div class="scroll">' + weekGridHTML({ wk, all: L, list: L, rs: wk, re: wk + 7 * DAY, sel: SC.sel }) + '</div>';
+  }
+  /* ---------- 회원 확인 (가져온 일정 → 어느 회원인지) ---------- */
+  async function loadPeople() {
+    const s = getSb(); if (!s || SC.peopleBusy) return; SC.peopleBusy = true;
+    try {
+      const [r, l] = await Promise.all([s.sb.from('wlp_people').select('*').eq('owner_id', s.uid), s.sb.from('wlp_lessons').select('person_id,kind,status').eq('staff_id', s.uid).eq('status', '완료').limit(4000)]);
+      if (!r.error) {   // 남은 횟수 = 입력한 잔여 − (그 뒤로 완료한 수업 수). 입력한 숫자만 보면 이미 다 쓴 회원도 수업권이 있는 걸로 보여요
+        const done = {}; ((l && l.data) || []).forEach(x => { if (x.kind !== 'OT') done[x.person_id] = (done[x.person_id] || 0) + 1; });
+        SC.people = (r.data || []).map(p => Object.assign({}, p, { left: p.pass_left == null ? null : Math.max(p.pass_left - Math.max((done[p.id] || 0) - (p.pass_n || 0), 0), 0) }));
+      }
+    } catch (e) { /* 못 읽으면 카드를 띄우지 않아요 (모두 모르는 사람으로 묻지 않게) */ }
+    SC.peopleBusy = false;
+  }
+  const pendRaw = () => {
+    const t = today(), lo = addDays(t, -7), hi = addDays(t, 30);
+    return own().filter(e => e.source === 'ics' && e.status === 'planned' && !e.kindSure && isPaidKind(e.kind) && e.day >= lo && e.day <= hi)
+      .sort((a, b) => a.day.localeCompare(b.day) || a.startMin - b.startMin).map(e => ({ e, d: decide(e.title, SC.people || []) })).filter(x => x.d.state !== 'none');
+  };
+  async function autoResolve() {   // 수업권 있는 회원이 딱 한 명이면 물어보지 않고 연결해요
+    if (readOnly() || !SC.people || !SC.people.length || !SC.store || SC.store.kind === 'local' || SC.resolving) return; SC.resolving = true;
+    try {
+      const ups = pendRaw().filter(x => x.d.state === 'auto').map(x => applyEdit(x.e, { kind: x.e.kind, member: x.d.person.name }));
+      if (ups.length) { await SC.store.upsert(ups); await reload(); draw(); }
+    } catch (e) { /* 다음에 다시 시도 */ }
+    SC.resolving = false;
+  }
+  // ---- 확인이 필요한 일정: 옵션을 고르고 오른쪽 체크박스로 모아서 한 번에 적용 ----
+  const PS = () => SC.ps || (SC.ps = { pick: {}, chk: {}, done: {}, undo: null, q: Promise.resolve(), seq: 0 });
+  const pendVisible = () => pendRaw().filter(x => x.d.state !== 'auto').slice(0, 6);
+  const pendWhen = e => e.day.slice(5).replace('-', '/') + ' ' + hmOf(e.startMin);
+  const pendOpts = d => d.state === 'pick'
+    ? d.picks.map(p => ({ op: 'p:' + p.id, l: p.name, sub: '수업권 있음 · 잔여 ' + (Number(p.left != null ? p.left : p.pass_left) || 0) + '회' }))
+    : d.picks.map(p => ({ op: 'p:' + p.id, l: p.name, sub: '수업권 없음' })).concat([{ op: 'ot', l: 'OT 회원', sub: '' }]);
+  const pendLabel = op => {
+    if (op === 'ot') return 'OT 회원'; if (op === 'no') return '수업 아님';
+    const p = (SC.people || []).find(x => x.id === op.slice(2)); return p ? p.name + ' · ' + (hasPass(p) ? '수업권 있음' : '수업권 없음') : '';
+  };
+  const pendPatch = (e, op) => {
+    if (op === 'ot') return { kind: 'ot', member: decide(e.title, SC.people || []).name };
+    if (op === 'no') return { kind: 'other' };
+    const p = (SC.people || []).find(x => x.id === op.slice(2));
+    return p ? { kind: (p.kind === 'OT' || e.kind === 'ot') ? 'ot' : e.kind === 'sv' ? 'sv' : 'pt', member: p.name } : {};
+  };
+  const pendPicks = () => { const P = PS(); return pendVisible().filter(x => P.pick[x.e.id] && P.chk[x.e.id]).map(x => ({ id: x.e.id, op: P.pick[x.e.id], patch: pendPatch(x.e, P.pick[x.e.id]), ev: x.e })); };
+  function pendHTML() {
+    if (readOnly() || !getSb() || !SC.people || !SC.store || SC.store.kind === 'local') return '';
+    const P = PS(), all0 = pendRaw().filter(x => x.d.state !== 'auto'), L = all0.slice(0, 6), dn = Object.values(P.done);
+    if (!L.length && !dn.length) return '';
+    const all = livePeople(SC.people).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    const opts = cur => '<option value="">회원 직접 고르기</option>' + all.map(p => '<option value="' + esc(p.id) + '"' + (cur === 'p:' + p.id ? ' selected' : '') + '>' + esc(p.name) + (hasPass(p) ? ' (잔여 ' + (Number(p.left != null ? p.left : p.pass_left) || 0) + '회)' : '') + '</option>').join('');
+    const rowH = ({ e, d }) => {
+      const op = P.pick[e.id], on = !!(op && P.chk[e.id]);
+      const q = d.sim ? esc(d.name) + '님은 이 회원인가요? (이름이 조금 달라요)' : d.state === 'pick' || d.picks.length ? esc(d.name) + '님은 누구인가요?' : esc(d.name) + '님은 OT 회원인가요?';
+      const chips = pendOpts(d).concat([{ op: 'no', l: '수업 아님', sub: '' }]).map(o => '<button type="button" class="sm pd-c' + (op === o.op ? ' on' : '') + '" data-sch="pk" data-id="' + esc(e.id) + '" data-op="' + esc(o.op) + '" aria-pressed="' + (op === o.op) + '">' + esc(o.l) + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</button>').join('');
+      return '<div class="pend-i pd' + (on ? ' on' : '') + '"><div class="pd-main"><div><b>' + esc(pendWhen(e)) + '</b> <span class="muted">' + esc(e.title) + '</span></div><div class="pend-q">' + q + '</div>'
+        + '<div class="bar" style="gap:6px">' + chips + '<select class="pend-sel" data-id="' + esc(e.id) + '" aria-label="회원 직접 고르기">' + opts(op) + '</select></div></div>'
+        + '<button type="button" class="pd-ck' + (on ? ' on' : '') + '" data-sch="pck" data-id="' + esc(e.id) + '" aria-pressed="' + on + '" aria-label="' + (op ? (on ? '체크 끄기' : '체크 켜기') : '옵션을 먼저 고르세요') + '"' + (op ? '' : ' disabled') + '>' + ic('check', 20) + '</button></div>';
+    };
+    const rows = L.map(rowH);
+    dn.slice().sort((a, b) => a.idx - b.idx).forEach(x => rows.splice(Math.min(x.idx, rows.length), 0, '<div class="pend-i pd-done">' + ic('check', 18) + '<span><b>' + esc(x.when) + '</b> <span class="muted">' + esc(x.title) + '</span><br><b>' + esc(x.text) + '</b></span></div>'));
+    const picks = L.length ? pendPicks() : [], n = picks.length, extra = picks.some(p => p.op === 'no') ? planBatch(own(), picks, applyEdit).extra : 0;
+    return '<div class="card pend"><div class="bar" style="margin-bottom:8px"><b>' + ic('alert', 14) + '확인이 필요한 일정</b><span class="badge c-warn">' + all0.length + '</span></div>'
+      + rows.join('') + (all0.length > 6 ? '<span class="muted">외 ' + (all0.length - 6) + '개</span>' : '')
+      + (P.undo ? '<div class="pend-undo"><span>' + P.undo.n + '개 정했어요</span><button type="button" class="sm" data-sch="pundo">' + ic('undo', 14) + '되돌리기</button></div>' : '')
+      + (L.length ? '<div class="pend-foot"><span><b>' + n + '개 선택</b>' + (extra ? '<br><small class="pd-warn">수업 아님은 같은 제목 ' + extra + '개를 함께 바꿔요</small>' : '') + '</span><button type="button" class="pri" data-sch="papply"' + (n ? '' : ' disabled') + '>' + n + '개 적용</button></div>' : '') + '</div>';
+  }
+  function pendPick(id, op, keep) {   // 옵션 고르기 (저장은 "적용"을 눌러야 해요). 고른 걸 다시 누르면 해제
+    const P = PS();
+    if (!op || (!keep && P.pick[id] === op)) { delete P.pick[id]; delete P.chk[id]; } else { P.pick[id] = op; P.chk[id] = true; }
+    draw();
+  }
+  function pendTick(id) { const P = PS(); if (!P.pick[id]) return; P.chk[id] = !P.chk[id]; draw(); }
+  async function pendApply() {
+    const P = PS(), vis = pendVisible(), picks = pendPicks(); if (!picks.length) return;
+    const plan = planBatch(own(), picks, applyEdit), batch = ++P.seq, DB = getDB(), ex = DB && DB.cfg ? (DB.cfg.exclude || (DB.cfg.exclude = [])) : null;
+    const hadExclude = plan.exclude.filter(k => ex && ex.includes(k)), u = { batch, ids: picks.map(p => p.id), prev: plan.prev, exclude: plan.exclude, hadExclude, alias: [], n: picks.length };
+    const wm = new Map(plan.writes.map(e => [e.id, e])); SC.events = own().map(e => wm.get(e.id) || e);   // 바로 화면에 반영하고 저장은 뒤에서 순서대로
+    picks.forEach(p => { P.done[p.id] = { id: p.id, batch, idx: vis.findIndex(v => v.e.id === p.id), when: pendWhen(p.ev), title: p.ev.title, text: pendLabel(p.op) }; delete P.pick[p.id]; delete P.chk[p.id]; });
+    if (ex) { plan.exclude.forEach(k => { if (!ex.includes(k)) ex.push(k); }); if (plan.exclude.length) touch('cfg'); }
+    P.undo = u; draw();
+    setTimeout(() => { Object.keys(P.done).forEach(id => { if (P.done[id].batch === batch) delete P.done[id]; }); if (P.undo && P.undo.batch === batch) P.undo = null; draw(); }, 10000);
+    P.q = P.q.then(async () => {
+      try {
+        await SC.store.upsert(plan.writes);
+        const sb0 = getSb();
+        for (const p of picks) {   // 비슷한 이름(문회숙→문희숙)을 골랐으면 다음부터 그 표기도 이 회원으로 알아봐요
+          if (p.op.indexOf('p:') !== 0 || !sb0) continue;
+          const pe = (SC.people || []).find(x => x.id === p.op.slice(2)), gn = nameOf0(p.ev.title);
+          if (pe && gn && gn !== pe.name && similarOf(gn, [pe]).length && !(pe.aliases || []).includes(gn)) {
+            const prevAl = pe.aliases || [], al = prevAl.concat(gn), r0 = await sb0.sb.from('wlp_people').update({ aliases: al, updated_at: new Date().toISOString() }).eq('id', pe.id);
+            if (!r0.error) { pe.aliases = al; u.alias.push({ pid: pe.id, prev: prevAl }); }
+          }
+        }
+        window.dispatchEvent(new CustomEvent('ts-synced'));   // 오늘 수업도 다시 읽어요
+      } catch (er) {   // 저장하지 못하면 원래대로
+        const pm = new Map(plan.prev.map(e => [e.id, e])); SC.events = own().map(e => pm.get(e.id) || e);
+        if (ex) plan.exclude.filter(k => !hadExclude.includes(k)).forEach(k => { const i = ex.indexOf(k); if (i >= 0) ex.splice(i, 1); }); if (plan.exclude.length) touch('cfg');
+        picks.forEach(p => { delete P.done[p.id]; }); if (P.undo && P.undo.batch === batch) P.undo = null;
+        note('저장하지 못해서 원래대로 돌렸어요', 1); draw();
+      }
+    });
+  }
+  async function pendUndo() {
+    const P = PS(), u = P.undo; if (!u) return; P.undo = null;
+    const DB = getDB(), ex = DB && DB.cfg ? (DB.cfg.exclude || (DB.cfg.exclude = [])) : [], up = undoPlan(u, ex);
+    const pm = new Map(up.writes.map(e => [e.id, e])); SC.events = own().map(e => pm.get(e.id) || e);
+    up.dropExclude.forEach(k => { const i = ex.indexOf(k); if (i >= 0) ex.splice(i, 1); }); if (up.dropExclude.length) touch('cfg');
+    u.ids.forEach(id => { delete P.done[id]; }); draw();
+    P.q = P.q.then(async () => {
+      try {
+        await SC.store.upsert(up.writes);
+        const sb0 = getSb();
+        if (sb0) for (const a of u.alias) { const r0 = await sb0.sb.from('wlp_people').update({ aliases: a.prev, updated_at: new Date().toISOString() }).eq('id', a.pid); if (!r0.error) { const pe = (SC.people || []).find(x => x.id === a.pid); if (pe) pe.aliases = a.prev; } }
+        window.dispatchEvent(new CustomEvent('ts-synced')); note('되돌렸어요');
+      } catch (er) { note('되돌리지 못했어요', 1); try { await reload(); } catch (e2) { /* 다음에 다시 읽어요 */ } draw(); }
+    });
+  }
+  async function pendDo(id, op) {
+    const e = own().find(x => x.id === id); if (!e && op.indexOf('g:') !== 0) return;
+    let patch, targets = [e];
+    if (op === 'no') {
+      patch = { kind: 'other' };
+      const k = String(e.title || '').trim().toLowerCase(), DB = getDB();   // 같은 제목은 다음부터 묻지 않아요
+      if (k && DB && DB.cfg) { const ex = DB.cfg.exclude || (DB.cfg.exclude = []); if (!ex.includes(k)) { ex.push(k); touch('cfg'); } }
+      targets = own().filter(x => x.source === 'ics' && x.status === 'planned' && !x.kindSure && String(x.title || '').trim().toLowerCase() === k);
+    } else if (op.indexOf('g:') === 0) {   // 구글에는 있는데 앱에 없는 일정을 직접 넣기
+      const it = (SC.gItems || []).find(x => x.key === op.slice(2)); if (!it) return;
+      const g = guessKind(it.title, syncNo()), ne = newEvent({ day: it.day, startMin: it.startMin, endMin: it.endMin, title: it.title, kind: g.sure ? 'pt' : g.kind, member: nameOf0(it.title) || '', source: 'ics', srcKey: it.key, kindSure: false, note: { _sig: sigOf(it) } });
+      try { await SC.store.upsert([ne]); await reload(); note('넣었어요'); } catch (er) { note('넣지 못했어요: ' + String((er && er.message) || er).slice(0, 50), 1); }
+      draw(); return;
+    } else if (op === 'lesson') { patch = { kind: 'pt', member: nameOf0(e.title) || e.member || '' };
+    } else if (op === 'ot') { patch = { kind: 'ot', member: decide(e.title, SC.people || []).name }; }
+    else if (op.indexOf('p:') === 0) {
+      const p = (SC.people || []).find(x => x.id === op.slice(2)); if (!p) return;
+      patch = { kind: (p.kind === 'OT' || e.kind === 'ot') ? 'ot' : e.kind === 'sv' ? 'sv' : 'pt', member: p.name };
+      const gn = nameOf0(e.title), sb0 = getSb();   // 비슷한 이름(문회숙→문희숙)을 골랐으면 다음부터 그 표기도 이 회원으로 알아봐요
+      if (gn && gn !== p.name && similarOf(gn, [p]).length && !(p.aliases || []).includes(gn) && sb0) {
+        const al = (p.aliases || []).concat(gn), r0 = await sb0.sb.from('wlp_people').update({ aliases: al, updated_at: new Date().toISOString() }).eq('id', p.id);
+        if (!r0.error) p.aliases = al;
+      }
+    } else return;
+    try { await SC.store.upsert(targets.map(x => applyEdit(x, patch))); await reload(); note('정했어요'); } catch (er) { note('저장하지 못했어요', 1); }
+    draw();
+  }
+  const nameOf0 = t => decide(t, []).name;
+  const syncNo = () => { const DB = getDB(); return (DB && DB.cfg && DB.cfg.exclude) || []; };
+  const lastTxt = () => {
+    const t = SC.info && SC.info.last_sync && Date.parse(SC.info.last_sync); if (!t) return '';
+    const d = new Date(t + KST), p2 = n => String(n).padStart(2, '0'), same = d.toISOString().slice(0, 10) === dayOf(Date.now() + KST);
+    return (same ? '' : (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ') + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ' 가져옴';
+  };
+  async function quickSync(force) {   // 구글 캘린더 최신으로 맞추기. 자동은 5분에 한 번만
+    const c = feedCtx(); if (SC.syncing) return;
+    SC.noFeed = !c ? '로그인 정보를 확인하지 못해 구글 캘린더를 가져오지 못했어요' : !SC.store ? '' : SC.store.kind === 'local' ? '이 기기에만 저장되는 상태라 구글 캘린더를 가져오지 않았어요' : readOnly() ? '보기 전용이라 구글 캘린더를 가져오지 않았어요' : '';
+    if (!c || !SC.store || SC.store.kind === 'local' || readOnly()) { window.dispatchEvent(new Event('ts-info')); return; }
+    if (!force && Date.now() - SC.lastAuto < 5 * 60e3) return;
+    SC.lastAuto = Date.now(); SC.syncing = true; if (force) draw();
+    try {
+      const api = feedApi(c.sb, c.token), i0 = await api.get();
+      if (!i0) { SC.info = null; SC.noFeed = '구글 캘린더가 연결되어 있지 않아요. 그래서 구글에 있는 수업이 앱에 들어오지 않아요'; }
+      else {
+        SC.noFeed = '';
+        const r = await runSync(api, SC.store, SC.events, today(), { no: syncNo() });
+        SC.changes = (SC.changes || []).concat(r.changes || []).slice(-60);
+        await reload(); SC.info = await api.get(); SC.gItems = r.items; SC.gMeta = r.meta; SC.syncErr = r.failed ? '일정 ' + r.failed + '개를 저장하지 못했어요: ' + r.err : '';
+        if (r.add + r.update + r.cancel > 0) window.dispatchEvent(new CustomEvent('ts-synced'));
+        if (force) note('가져왔어요 · 새 일정 ' + r.add + ' · 변경 ' + r.update + ' · 취소 ' + r.cancel);
+      }
+    } catch (e) { SC.syncErr = '가져오지 못했어요: ' + String((e && e.message) || e).slice(0, 80); if (force) note(SC.syncErr, 1); }
+    SC.syncing = false; await autoResolve(); draw(); window.dispatchEvent(new Event('ts-info'));
   }
   const opt = (list, cur) => list.map(([v, l]) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>').join('');
   function formHTML() {
@@ -85,7 +259,7 @@ export function createScheduler(ctx) {
     const e = f.ev, ro = readOnly() ? ' disabled' : '', n = e.note || {}, dr = f.draft || {}, cur = catOf(e);
     const chips = '<div class="chips" role="group" aria-label="카테고리">' + CAT_CHIPS.map(([c, l]) => '<button type="button" class="chip k-' + c + (cur === c ? ' on' : '') + '" data-sch="cat" data-c="' + c + '"' + ro + '>' + l + '</button>').join('') + '</div>';
     const sub = f.isNew ? '' : '<span class="sub ' + submitState(e, Date.now()) + '">' + SUB_TXT[submitState(e, Date.now())] + (e.rev > 1 ? ' · 수정 ' + (e.rev - 1) + '회' : '') + '</span>';
-    return '<button type="button" class="scrim" data-sch="close" aria-label="닫기"></button><div class="card sheet" style="background:var(--bg)"><div class="bar" style="margin-bottom:8px"><b>' + (f.isNew ? '새 일정' : esc(e.title || e.member || '일정')) + '</b><span class="sp"></span>' + sub + '</div>' + chips + '<div class="form">'
+    return '<button type="button" class="scrim" data-sch="close" aria-label="닫기"></button><div class="card sheet" style="background:var(--bg)"><div class="bar" style="margin-bottom:8px"><b>' + (f.isNew ? '새 일정' : esc(e.title || e.member || '일정')) + '</b><span class="sp"></span>' + sub + '</div>' + (n._gone && e.status === 'planned' && !f.isNew ? '<div class="gone-bar" role="status"><b>구글 캘린더에 없는 일정</b>' + (readOnly() ? '' : '<button type="button" class="sm" data-sch="gonecx">취소로 바꾸기</button><button type="button" class="sm" data-sch="gonekeep">그대로 두기</button>') + '</div>' : '') + chips + '<div class="form">'
       + '<div class="nb g"><textarea id="sf-memo" rows="2" placeholder="1. 수업 내용"' + ro + '>' + esc(dr.memo !== undefined ? dr.memo : n.memo || '') + '</textarea></div>'
       + '<div class="nb r"><textarea id="sf-task" rows="2" placeholder="2. 과제"' + ro + '>' + esc(dr.task !== undefined ? dr.task : n.task || '') + '</textarea></div>'
       + '<div class="nb y"><textarea id="sf-next" rows="2" placeholder="3. 다음 도전"' + ro + '>' + esc(dr.next !== undefined ? dr.next : n.next || '') + '</textarea></div></div>'
@@ -129,6 +303,7 @@ export function createScheduler(ctx) {
       h += '<div class="bar" style="gap:6px;margin-bottom:8px"><span class="badge c-pt">연결됨 ' + esc(F.info.host) + '</span><span class="muted">' + (F.info.last_sync ? '마지막 ' + esc(String(F.info.last_sync).slice(5, 16).replace('T', ' ')) : '아직 가져오지 않았어요') + '</span></div>'
         + '<div class="bar" style="gap:6px"><button type="button" class="pri" data-sch="feedsync">' + ic('download') + '지금 가져오기</button><button type="button" class="sm" data-sch="feedoff">연결 끊기</button></div>';
     } else {
+      if (F.rune) h += '<div class="bar" style="margin-bottom:8px"><button type="button" class="pri" data-sch="feedrune">' + ic('calendar') + '룬PT에 저장된 주소로 연결</button></div>';
       h += '<label class="v full">캘린더 공유 주소(ICS)<input type="url" id="feed-url" placeholder="https://calendar.google.com/…/basic.ics" autocomplete="off"></label>'
         + '<div class="bar" style="margin-top:8px"><button type="button" class="pri" data-sch="feedon">' + ic('check') + '연결</button></div>';
     }
@@ -139,13 +314,29 @@ export function createScheduler(ctx) {
     const c = feedCtx(); SC.feed = { busy: '확인하는 중' }; draw();
     if (!c) { SC.feed = { err: '전용 링크나 로그인으로 열면 쓸 수 있어요' }; draw(); return; }
     try { SC.feed = { info: await feedApi(c.sb, c.token).get() }; } catch (e) { SC.feed = { err: '확인하지 못했어요 · schema-5 설정이 필요할 수 있어요' }; }
+    if (SC.feed.info === null) SC.feed.rune = !!(await runeUrl(c));
     draw();
+  }
+  async function runeUrl(c) {   // 룬PT 에 저장해 둔 구글 주소 (로그인 상태일 때만, 내 것만 읽어요)
+    if (!c || c.token) return '';
+    try {
+      const u = await c.sb.auth.getUser(), id = u && u.data && u.data.user && u.data.user.id; if (!id) return '';
+      const r = await c.sb.from('app_state').select('data').eq('owner_id', id).eq('key', 'gcal').maybeSingle();
+      const url = r && r.data && r.data.data && r.data.data.v && r.data.data.v.url, v = normalizeFeedUrl(url);
+      return v.ok ? v.url : '';
+    } catch (e) { return ''; }
+  }
+  async function feedRune() {
+    const c = feedCtx(), url = await runeUrl(c);
+    if (!url) { SC.feed = { err: '룬PT에 저장된 주소를 찾지 못했어요' }; draw(); return; }
+    try { await feedApi(c.sb, c.token).set(url); } catch (e) { SC.feed = { err: String((e && e.message) || '연결하지 못했어요') }; draw(); return; }
+    await feedSync('룬PT 주소로 연결했어요 · ');
   }
   async function feedSync(msg) {
     const c = feedCtx(); if (!c) return;
     const info = SC.feed && SC.feed.info; SC.feed = { info, busy: '가져오는 중' }; draw();
     try {
-      const r = await runSync(feedApi(c.sb, c.token), SC.store, SC.events, today());
+      const r = await runSync(feedApi(c.sb, c.token), SC.store, SC.events, today(), { no: syncNo() }); SC.gItems = r.items; SC.gMeta = r.meta; SC.syncErr = r.failed ? '일정 ' + r.failed + '개를 저장하지 못했어요: ' + r.err : '';
       await reload(); const f = feedApi(c.sb, c.token);
       SC.feed = { info: await f.get(), ok: (msg || '') + '새 일정 ' + r.add + ' · 변경 ' + r.update + ' · 취소 ' + r.cancel };
     } catch (e) { SC.feed = { info, err: String((e && e.message) || '가져오지 못했어요') }; }
@@ -184,12 +375,36 @@ export function createScheduler(ctx) {
       + '<div class="dsk">' + (ro ? '' : '<button type="button" class="sm" data-sch="new">' + ic('plus', 14) + '새 일정</button>' + (canImp ? '<button type="button" class="sm" data-sch="imp">' + ic('download', 14) + '가져오기</button>' : '')) + (ro ? '' : '<button type="button" class="sm" data-sch="feed">' + ic('calendar', 14) + '캘린더 연결</button>') + bBusy('sm') + bSettle + '</div>'
       + '<details class="menu mob"><summary aria-label="더 보기">' + ic('more', 18) + '</summary><div class="menu-p">' + (ro || !canImp ? '' : '<button type="button" data-sch="imp">' + ic('download', 14) + '가져오기</button>') + (ro ? '' : '<button type="button" data-sch="feed">' + ic('calendar', 14) + '캘린더 연결</button>') + bBusy('') + bSettle + '</div></details></div>'
       + '<div class="bar" style="gap:6px;margin-bottom:8px"><b>' + sum.label + '</b><span class="badge c-pt">PT 완료 ' + sum.pt + '</span><span class="badge c-ot">OT 완료 ' + sum.ot + '</span>'
+      + (SC.info ? '<button type="button" class="sm" data-sch="refresh"' + (SC.syncing ? ' disabled' : '') + '>' + ic('download', 14) + (SC.syncing ? '가져오는 중' : esc(lastTxt() || '지금 가져오기')) + '</button>' : '')
       + '<span class="muted">' + (SC.store.kind === 'link' ? '내 링크로 연결됨' : SC.store.kind === 'server' ? '공통 셀(서버)' : '이 기기에만 저장') + '</span></div>'
       + (SC.err ? '<div class="msg warn" style="margin-bottom:8px">' + ic('alert') + '<span>' + esc(SC.err) + '</span></div>' : '')
+      + pendHTML()
       + '<div class="wk-wrap"><div>' + calendar() + suggestHTML() + '</div><div class="wk-p">' + importHTML() + feedHTML() + formHTML() + busyHTML() + '</div></div>'
       + (!ro && !SC.form ? '<button type="button" class="fab" data-sch="new" aria-label="새 일정">' + ic('plus', 24) + '</button>' : '');
     box.innerHTML = h;
     box.querySelectorAll('.nb textarea').forEach(t => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; });
+    ensureMarks();
+  }
+
+  // 루틴 입력됨·서명 받음 표시용 기록: 보고 있는 주의 수업 기록(wlp_lessons)과 룬PT 수업 칸(tp:날짜)을 한 번에 읽어요
+  // 읽기에 실패하면 표시를 아예 숨겨요 ("아직"으로 잘못 보이지 않게)
+  function ensureMarks() {
+    if (!SC.open || !SC.loaded || SC.mode === 'month' || SC.marksBusy) return;
+    const s = getSb(); if (!s || !s.sb || !s.uid) return;
+    const from = weekStart(dayMs(SC.day)), key = dayOf(from) + '|' + (SC.viewOwner || '');
+    if (SC.marksFor === key && Date.now() - SC.marksAt < 60000) return;
+    SC.marksBusy = true;
+    const days = Array.from({ length: 7 }, (_, i) => dayOf(from + i * DAY)), owner = SC.viewOwner || s.uid;
+    Promise.all([
+      s.sb.from('wlp_lessons').select('day,start_min,status,kind,slots').eq('staff_id', owner).gte('day', days[0]).lte('day', days[6]),
+      s.sb.from('app_state').select('key,data').eq('owner_id', owner).in('key', days.map(d => 'tp:' + d)),
+      s.sb.from('wlp_class_done').select('class_day,class_start_min').eq('staff_id', owner).eq('status', 'pending').gte('class_day', days[0]).lte('class_day', days[6])   // 서명 보관(회원 연결 전)
+    ]).then(([a, b, c]) => {
+      if (a.error) throw a.error;
+      SC.marks = buildMarks(a.data || [], b.error ? [] : (b.data || []), c && !c.error ? (c.data || []) : []);
+      SC.marksFor = key; SC.marksAt = Date.now();
+    }).catch(() => { SC.marks = null; SC.marksFor = key; SC.marksAt = Date.now(); })
+      .finally(() => { SC.marksBusy = false; if (SC.open) draw(); });
   }
 
   /* ---------- 동작 ---------- */
@@ -269,12 +484,26 @@ export function createScheduler(ctx) {
     else if (a === 'cat') await setCat(d.c);
     else if (a === 'save') await save();
     else if (a === 'del') { const f = SC.form; if (f && window.confirm('이 일정을 지울까요?')) { try { await SC.store.remove(f.ev.id); await reload(); SC.form = null; SC.sel = null; note('지웠어요'); } catch (e) { note('지우지 못했어요', 1); } draw(); } }
+    else if (a === 'gonecx' || a === 'gonekeep') {   // 구글에 없는 일정: 취소로 바꾸거나(기록은 그대로) 그대로 두기
+      const f = SC.form; if (f) {
+        const ev = Object.assign({}, f.ev, { note: Object.assign({}, f.ev.note) }); delete ev.note._gone;
+        if (a === 'gonecx') { ev.status = 'cancel'; ev.note._gc = 1; } else ev.note._keep = 1;
+        try { await SC.store.upsert([ev]); await reload(); SC.form = null; SC.sel = null; note(a === 'gonecx' ? '취소로 바꿨어요' : '그대로 두었어요'); window.dispatchEvent(new CustomEvent('ts-synced')); } catch (e) { note('저장하지 못했어요', 1); }
+        draw();
+      }
+    }
     else if (a === 'close') { SC.form = null; SC.sel = null; draw(); }
     else if (a === 'imp') await startImport();
     else if (a === 'feed') await feedOpen();
     else if (a === 'feedx') { SC.feed = null; draw(); }
     else if (a === 'feedon') await feedOn();
+    else if (a === 'feedrune') await feedRune();
     else if (a === 'feedsync') await feedSync('');
+    else if (a === 'refresh') await quickSync(true);
+    else if (a === 'pk') pendPick(d.id, d.op);
+    else if (a === 'pck') pendTick(d.id);
+    else if (a === 'papply') await pendApply();
+    else if (a === 'pundo') await pendUndo();
     else if (a === 'feedoff') await feedOff();
     else if (a === 'impx') { SC.imp = null; draw(); }
     else if (a === 'impgo') await doImport();
@@ -290,6 +519,7 @@ export function createScheduler(ctx) {
   }
   async function dayClick(el) { const day = el.dataset.day; if (!day) return false; SC.day = day; if (!(SC.mode === 'month' && mobile())) SC.mode = 'day'; SC.form = null; SC.sel = null; draw(); if (SC.busyOn) { await loadBusy(); draw(); } return true; }
   async function change(t) {
+    if (t.classList && t.classList.contains('pend-sel')) { pendPick(t.dataset.id, t.value ? 'p:' + t.value : '', true); return true; }
     if (t.id === 'sch-owner') {
       SC.viewOwner = t.value || null; SC.form = null; SC.sel = null;
       try { SC.events = SC.viewOwner ? await SC.store.listOf(SC.viewOwner) : await SC.store.all(); } catch (e) { note('불러오지 못했어요', 1); }
@@ -358,13 +588,7 @@ export function createScheduler(ctx) {
   const boxD = $('sch'); if (boxD && boxD.addEventListener) attachDrag(boxD);
   // 메모 칸은 쓰는 만큼 늘어난다
   if (boxD && boxD.addEventListener) boxD.addEventListener('input', e => { const t = e.target; if (t && t.matches && t.matches('.nb textarea')) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; } });
-  async function autoFeed() {
-    const c = feedCtx(); if (!c || !SC.store || SC.store.kind === 'local' || SC.autoFed) return; SC.autoFed = true;
-    try {
-      const i = await feedApi(c.sb, c.token).get();
-      if (i && (!i.last_sync || Date.now() - Date.parse(i.last_sync) > 6 * 36e5)) { await runSync(feedApi(c.sb, c.token), SC.store, SC.events, today()); await reload(); draw(); }
-    } catch (e) { /* 조용히 건너뜀: 설정 전이거나 주소 오류 */ }
-  }
+  const autoFeed = () => quickSync(false);
   // 좌우로 밀면 다음·이전 기간(월·주·일)으로 넘어간다
   const box0 = $('sch');
   if (box0 && box0.addEventListener) {
@@ -375,6 +599,7 @@ export function createScheduler(ctx) {
       if (!ok || SC.form || SC.dragging) return; step(dx < 0 ? 1 : -1); SC.sel = null; draw(); if (SC.busyOn) { await loadBusy(); draw(); }
     }, { passive: true });
   }
-  async function openPanel() { SC.open = !SC.open; if (SC.open && !SC.loaded) { draw(); await ensure(); } draw(); if (SC.open) autoFeed(); }
-  return { SC, draw, click, dayClick, slotClick, change, openPanel, ensure, events: own };
+  window.addEventListener('ts-synced', () => { SC.marksAt = 0; });
+  async function openPanel() { SC.marksAt = 0; SC.open = !SC.open; if (SC.open && !SC.loaded) { draw(); await ensure(); } draw(); if (SC.open) autoFeed(); }
+  return { SC, draw, click, dayClick, slotClick, change, openPanel, ensure, events: own, refresh: quickSync, pendDo, lastTxt };
 }

@@ -108,6 +108,7 @@ async function lsOpen(id) {
       slots: Array.from({ length: 6 }, (_, i) => (les && les.slots && les.slots[i]) || null), seq: les ? les.seq : null, cur: null, otAck: !!(les && les.seq && les.seq > 4), prs: {}
     };
     frLoad(o.L, les, person);
+    if (typeof mvLoad === 'function') await mvLoad(o.L, les, person, hist);   // 회원중심 노트(무브먼트 노트)
     hlLoad();
   } catch (e) { toast('수업일지를 열지 못했어요: ' + String((e && e.message) || e).slice(0, 60)); S.ls = { sid: null }; }
   if (S.ls && S.ls.sid === id) S.ls.loading = false;
@@ -136,7 +137,8 @@ function lsPayload() {
   const note = frNote(L);   // 클래식 화면에서 고친 것을 줄에 합친 뒤 보내요
   return { schedule_id: L.sid, person_id: L.person && L.person.id, kind: L.kind, status: L.status, memo: L.memo, hw: L.hw, goal: L.goal, special: L.special, link_src: L.link_src,
     note, stars: L.stars || [], hw_check: L.hw_check || null,
-    slots: WLP_FREE.rowsToSlots(note.rows) };   // (SQL 9b 를 아직 안 돌렸을 때를 위한 예전 방식 — 클래식 칸만)
+    slots: WLP_FREE.rowsToSlots(note.rows),
+    mv: typeof mvPayload === 'function' ? mvPayload(L) : undefined };   // 회원중심 노트 내용 (운동중심 회원은 없음)   // (SQL 9b 를 아직 안 돌렸을 때를 위한 예전 방식 — 클래식 칸만)
 }
 function lsState(st) {
   const o = LS(); o.state = st; const el = document.getElementById('lsState');
@@ -159,6 +161,7 @@ async function lsFlush() {
 async function lsSend(p) {
   const r = await sb.rpc('wlp_lesson_save', { p_lesson: p });
   if (r.error) throw r.error;
+  if (p.mv) { const m = await sb.rpc('wlp_lesson_mv_set', { p_schedule: p.schedule_id, p_episode: (p.mv.ep && p.mv.ep.id) || null, p_mv: p.mv }); if (m.error && !/wlp_lesson_mv_set/.test(m.error.message || '')) throw m.error }   // SQL 21 전에는 조용히 건너뛰어요
   const q = lsQ(); if (JSON.stringify(q[p.schedule_id]) === JSON.stringify(p)) delete q[p.schedule_id]; lsQSet(q);
   const o = LS(), d = r.data || {};
   if (o.L && o.L.sid === p.schedule_id) {
@@ -207,6 +210,7 @@ function vLesson() {
   const hasPrev = (o.hist || []).some(h => WLP_FREE.rowsOf(h).length);
   const free = L.mode === 'free';
   if (!free) frSync(L);
+  if (typeof mvOn === 'function' && mvOn(L)) return `<div class="wrap" style="gap:10px">${head}${band}${ot5}${mvView()}${S.tr && S.tr.win ? winPop(S.tr.win) : ''}</div>`;
   const body = free ? vFreeNote() : L.slots.map((x, i) => vLsSlot(x, i)).join('') + frClassicFree();
   const sheet = (o.pick ? lsPickSheet() : '') + (o.fr ? frSheet() : '');
   return `<div class="wrap" style="gap:10px">${head}${typeof ntLessonHTML === 'function' ? ntLessonHTML() : ''}${frSwitch(L)}${vHighlight()}${band}${ot5}${pain}

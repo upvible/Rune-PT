@@ -7,4 +7,5 @@ ok('잔여 없음은 막대 없음', M.bar(null, 10) === null);
 ok('0회', M.bar(0, 0).pct === 0);
 ok('링크 문구', M.linkText(null) === '' && M.linkText({ active: false }) === '링크 없음' && M.linkText({ active: true }) === '링크 보냄' && M.linkText({ active: true, last_used_at: 'x' }) === '링크 사용 중');
 ok('대상: 정식 PT만', M.eligible({ kind: 'PT', temp: false }) && !M.eligible({ kind: 'PT', temp: true }) && !M.eligible({ kind: 'OT', temp: false }));
+ok('노트 방식 기본값', M.noteMode(null) === 'exercise' && M.noteMode({}) === 'exercise' && M.noteMode({ mv_mode: 'x' }) === 'exercise' && M.noteMode({ mv_mode: 'member' }) === 'member');
 console.log(f ? '실패 ' + f : '모두 통과'); process.exit(f ? 1 : 0);

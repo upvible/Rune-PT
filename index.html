@@ -312,6 +312,8 @@ code{font-size:11px;background:var(--bg);padding:1px 4px;border-radius:4px}
 <div class="nav"><div id="nav"></div></div>
 <script src="freenote.js"></script>
 <script src="nexttopic.js"></script>
+<script src="wlp/sign-core.js"></script>
+<script src="wlp/admin-sign.js"></script>
 <script>
 /* ===== 티어 코어 (rune-tier-core.js) ===== */
 /* 룬PT 티어 코어 — DOM·네트워크 없는 순수 계산 모듈 (확정 규칙: tier-promotion-spec.md)
@@ -1355,6 +1357,13 @@ function promoHTML(ups){
   const R=window.RuneTier;
   return ups.map(q=>{const t=q.p.tier,c=TIERC[t];let eq='';try{const sl=EQ_SLOTS.find(x=>x.src===q.m.id);if(sl)eq=`<div class="pr-eq">🎁 ${esc(eqName(sl,t))} 획득 · 내 정보의 장비 착용창에서 입어 보세요</div>`}catch(e){}
     return `<div class="promo" style="--c:${c}"><div class="pr-fx">${Array.from({length:16},(_,i)=>`<i style="--a:${i*22.5}deg;--d:${(i%4)*.12}s"></i>`).join('')}<span class="pr-ring"></span><span class="pr-ring r2"></span><span class="pr-em">${embImg(t,112)}</span></div><div class="pr-t">승급하셨습니다!</div><div class="pr-n">${esc(q.name)}</div><div class="pr-s"><span class="emw" style="color:${TIERC[q.from!=null?q.from:t-1]}">${embImg(q.from!=null?q.from:t-1,26)}${R.TIERS[q.from!=null?q.from:t-1]}</span> → <b class="emw">${embImg(t,30)}${R.TIERS[t]}</b></div>${eq}${q.gap?`<div class="pr-eq" style="color:#ffb0b0;font-weight:700">${esc(gapMsg(q.gap,q.name))}</div>`:''}</div>`}).join('')+`<button class="btn" style="margin-top:12px" data-act="promook">성적표 보기</button>`}
+/* ---- 승급 퀘스트 도착 모달: 운동 저장으로 조건이 채워지는 즉시 성적표보다 먼저 떠요 ---- */
+let QN=null;
+function questHTML(){
+  const R=window.RuneTier,q=QN&&QN.qs[0];if(!q)return '';const t=q.p.tier+1,c=TIERC[t];
+  const sw='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;margin-right:6px"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/></svg>';
+  return `<div class="promo" style="--c:${c}"><div class="pr-fx">${Array.from({length:16},(_,i)=>`<i style="--a:${i*22.5}deg;--d:${(i%4)*.12}s"></i>`).join('')}<span class="pr-ring"></span><span class="pr-ring r2"></span><span class="pr-em">${embImg(t,112)}</span></div><div class="pr-t">${sw}퀘스트 도착!</div><div class="pr-n">${esc(q.name)}</div><div class="pr-s"><b class="emw">${embImg(t,30)}${R.TIERS[t]} 승급전</b></div><div class="pr-eq">수락 후 ${TRIAL_W}번의 운동 중 ${TRIAL_N}번 통과</div></div><button class="btn" style="margin-top:12px" data-act="qacc" data-k="${q.m.id}">퀘스트 수락</button><button class="btn ghost" style="margin-top:8px" data-act="qlater">나중에</button>`}
+function questNext(){if(QN&&QN.qs.length)QN.qs.shift();if(QN&&QN.qs.length){openM(questHTML());return}const nx=QN?QN.next:'';QN=null;if(nx)openM(nx);else closeM()}
 /* ---- 10분 동안 세트 입력이 없으면 "운동이 종료되었나요?" (앱이 열려 있을 때) ---- */
 function idleCheck(){
   if(S.mode==='admin'||ADM.cur||SCR!=='app'||document.hidden)return;const d=S.drafts&&S.drafts[T];if(!d||!d.slots)return;
@@ -1807,6 +1816,8 @@ function lastRev(){
   return `<div class="pn lrv"><div class="row"><b>지난 수업 · ${dd}${f.no?' · '+f.no+'차시':''}</b><span style="display:flex;gap:6px;align-items:center"><button class="lic" data-act="lrvmemo" data-id="${f.id}" aria-label="메모 보기">📝${mm.length?`<i>${mm.length}</i>`:''}</button><button class="lic" data-act="asheetp" data-id="${f.id}" data-d="${L.d}">성적표</button><button class="lic" data-act="lrvtog" aria-label="접기·펼치기">${open?'▾':'▸'}</button></span></div>
   ${open?`<div class="lst"><div><b>${fmt(tv)}kg</b><span>볼륨</span></div><div><b>${ns}</b><span>세트</span></div><div><b>${sl.length}</b><span>종목</span></div><div><b>${bt==null?'-':R.TIERS[bt]}</b><span>최고 티어</span></div></div><div class="lex">${chips}</div>
   <div class="lrows">${row('hw','과제',f.hw)}${row('go','다음 목표',f.goal)}${row('sp2','특이사항',f.special)}${(()=>{const e=exAvg(f),st=pdState(e.pd,e.se,e.vas);return st?`<div class="r3" style="cursor:default"><em style="background:${st.c}33;color:${st.c}">제안</em><div style="-webkit-line-clamp:unset"><b style="color:${st.c}">${st.n}</b> · ${st.t}<span class="mu"> (난이도 ${e.pd==null?'-':e.pd.toFixed(1)} · 자신감 ${e.se==null?'-':e.se.toFixed(1)}${e.vas!=null?' · 통증 '+e.vas:''})</span></div></div>`:''})()}</div>`:`<div class="mu" style="margin-top:4px">${fmt(tv)}kg · ${ns}세트 · ${sl.length}종목${bt==null?'':' · '+R.TIERS[bt]}${(f.special||'').trim()?' · <b style="color:#e5484d">특이사항 있음</b>':''}</div>`}</div>`}
+const PEN_IC='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg>';
+function signBtn(it){if(!it||!sb||!UID)return '';const st=it.sg==='done'?'서명됨':it.sg==='pending'?'서명 보관됨':'';return `<button class="btn ghost" style="margin-top:8px" data-act="admsign"${st?' disabled':''}>${PEN_IC}${st||'서명받기'}</button>`}
 function viewToday(){
   const d=draft(),tv=d.slots.reduce((a,x)=>a+(x?vol(x.sets,x.id):0),0),pt=d.slots.reduce((a,x)=>a+(x?pvol(x.sets,x.id):0),0);
   const dt=new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
@@ -1814,7 +1825,7 @@ function viewToday(){
   return `<div class="g4"><div class="row"><div><h1 class="h1">${ADM.cur?'수업 룬 페이지':'룬PT'}</h1><div class="mu">${ADM.cur?ADM.cur.time+' · '+(ADM.cur.name||'회원 미지정'):dt+(curNo()>1?' · 오늘 '+curNo()+'번째 운동':'')}</div></div><div class="vb">완료 볼륨 (예정 ${fmt(pt)})<br><b>${fmt(tv)}</b> kg</div></div>
   ${ADM.cur?'':modePanel()}
   ${ADM.cur?'':sessBar()}${fieldBlock(d)}
-  ${ADM.cur?'<button class="btn" data-act="admdone">저장하고 제출</button>':'<button class="btn" data-act="save">오늘 기록 저장</button>'+'<button class="btn ghost" style="margin-top:8px" data-act="report">운동 성적표 보기</button>'}${ADM.cur?'':moreBtn(d)}</div>`;
+  ${ADM.cur?'<button class="btn" data-act="admdone">저장하고 제출</button>'+signBtn(ADM.cur):'<button class="btn" data-act="save">오늘 기록 저장</button>'+'<button class="btn ghost" style="margin-top:8px" data-act="report">운동 성적표 보기</button>'}${ADM.cur?'':moreBtn(d)}</div>`;
 }
 /* ===== 하루 여러 번 운동: 회차 전환·삭제 (앞선 운동을 지우거나 다시 열 수 있어요) ===== */
 let DELB=0,SDC=false;
@@ -4162,6 +4173,7 @@ const A={
   asheetp:d=>{const it=fi(d.id);if(!it)return;if(!trReport(it,d.d))toast('성적표를 만들려면 회원 연결과 완료한 세트가 필요해요')},
   asheet:d=>{const it=fi(d.id);if(!it)return;if(!trReport(it))toast('성적표를 만들려면 회원 연결과 완료한 세트가 필요해요')},
   trnext:()=>{const it=fi(TRN);closeM();if(!it)return;if(sendable(it)){if(S.autoSend&&sb&&UID)A.asend({id:it.id});else openM(sendAsk(it))}},
+  admsign:async()=>{const it=ADM.cur;if(!it||!window.WLP_ASIGN)return;const r=await WLP_ASIGN.open(it,ADM.date);if(r){persist();render()}},
   admdone:()=>{const it=ADM.cur;if(it)it.done=true;const m=it&&memOfIt(it),can=it&&sendable(it);closeEdit();if(!it)return;
     if(trReport(it))return;
     if(can){if(S.autoSend&&sb&&UID){A.asend({id:it.id});return}openM(sendAsk(it))}
@@ -4278,8 +4290,9 @@ const A={
     (S.runs=S.runs||[]).push({id:Date.now(),date:d,km:Math.round(km*100)/100,sec:Math.round(sec),place:pl});persist();openM(runHTML());toast('달리기를 기록했어요')},
   rundel:d=>{S.runs=(S.runs||[]).filter(r=>String(r.id)!==String(d.id));persist();openM(runHTML())},
   qacc:d=>{const m=d.id&&AD().members.find(x=>x.id===d.id),st=m?(m.tiers||{})[d.k]:(S.tiers||{})[d.k];if(!st)return;st.acc={t:st.tier+1,d:T};persist();
-    if(m)openM(memInfo(m.id));else if($('#rpx')){const sl=draft().slots.filter(Boolean);openM(reportHTML(sl))}else render();toast('퀘스트를 수락했어요. 다음 운동부터 승급전이 시작돼요')},
-  promook:()=>{const sl=draft().slots.filter(Boolean);if(sl.length)openM(reportHTML(sl));else closeM()},
+    if(m)openM(memInfo(m.id));else if(QN){toast('퀘스트를 수락했어요. 다음 운동부터 승급전이 시작돼요');questNext();return}else if($('#rpx')){const sl=draft().slots.filter(Boolean);openM(reportHTML(sl))}else render();toast('퀘스트를 수락했어요. 다음 운동부터 승급전이 시작돼요')},
+  promook:()=>{if(QN&&QN.qs.length){openM(questHTML());return}const sl=draft().slots.filter(Boolean);if(sl.length)openM(reportHTML(sl));else closeM()},
+  qlater:()=>{questNext()},
   sealreq:d=>{const st=(S.tiers||{})[d.k];if(!st)return;(st.seals=st.seals||{})[st.tier]={req:Date.now()};persist();render();toast('인장을 요청했어요. 트레이너가 확인하면 티어에 표시돼요')},
   sealgive:d=>{const m=AD().members.find(x=>x.id===d.id),st=m&&m.tiers&&m.tiers[d.k];if(!st)return;(st.seals=st.seals||{})[st.tier]={req:Date.now(),ok:Date.now(),by:'trainer'};persist();openM(memInfo(m.id));toast('트레이너 인장을 부여했어요')},
   tconf:d=>{const st=(S.tiers||{})[d.k];if(!st||!st.pend)return;const R=window.RuneTier,pd=st.pend,ns=R.promote(st,pd.stars,pd.d,d.k==='run5k'?R.RUN_TBL:null);Object.assign(st,ns);st.hist=(st.hist||[]).concat([{t:ns.tier,d:pd.d,trial:1,w:pd.w}]);st.pend=null;persist();render();let up=[];try{up=tierRows().filter(q=>q.m.id===d.k)}catch(e){}if(up.length)openM(promoHTML(up).replace('data-act="promook">성적표 보기','data-act="close">확인'));else toast(R.TIERS[ns.tier]+' 승급 확정!')},
@@ -4368,7 +4381,9 @@ const A={
     draft().endAt=Date.now();pushEnd();putToday(sl);persist();
     let up=[];try{up=tierRows().filter(q=>q.p.tier>(bf[q.m.id]||0)).map(q=>Object.assign(q,{from:bf[q.m.id]||0}))}catch(e){}
     if(!up.length)toast(curNo()>1?`오늘 ${curNo()}번째 운동 기록을 저장했어요`:'오늘 기록을 저장했어요');
-    const nx=up.length?promoHTML(up):reportHTML(sl);
+    let nq=[];try{S.qseen=S.qseen||{};nq=tierRows().filter(q=>q.tr&&q.tr.arr===T&&!q.tr.win&&S.qseen[q.m.id]!==T);nq.forEach(q=>S.qseen[q.m.id]=T);if(nq.length)DB.save(S)}catch(e){}
+    QN=nq.length?{qs:nq,next:reportHTML(sl)}:null;
+    const nx=up.length?promoHTML(up):QN?questHTML():reportHTML(sl);
     if(reviewDone(draft())){RVP=nx;openM(reviewHTML());return}
     openM(nx)},
   rvmg:d=>{S.reviews=S.reviews||{};const r=S.reviews[T]||(S.reviews[T]={g:'',t:''});r.g=r.g===d.g?'':d.g;const sl=draft().slots.filter(Boolean);if(sl.length)putToday(sl);persist();document.querySelectorAll('#md .sb').forEach(b=>b.classList.toggle('on',b.dataset.g===r.g))},

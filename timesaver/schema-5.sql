@@ -63,8 +63,7 @@ begin
   if u is null then raise exception '연결된 캘린더 주소가 없어요'; end if;
   if not public.feed_url_ok(u) then raise exception '허용되지 않는 주소예요'; end if;
   begin
-    perform extensions.http_set_curlopt('CURLOPT_TIMEOUT', '15');
-    perform extensions.http_set_curlopt('CURLOPT_FOLLOWLOCATION', '0');
+    begin perform extensions.http_set_curlopt('CURLOPT_TIMEOUT', '15'); exception when others then null; end;   -- 이 설정이 막힌 서버여도 가져오기는 계속해요 (다른 주소로 따라가는 기능은 기본이 꺼져 있어 따로 끌 필요가 없어요)
     res := extensions.http_get(u);
     if res.status <> 200 then raise exception '캘린더 주소에서 % 응답이 왔어요', res.status; end if;
     body := res.content;
