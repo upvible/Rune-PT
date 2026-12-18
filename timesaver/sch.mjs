@@ -397,10 +397,11 @@ export function createScheduler(ctx) {
     const days = Array.from({ length: 7 }, (_, i) => dayOf(from + i * DAY)), owner = SC.viewOwner || s.uid;
     Promise.all([
       s.sb.from('wlp_lessons').select('day,start_min,status,kind,slots').eq('staff_id', owner).gte('day', days[0]).lte('day', days[6]),
-      s.sb.from('app_state').select('key,data').eq('owner_id', owner).in('key', days.map(d => 'tp:' + d))
-    ]).then(([a, b]) => {
+      s.sb.from('app_state').select('key,data').eq('owner_id', owner).in('key', days.map(d => 'tp:' + d)),
+      s.sb.from('wlp_class_done').select('class_day,class_start_min').eq('staff_id', owner).eq('status', 'pending').gte('class_day', days[0]).lte('class_day', days[6])   // 서명 보관(회원 연결 전)
+    ]).then(([a, b, c]) => {
       if (a.error) throw a.error;
-      SC.marks = buildMarks(a.data || [], b.error ? [] : (b.data || []));
+      SC.marks = buildMarks(a.data || [], b.error ? [] : (b.data || []), c && !c.error ? (c.data || []) : []);
       SC.marksFor = key; SC.marksAt = Date.now();
     }).catch(() => { SC.marks = null; SC.marksFor = key; SC.marksAt = Date.now(); })
       .finally(() => { SC.marksBusy = false; if (SC.open) draw(); });

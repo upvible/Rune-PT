@@ -7,6 +7,8 @@ const WLP_SIGN = (() => {
     if (!sch || sch.kind !== 'PT') return 'yellow';
     return person && !person.temp && !person.merged_into ? 'blue' : 'red';
   }
+  /* 임시 이름 PT 도 서명은 먼저 받아요(보관). 정산 때 정식 회원에 연결해야 횟수가 줄어요 */
+  const canCollect = (sch, person, status) => !!sch && sch.kind === 'PT' && !!person && !person.merged_into && (status || sch.status) !== '완료';
   const canSign = (sch, person, status) => light(sch, person) === 'blue' && (status || sch.status) !== '완료';
   /* 서버 경로와 같아야 해요: YYYY/MM/{schedule_id}.png */
   const sigPath = (day, id) => String(day).slice(0, 4) + '/' + String(day).slice(5, 7) + '/' + id + '.png';
@@ -37,6 +39,6 @@ const WLP_SIGN = (() => {
   }
   /* 주소 # 뒤의 토큰만 받아요 (base64url 20~64자) */
   const tokenFrom = hash => { const t = String(hash || '').replace(/^#/, ''); return /^[A-Za-z0-9_-]{20,64}$/.test(t) ? t : null };
-  return { light, canSign, sigPath, remain, isFree, daysUntil, dayLabel, dowLong, timeLabel, tokenFrom };
+  return { light, canSign, canCollect, sigPath, remain, isFree, daysUntil, dayLabel, dowLong, timeLabel, tokenFrom };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = WLP_SIGN;
