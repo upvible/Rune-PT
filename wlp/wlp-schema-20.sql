@@ -1,3 +1,4 @@
+-- (주의: 1번 note_mode 칸은 이미 있던 칸과 이름이 겹쳐 건너뛰어졌어요. 노트 방식은 24단계의 mv_mode 칸을 써요.)
 -- 워라플 수업정산기 · 20단계: 회원별 노트 방식 (운동중심 / 회원중심) · 에피소드 표 · 수업 기록의 에피소드 연결
 -- 실행: Supabase 의 SQL Editor 에 이 파일을 통째로 붙여 넣고 Run. 몇 번 실행해도 안전해요.
 -- 전제: wlp-schema-9.sql (wlp_people · wlp_lessons · wlp_owns_person · wlp_is_staff · wlp_is_center) 이 이미 실행됨.

@@ -1,10 +1,10 @@
 /* 무브먼트 노트 (회원중심 노트) — 수업일지 본문을 목차 9개 + 팝업으로 바꿔 보여줘요.
-   노트 방식이 '회원중심'(wlp_people.note_mode = 'member')인 회원의 수업일지에서만 켜져요. 운동중심 회원은 아무것도 달라지지 않아요.
+   노트 방식이 '회원중심'(wlp_people.mv_mode = 'member')인 회원의 수업일지에서만 켜져요. 운동중심 회원은 아무것도 달라지지 않아요.
    운동·세트는 기존 클래식 노트(L.slots)에 그대로 저장돼서 룬PT·타임세이버와 공유돼요. 노트 내용(mv)·에피소드는 wlp-schema-20/21.sql 이 맡아요.
    필요: movement-core.js(WLP_MV) · lesson.js(LS, LS_A, lsR, lsSave, lsEsc, lsPick, lsPickSheet, vLsSlot, lsFresh, lsSetsFrom) · freeui.js(frSync, frClassicFree, frRebuild) · index.html(sb, DEMO, toast) */
 const MV_TITLES = ['', '오늘 상태', '지난 에피소드', '에피소드 칼럼 & 네이밍', '오늘목표', '오늘의 운동', '오늘의 대본', '다음주 이어가기', '타임세이버 제출', '다음 수업 직전 리포트'];
 const MV_HEADS = { 1: '시작 · 오늘 방향 설정', 4: '본편 · 오늘의 드라마', 7: '다음화 예고', 9: '다음 수업 직전' };
-const mvOn = L => !!(L && L.person && L.person.note_mode === 'member' && L.mv);
+const mvOn = L => !!(L && L.person && L.person.mv_mode === 'member' && L.mv);
 const mvUI = () => { const o = LS(); return o.mvui || (o.mvui = { sh: null }) };
 const mvE = x => lsEsc(x);
 const mvIc = d => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -13,7 +13,7 @@ const mvSlotOf = (L, it) => (it.slot != null && L.slots[it.slot] && it.exId && L
 
 /* 노트 열기: 회원중심 회원이면 mv 를 만들고 에피소드 목록을 불러와요 */
 async function mvLoad(L, les, person, hist) {
-  if (!person || person.note_mode !== 'member') { L.mv = null; return }
+  if (!person || person.mv_mode !== 'member') { L.mv = null; return }
   const o = LS(), last = (hist || []).find(h => h.mv);
   L.mv = les && les.mv ? JSON.parse(JSON.stringify(les.mv)) : WLP_MV.fresh(last && last.mv);
   if (L.mode === 'free') { L.mode = 'classic'; frRebuild(L) }
