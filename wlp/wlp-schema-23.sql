@@ -71,11 +71,3 @@ begin
 end $$;
 revoke all on function wlp_link_signature(bigint, uuid) from public, anon;
 grant execute on function wlp_link_signature(bigint, uuid) to authenticated;
-
--- ============================================================ 3. 선생님도 내 서명 이미지를 볼 수 있게
--- 지금은 센터 계정만 서명 보관함을 읽어요(wlp_sig_sel). 선생님은 "내가 받은 서명" 파일만 읽도록 정책을 하나 더해요.
--- (보관함은 계속 비공개예요. 앱은 120초짜리 임시 주소로만 열어요. 다른 선생님 서명은 못 읽어요.)
-drop policy if exists wlp_sig_sel_own on storage.objects;
-create policy wlp_sig_sel_own on storage.objects for select to authenticated
-  using (bucket_id = 'signatures' and wlp_is_staff()
-         and exists (select 1 from wlp_class_done d where d.signature_path = storage.objects.name and d.staff_id = auth.uid()));
