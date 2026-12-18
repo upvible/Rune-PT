@@ -1,5 +1,5 @@
 // 캘린더 주소 연결 서버 호출 (schema-5.sql). token 이 있으면 전용 링크로, 없으면 로그인으로 확인한다.
-import { feedEvents, planSync, feedMeta } from './feed.mjs?v=40';
+import { feedEvents, planSync, feedMeta } from './feed.mjs?v=41';
 import { dayOf, addDays } from './cell.mjs';
 
 export function feedApi(sb, token) {

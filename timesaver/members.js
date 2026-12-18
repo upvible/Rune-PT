@@ -120,13 +120,13 @@
     },
     async nm(v) {
       const [id, mode] = v.split('|'), p = M.people.find(x => x.id === id); if (!p) return toast('회원을 찾지 못했어요. 새로고침해 주세요');
-      const old = p.note_mode; if (WLP_MLIST.noteMode(p) === mode) return;
-      p.note_mode = mode; draw(); toast('저장 중…');   // 먼저 화면을 바꾸고, 저장이 안 되면 되돌려요
-      const back = msg => { p.note_mode = old; draw(); toast(msg); };
+      const old = p.mv_mode; if (WLP_MLIST.noteMode(p) === mode) return;
+      p.mv_mode = mode; draw(); toast('저장 중…');   // 먼저 화면을 바꾸고, 저장이 안 되면 되돌려요
+      const back = msg => { p.mv_mode = old; draw(); toast(msg); };
       let r;
-      try { r = await Promise.race([sb.from('wlp_people').update({ note_mode: mode, updated_at: new Date().toISOString() }).eq('id', id).select('id'), new Promise(ok => setTimeout(() => ok({ error: { message: '서버 응답이 없어요' } }), 10000))]); }
+      try { r = await Promise.race([sb.from('wlp_people').update({ mv_mode: mode, updated_at: new Date().toISOString() }).eq('id', id).select('id'), new Promise(ok => setTimeout(() => ok({ error: { message: '서버 응답이 없어요' } }), 10000))]); }
       catch (e) { return back('바꾸지 못했어요: ' + String((e && e.message) || e).slice(0, 50)); }
-      if (r.error) return back(/note_mode/i.test(r.error.message || '') ? '서버 설정(SQL 20단계)을 먼저 실행해 주세요' : '바꾸지 못했어요: ' + String(r.error.message).slice(0, 50));
+      if (r.error) return back(/mv_mode/i.test(r.error.message || '') ? '서버 설정(SQL 24단계를 먼저 실행해 주세요' : '바꾸지 못했어요: ' + String(r.error.message).slice(0, 50));
       if (!r.data || !r.data.length) return back('저장 권한이 없어요 (담당 선생님만 바꿀 수 있어요)');
       toast(p.name + '님 · ' + (mode === 'member' ? '회원중심' : '운동중심') + ' 노트');
     },
