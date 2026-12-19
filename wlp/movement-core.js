@@ -60,11 +60,26 @@ const WLP_MV = (() => {
   function nextChallenge(mv) {       // '다음 수업 도전(종목/목표)' 칸
     return [cut(mv.next && mv.next.name, 30), cut(mv.next && mv.next.goal, 30)].filter(Boolean).join(' / ');
   }
+  /* 다음화 에피소드 제안: 리포트에 적은 글(mv.prop = {text, to:1|2}) → 다음(또는 다다음) 수업의 에피소드 이름 후보 */
+  const wa = w => { const c = String(w).trim().slice(-1).charCodeAt(0); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '과' : '와' };
+  const propText = mv => (mv && mv.prop && mv.prop.text != null ? String(mv.prop.text) : nextChallenge(mv || { next: {} }));
+  function propNames(text) {
+    const parts = String(text || '').split(/[\/,·]/).map(x => cut(x, 18)).filter(Boolean).slice(0, 3), out = [];
+    if (parts.length >= 2) out.push(parts[0] + wa(parts[0]) + ' ' + parts[1]);
+    parts.forEach(x => { if (out.indexOf(x) < 0) out.push(x) });
+    return out.slice(0, 4);
+  }
+  function pickProposal(hist) {       // hist: 이 수업 이전 기록(최신순) [{mv}] → 지금 수업에 적용할 제안 글
+    const a = hist && hist[0] && hist[0].mv && hist[0].mv.prop, b = hist && hist[1] && hist[1].mv && hist[1].mv.prop;
+    if (a && a.text && a.to !== 2) return String(a.text);
+    if (b && b.text && b.to === 2) return String(b.text);
+    return '';
+  }
   function report(mv, ep) {          // 다음 수업 직전 리포트 한 장
     return { title: epLabel(ep || mv.ep), scenes: mv.chal.filter(c => c.name).map(c => c.name + ' · ' + c.lv + (c.res ? ' · ' + resLabel(c.res) : '')),
       reaction: [mv.cond ? '컨디션 ' + condLabel(mv.cond) : '', mv.acc ? '납득 ' + mv.acc : '', mv.sat ? '만족 ' + mv.sat + '/5' : ''].filter(Boolean),
-      hw: homework(mv), next: nextChallenge(mv) };
+      hw: homework(mv), next: nextChallenge(mv), prop: propText(mv) };
   }
-  return { LV, COND, RES, ACC, ROLE, MAX_EP, MAX_CH, MAX_ITEMS, epLabel, visibleEps, suggest, defRoles, newChal, fresh, included, activeItems, homework, script, challengeResult, special, nextChallenge, report, condLabel, resLabel };
+  return { LV, COND, RES, ACC, ROLE, MAX_EP, MAX_CH, MAX_ITEMS, epLabel, visibleEps, suggest, defRoles, newChal, fresh, included, activeItems, homework, script, challengeResult, special, nextChallenge, report, propText, propNames, pickProposal, condLabel, resLabel };
 })();
 if (typeof module !== 'undefined') module.exports = WLP_MV;

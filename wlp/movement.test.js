@@ -16,5 +16,7 @@ mv.chal[1].lv = '빼기'; ok('빼기는 운동 없음', M.activeItems(mv).map(x 
 mv.chal[0].res = 'part'; mv.cond = 'bad'; mv.condMemo = '왼발목 뻐근'; mv.acc = '반쯤'; mv.sat = 4; mv.next = { name: '스쿼트', goal: '7kg×12' };
 ok('제출 칸 글', M.challengeResult(mv) === '스쿼트 부분' && M.special(mv) === '컨디션 안 좋음 · 왼발목 뻐근 · 납득 반쯤 · 만족 4/5' && M.nextChallenge(mv) === '스쿼트 / 7kg×12');
 mv.hw = ['직접 쓴 과제', '', 'b']; ok('직접 고친 과제 우선', M.homework(mv).join('|') === '직접 쓴 과제|b');
+ok('제안 이름 후보', JSON.stringify(M.propNames('오버헤드프레스 / 윈드밀 정복 / 정자세 만들기')) === JSON.stringify(['오버헤드프레스와 윈드밀 정복', '오버헤드프레스', '윈드밀 정복', '정자세 만들기']) && M.propNames('').length === 0);
+ok('제안 받아쓰기', M.pickProposal([{ mv: { prop: { text: 'A / B', to: 1 } } }]) === 'A / B' && M.pickProposal([{ mv: {} }, { mv: { prop: { text: 'C', to: 2 } } }]) === 'C' && M.pickProposal([{ mv: { prop: { text: 'D', to: 2 } } }]) === '' && M.pickProposal([]) === '');
 ok('리포트', M.report(mv, { no: 13, name: '스쿼트와 발목' }).title === 'ep13. 스쿼트와 발목' && M.report(mv).hw.length === 2);
 console.log(f ? '실패 ' + f : '모두 통과'); process.exit(f ? 1 : 0);

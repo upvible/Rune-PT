@@ -11,7 +11,7 @@
   const svg = k => '<svg class="cpi" viewBox="0 0 24 24">' + IC[k] + '</svg>';
   const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   const W = 600, H = 300;
-  let host = null, draft = {};
+  let host = null;
 
   function close() { if (host) { host.remove(); host = null } document.body.classList.add('hm-lock') }
   function mount(html) {
@@ -19,39 +19,31 @@
     host.innerHTML = html;
   }
 
-  function open(id) {
+  const cut = (t, n) => String(t == null ? '' : t).trim().slice(0, n);
+  /* 서명 칸은 화면에 따로 안 보여 줘요: 무브먼트 노트(회원중심)와 루틴 창의 운동별 메모(과제 부여·도전 결과·특이사항)를 모아서 같이 저장해요 */
+  function collect(p, mv) {
+    const hw = [], res = [], spe = [], nx = [];
+    if (p.mv_mode === 'member' && mv && Array.isArray(mv.chal) && typeof WLP_MV !== 'undefined') {
+      WLP_MV.homework(mv).forEach(h => hw.push(h)); const r = WLP_MV.challengeResult(mv), s = WLP_MV.special(mv), n = WLP_MV.nextChallenge(mv);
+      if (r) res.push(r); if (s) spe.push(s); if (n) nx.push(n);
+    }
+    Object.keys((mv && mv.memo) || {}).forEach(k => {
+      const m = mv.memo[k] || {}, n = m.n ? m.n + ' · ' : '';
+      if (m.hw) hw.push(cut(n + m.hw, 60)); if (m.res) res.push(cut(n + m.res, 200)); if (m.sp) spe.push(cut(n + m.sp, 200)); if (m.next) nx.push(cut(m.next, 60));
+    });
+    return { hw: hw.slice(0, 3), extra: { p_result: cut(res.join(' · '), 200) || null, p_special: cut(spe.join(' · '), 200) || null, p_next: cut(nx.join(' / '), 120) || null } };
+  }
+
+  async function open(id) {
     const o = TD(), it = o.items.find(x => String(x.id) === String(id)); if (!it) return;
     const p = tdPerson(it, o.people, o.les);
     if (!p) return toast('회원 카드를 먼저 연결해 주세요');
     if (it.status === '완료') return toast('이미 완료된 수업이에요');
     if (!WLP_SIGN.canSign(it, p) && !WLP_SIGN.canCollect(it, p)) return toast(it.kind !== 'PT' ? 'OT·서비스 수업은 서명 없이 기록만 해요' : '이미 완료된 수업이에요');
-    draft = {};
-    const mv = p.mv_mode === 'member' && o.les && o.les[it.id] && o.les[it.id].mv;   // 회원중심 노트가 있으면 서명 칸을 노트 내용으로 채워요
-    if (mv && typeof WLP_MV !== 'undefined') { const h = WLP_MV.homework(mv); draft = { hw1: h[0] || '', hw2: h[1] || '', hw3: h[2] || '', res: WLP_MV.challengeResult(mv), spe: WLP_MV.special(mv), nx: (mv.next && mv.next.name) || '', ng: (mv.next && mv.next.goal) || '' } }
-    hwStep(it, p);
-  }
-
-  function hwStep(it, p) {
-    const v = k => esc(draft[k] || '');
-    mount(`<div class="cp-in"><h2>${esc(p.name)} · ${hm(it.start_min)}</h2>
-      <p class="cp-s">오늘 과제</p>
-      ${[1, 2, 3].map(i => `<input class="cp-hw" type="text" maxlength="60" placeholder="과제 ${i}" aria-label="과제 ${i}" value="${v('hw' + i)}">`).join('')}
-      <p class="cp-s">도전 결과</p>
-      <input class="cp-hw" id="cp-res" type="text" maxlength="200" aria-label="도전 결과" value="${v('res')}">
-      <p class="cp-s">특이사항</p>
-      <input class="cp-hw" id="cp-spe" type="text" maxlength="200" aria-label="특이사항" value="${v('spe')}">
-      <p class="cp-s">다음 수업 도전</p>
-      <input class="cp-hw" id="cp-nx" type="text" maxlength="60" placeholder="종목" aria-label="다음 수업 도전 종목" value="${v('nx')}">
-      <input class="cp-hw" id="cp-ng" type="text" maxlength="120" placeholder="목표" aria-label="다음 수업 도전 목표" value="${v('ng')}">
-      <div class="cp-acts"><button type="button" class="cp-b" data-k="no">닫기</button><button type="button" class="cp-b pri" data-k="next">서명하기</button></div></div>`);
-    host.querySelector('[data-k=no]').onclick = () => { draft = {}; close() };
-    host.querySelector('[data-k=next]').onclick = () => {
-      const ins = [...host.querySelectorAll('.cp-hw')].slice(0, 3).map(i => i.value);
-      draft = { hw1: ins[0], hw2: ins[1], hw3: ins[2], res: host.querySelector('#cp-res').value, spe: host.querySelector('#cp-spe').value, nx: host.querySelector('#cp-nx').value, ng: host.querySelector('#cp-ng').value };
-      const hw = ins.map(x => x.trim()).filter(Boolean);
-      const extra = { p_result: draft.res.trim() || null, p_special: draft.spe.trim() || null, p_next: WLP_TODAY.tdJoin(draft.nx, draft.ng) || null };
-      padStep(it, p, hw, extra);
-    };
+    let mv = o.les && o.les[it.id] && o.les[it.id].mv;
+    try { const r = await sb.from('wlp_lessons').select('mv').eq('schedule_id', it.id).maybeSingle(); if (r.data) mv = r.data.mv } catch (e) { /* 못 읽으면 불러 둔 내용으로 해요 */ }
+    const c = collect(p, mv);
+    padStep(it, p, c.hw, c.extra);
   }
 
   function padStep(it, p, hw, extra) {
@@ -59,7 +51,7 @@
       <div class="cp-cv"><canvas id="cp-cv" aria-label="서명 칸"></canvas><div class="cp-hint" id="cp-hint">여기에 서명해 주세요</div></div>
       <div class="cp-acts"><button type="button" class="cp-b" data-k="clr">${svg('eraser')}지우기</button><button type="button" class="cp-b" data-k="und">${svg('undo')}한 획 취소</button>
       <button type="button" class="cp-b pri" data-k="ok" disabled>${svg('check')}완료</button></div>
-      <button type="button" class="cp-b cp-back" data-k="back">뒤로</button></div>`);
+      <button type="button" class="cp-b cp-back" data-k="back">닫기</button></div>`);
     const cv = host.querySelector('#cp-cv'), ctx = cv.getContext('2d'), ok = host.querySelector('[data-k=ok]');
     let strokes = [], stroke = null, t0 = 0;
     const draw = (c, list, s, lw) => {
@@ -91,7 +83,7 @@
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     host.querySelector('[data-k=clr]').onclick = () => { strokes = []; stroke = null; t0 = 0; redraw() };
     host.querySelector('[data-k=und]').onclick = () => { strokes.pop(); if (!strokes.length) t0 = 0; redraw() };
-    host.querySelector('[data-k=back]').onclick = () => hwStep(it, p);
+    host.querySelector('[data-k=back]').onclick = () => close();
     requestAnimationFrame(fit);
     ok.onclick = () => {
       if (!strokes.length) return toast('먼저 서명해 주세요');
@@ -118,7 +110,7 @@
       r = await sb.rpc('wlp_complete_class', base); skipped = true;
     }
     if (r.error && r.error.code !== 'P0409') throw r.error;
-    close(); draft = {};
+    close();
     if (!pending) it.status = '완료';
     const left = r.data && r.data.remain && r.data.remain.left;
     toast(r.error ? '이미 서명을 받은 수업이에요' : pending ? '서명을 보관했어요 · 정산 때 회원에 연결해요' : skipped ? '완료했어요 · 도전 결과·특이사항은 저장하지 못했어요 (SQL 19단계 필요)' : '수업을 완료했어요' + (left != null ? ' · 잔여 ' + left + '회' : ''));

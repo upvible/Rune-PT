@@ -96,7 +96,7 @@ function mvSheetBody(n, L) {
   if (n === 9) {
     const r = W.report(mv, mv.ep);
     return `<div class="card" style="gap:6px"><b style="font-size:17px">${mvE(r.title)}</b>${r.scenes.map(s => `<span>${mvE(s)}</span>`).join('')}<span class="sub">${mvE(r.reaction.join(' · '))}</span></div>`
-      + `<div class="card" style="gap:4px"><b>이번 주 과제</b>${r.hw.map(h => `<span>${mvE(h)}</span>`).join('') || '<span class="sub">없음</span>'}<b style="margin-top:6px">다음 회 예고</b><span>${mvE(r.next) || '미정'}</span></div>`;
+      + `<div class="card" style="gap:4px"><b>이번 주 과제</b>${r.hw.map(h => `<span>${mvE(h)}</span>`).join('') || '<span class="sub">없음</span>'}<b style="margin-top:6px">다음화 에피소드 제안</b><span>${mvE(r.prop) || "미정"}</span></div>`;
   }
   return '';
 }

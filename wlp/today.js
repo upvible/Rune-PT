@@ -66,12 +66,15 @@ function vToday() {
     const pend = (o.pend || []).some(x => String(x.schedule_id) === String(it.id));
     const chip = pend ? `<span class="tdchip" style="background:#FEF3C7;color:#92600A">${TD_IC.pen}서명 보관</span>` : it.status === '노쇼' ? '<span class="tdchip" style="background:#b4441c;color:#fff">노쇼</span>' : it.status === '취소' ? '<span class="tdchip" style="background:#b4441c;color:#fff">취소</span>' : done ? `<span class="tdchip" style="background:#1F6F5C;color:#fff">${TD_IC.check}완료</span>` : (window.__tsGone && window.__tsGone(it) ? '<span class="tdchip" style="background:#6b7280;color:#fff">구글에 없음</span>' : '');
     const more = done ? '' : `<button class="tdb" data-a="tdMore" data-v="${it.id}" aria-label="더 보기">${TD_IC.more}</button>`;
-    const mvBtns = () => { const m = o.les && o.les[it.id] && o.les[it.id].mv, noted = !!(m && Array.isArray(m.chal) && m.chal.some(c => c.res)); return `<button class="tdb ${noted || done ? 'bl' : 'ye'}" data-a="tdMv" data-v="${it.id}">${TD_IC.list}${noted || done ? '노트 보기' : '무브먼트 노트'}</button>` + (noted && isPT && it.status === '예정' && String(it.day).slice(0, 10) <= schToday() ? `<button class="tdb gr" data-a="tdDone" data-v="${it.id}">${TD_IC.check}서명받기</button>` : '') + more };
+    const mvBtns = () => { const m = o.les && o.les[it.id] && o.les[it.id].mv, noted = !!(m && Array.isArray(m.chal) && m.chal.some(c => c.res)); return `<button class="tdb ${noted || done ? 'bl' : 'ye'}" data-a="tdMv" data-v="${it.id}">${TD_IC.list}${noted || done ? '노트 보기' : '무브먼트 노트'}</button>` + more };
+    const canSign = !!p && isPT && it.status === '예정' && String(it.day).slice(0, 10) <= schToday() && !pend;   // 서명받기 = 수업 완료 (서명을 받으면 그 수업이 완료돼요)
+    const signBtn = canSign ? `<button class="tdb gr" data-a="tdDone" data-v="${it.id}">${TD_IC.pen}${window.WLP_COMPLETE ? '서명받기' : '수업 완료'}</button>` : '';
+    const mvOn = !!(p && p.mv_mode === 'member'), mvSw = p && isPT && it.status === '예정' ? `<span class="tdmv"><span class="sub">무브먼트</span><button type="button" class="tdsw${mvOn ? ' on' : ''}" role="switch" aria-checked="${mvOn}" aria-label="${tdEsc(it.member_name || '')} 무브먼트 노트" data-a="tdMvMode" data-v="${it.id}"><i></i></button></span>` : '';
     const btns = p && p.mv_mode === 'member' && isPT ? mvBtns() : (!p ? `<button class="tdb ye" data-a="tdLink" data-v="${it.id}">${TD_IC.link}회원 연결</button>` :
       `<button class="tdb ye" data-a="tdPop" data-v="hw:${it.id}">${TD_IC.hist}지난과제</button>` +
-      (isPT && it.status === '예정' ? `<button class="tdb bl" data-a="tdPop" data-v="ch:${it.id}">${TD_IC.target}오늘 도전</button>` + (String(it.day).slice(0, 10) <= schToday() && !pend ? `<button class="tdb gr" data-a="tdDone" data-v="${it.id}">${TD_IC.check}수업 완료</button>` : '') : '')) + (p && window.WLP_ROUTINE && it.status !== '노쇼' && it.status !== '취소' ? `<button class="tdb ye" data-a="tdRt" data-v="${it.id}">${TD_IC.list}루틴</button>` : '') + more;
-    return `<div class="card" style="gap:10px${done ? ';opacity:.75' : ''}"><div class="row" style="justify-content:space-between;gap:8px"><span><b style="font-size:17px">${tdHm(it.start_min)}</b> <b style="font-size:17px">${tdEsc(it.member_name || '')}</b></span>${chip}</div>
-      <div class="sub">${kind}${p && p.temp ? ' · 임시 이름' : ''}${left}</div>${(() => { const mm = window.__tsMemo && window.__tsMemo(it); return mm ? `<div class="sub" style="color:var(--ink,inherit)">${tdEsc(mm)}</div>` : ''; })()}<div class="row" style="gap:8px;flex-wrap:wrap">${btns}</div></div>`;
+      (isPT && it.status === '예정' ? `<button class="tdb bl" data-a="tdPop" data-v="ch:${it.id}">${TD_IC.target}오늘 도전</button>` : '')) + (p && window.WLP_ROUTINE && it.status !== '노쇼' && it.status !== '취소' ? `<button class="tdb ye" data-a="tdRt" data-v="${it.id}">${TD_IC.list}루틴</button>` : '') + more;
+    return `<div class="card" style="gap:10px${done ? ';opacity:.75' : ''}"><div class="row" style="justify-content:space-between;gap:8px"><span><b style="font-size:17px">${tdHm(it.start_min)}</b> <b style="font-size:17px">${tdEsc(it.member_name || '')}</b></span>${chip || mvSw}</div>
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span class="sub">${kind}${p && p.temp ? ' · 임시 이름' : ''}${left}</span>${signBtn}</div>${(() => { const mm = window.__tsMemo && window.__tsMemo(it); return mm ? `<div class="sub" style="color:var(--ink,inherit)">${tdEsc(mm)}</div>` : ''; })()}<div class="row" style="gap:8px;flex-wrap:wrap">${btns}</div></div>`;
   }).join('');
   const pendCard = (o.pend || []).length ? `<div class="card" style="gap:6px"><b>서명 매칭 대기 ${o.pend.length}건</b>${o.pend.map(x => { const nm = (o.people.find(q => q.id === x.person_id) || {}).name || ''; return `<div class="row" style="justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid rgba(127,127,127,.2)"><span>${tdEsc(String(x.class_day).slice(5, 10).replace('-', '/'))} ${tdHm(x.class_start_min)} <b>${tdEsc(nm)}</b></span><button class="tdb bl" data-a="tdPLink" data-v="${x.schedule_id}">${TD_IC.link}연결</button></div>` }).join('')}</div>` : '';
   return `${TD_CSS}<div class="wrap" style="padding-bottom:90px">${o.err ? `<div class="card"><p class="sub">${tdEsc(o.err)}</p></div>` : ''}${pendCard}${cards || '<div class="card"><p class="sub">오늘 수업이 없어요</p></div>'}</div>${tdSheet()}`;
@@ -125,7 +128,7 @@ function tdLadder(l) {
   const xs = (l.slots || []).filter(x => x && x.id).map(x => ((typeof WLP_EX !== 'undefined' && WLP_EX[x.id]) ? WLP_EX[x.id].name : x.name) || '');
   return xs.length ? xs.map((n, i) => `<div class="tdl"><i>${i + 1}</i><span>${tdEsc(n)}</span></div>`).join('') : '<span class="sub">담은 운동이 없어요</span>';
 }
-const TD_CSS = `<style>.tdi{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:4px}
+const TD_CSS = `<style>.tdmv{display:inline-flex;align-items:center;gap:8px}.tdsw{position:relative;width:51px;height:31px;border-radius:99px;border:0;background:rgba(127,127,127,.45);flex:none;cursor:pointer;transition:background .15s}.tdsw i{position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:left .15s}.tdsw.on{background:#34c759}.tdsw.on i{left:22px}.tdi{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:4px}
 .tdb{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid transparent;font-weight:700;font-size:14px;cursor:pointer}.tdb.ye{background:#FEF3C7;color:#92600A;border-color:#F3D98B}.tdb.bl{background:#DBEAFE;color:#1D4ED8;border-color:#B9D2F8}.tdb.gr{background:#1F6F5C;color:#fff}
 .tdchip{display:inline-flex;align-items:center;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700}
 .tdq.on{background:#1F6F5C;color:#fff;border-color:#1F6F5C}.tdov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60}.tdsh{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--bg,#fff);color:inherit;z-index:61;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25)}
@@ -229,6 +232,15 @@ const TD_A = {
     }
     o.les[p.it.id] = Object.assign(o.les[p.it.id] || { schedule_id: p.it.id, person_id: p.person.id }, { goal: text });
     o.pop = null; toast('오늘 도전을 저장했어요'); render();
+  },
+  tdMvMode: async (b, v) => {   // 오늘 수업 카드의 스위치: 이 회원의 노트 방식(mv_mode)을 바로 바꿔요 (회원 카드의 체크박스와 같은 값)
+    const o = TD(), it = o.items.find(x => String(x.id) === String(v)); if (!it) return;
+    const p = tdPerson(it, o.people, o.les); if (!p) return toast('회원 카드를 먼저 연결해 주세요');
+    const to = p.mv_mode === 'member' ? 'exercise' : 'member', m = o.les && o.les[it.id] && o.les[it.id].mv;
+    if (to === 'exercise' && m && Array.isArray(m.chal) && m.chal.some(c => c.name && c.res) && !window.confirm('이 수업에 적은 무브먼트 노트가 있어요. 운동중심으로 바꿀까요? (적은 내용은 그대로 남아요)')) return;
+    const old = p.mv_mode; p.mv_mode = to; render();
+    const r = await sb.from('wlp_people').update({ mv_mode: to, updated_at: new Date().toISOString() }).eq('id', p.id).select('id');
+    if (r.error || !r.data || !r.data.length) { p.mv_mode = old; render(); toast(r.error ? '바꾸지 못했어요: ' + String(r.error.message).slice(0, 40) : '저장 권한이 없어요 (담당 선생님만 바꿀 수 있어요)') }
   },
   tdMv: async (b, v) => {   // 무브먼트 노트: 타임세이버는 home.mjs 가 전용 창(WLP_MVTS)을 연결해요. 그 밖의 화면은 수업일지(회원중심 화면)를 열어요
     const it = TD().items.find(x => String(x.id) === String(v)); if (!it) return;
