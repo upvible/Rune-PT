@@ -1,17 +1,17 @@
 // 스케줄러 화면: 월간·주간·일별 전환, 일정 수정, 룬PT·WLP 가져오기, 다른 선생님의 일일 스케줄(시간 블록만).
 // 저장은 lib/cellstore.mjs(브라우저/서버 어댑터)에 맡긴다. 이 파일은 화면과 이벤트만 다룬다.
 import { DAY, KST, WD, esc, hm } from './lib/core.mjs';
-import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=41';
+import { weekGridHTML, monthGridHTML, monthDotsHTML, weekStart, dayTimelineHTML } from './ui/calendar.mjs?v=42';
 import { KINDS, STATUSES, CAT_CHIPS, catOf, catPatch, hmOf, parseHM, dayMs, dayOf, addDays, fromRune, fromWlp, mergeEvents, onlyNew, nameSuggestions, applyEdit, newEvent, submitState, isPaidKind } from './lib/cell.mjs';
 import { cellLocal, cellServer, cellLink, readRune, readWlp } from './lib/cellstore.mjs';
 import { ic } from './ui/icons.mjs';
-import { planBatch, undoPlan } from './lib/pend.mjs?v=41';
-import { buildMarks, marksOf } from './lib/signs.mjs?v=41';
-import { decide, livePeople, hasPass, similarOf } from './lib/people-match.mjs?v=41';
-import { HOURPX } from './ui/calendar.mjs?v=41';
+import { planBatch, undoPlan } from './lib/pend.mjs?v=42';
+import { buildMarks, marksOf } from './lib/signs.mjs?v=42';
+import { decide, livePeople, hasPass, similarOf } from './lib/people-match.mjs?v=42';
+import { HOURPX } from './ui/calendar.mjs?v=42';
 import { HOLD_MS, SNAP_MIN, dropTarget, sameSpot, edgeScroll } from './lib/drag.mjs';
 import { normalizeFeedUrl, guessKind, sigOf } from './lib/feed.mjs';
-import { feedApi, runSync } from './lib/feedstore.mjs?v=41';
+import { feedApi, runSync } from './lib/feedstore.mjs?v=42';
 
 const today = () => dayOf(Date.now() + KST);
 const mobile = () => typeof matchMedia === 'function' && matchMedia('(max-width:640px)').matches;
@@ -263,7 +263,7 @@ export function createScheduler(ctx) {
       + '<div class="nb g"><textarea id="sf-memo" rows="2" placeholder="1. 수업 내용"' + ro + '>' + esc(dr.memo !== undefined ? dr.memo : n.memo || '') + '</textarea></div>'
       + '<div class="nb r"><textarea id="sf-task" rows="2" placeholder="2. 과제"' + ro + '>' + esc(dr.task !== undefined ? dr.task : n.task || '') + '</textarea></div>'
       + '<div class="nb y"><textarea id="sf-next" rows="2" placeholder="3. 다음 도전"' + ro + '>' + esc(dr.next !== undefined ? dr.next : n.next || '') + '</textarea></div></div>'
-      + '<details class="info"' + (f.isNew ? ' open' : '') + '><summary>일정 정보 · ' + esc(e.day.slice(5).replace('-', '/') + ' ' + hmOf(e.startMin) + '–' + hmOf(e.endMin === 1440 ? 1439 : e.endMin) + ' ' + kindName(e.kind)) + '</summary><div class="form" style="margin-top:8px">'
+      + rtHTML(f) + '<details class="info"' + (f.isNew ? ' open' : '') + '><summary>일정 정보 · ' + esc(e.day.slice(5).replace('-', '/') + ' ' + hmOf(e.startMin) + '–' + hmOf(e.endMin === 1440 ? 1439 : e.endMin) + ' ' + kindName(e.kind)) + '</summary><div class="form" style="margin-top:8px">'
       + '<label class="v">날짜<input type="date" id="sf-day" value="' + esc(e.day) + '"' + ro + '></label>'
       + '<label class="v">종류<select id="sf-kind"' + ro + '>' + opt(KINDS, e.kind) + '</select></label>'
       + '<label class="v">시작<input type="time" id="sf-start" value="' + hmOf(e.startMin) + '"' + ro + '></label>'
@@ -412,7 +412,30 @@ export function createScheduler(ctx) {
     const d = new Date(dayMs(SC.day));
     if (SC.mode === 'month') { d.setUTCMonth(d.getUTCMonth() + n, 1); SC.day = dayOf(d.getTime()); } else SC.day = addDays(SC.day, n * (SC.mode === 'week' ? 7 : 1));
   };
-  const openForm = (ev, isNew) => { SC.form = { ev: JSON.parse(JSON.stringify(ev)), isNew: !!isNew }; SC.sel = isNew ? null : ev.id; };
+  const openForm = (ev, isNew) => { SC.form = { ev: JSON.parse(JSON.stringify(ev)), isNew: !!isNew }; SC.sel = isNew ? null : ev.id; if (!isNew) loadRoutine(); };
+  // 일정 창에서 그 수업의 루틴(운동·세트)을 읽어 보여 줘요. 읽기만 하고 기록은 바꾸지 않아요. 수업 기록(wlp_lessons)에 없으면 룬PT 수업 칸(tp:날짜)에서 읽어요
+  async function loadRoutine() {
+    const f = SC.form, s = getSb(); if (!f || !s || !s.sb || !s.uid) return;
+    const e = f.ev, owner = SC.viewOwner || s.uid, has = sl => Array.isArray(sl) && sl.some(x => x && x.id), nm = x => x.name || x.nm || (typeof WLP_EX !== 'undefined' && WLP_EX[x.id] && WLP_EX[x.id].name) || '';
+    try {
+      let list = null;
+      const r = await s.sb.from('wlp_lessons').select('slots').eq('staff_id', owner).eq('day', e.day).eq('start_min', e.startMin).limit(1);
+      if (r.data && r.data[0] && has(r.data[0].slots)) list = r.data[0].slots.filter(x => x && x.id);
+      if (!list) {
+        const t = await s.sb.from('app_state').select('data').eq('owner_id', owner).eq('key', 'tp:' + e.day).maybeSingle();
+        const d = t.data && t.data.data, arr = d && typeof d === 'object' && 'v' in d ? d.v : d;
+        const it = Array.isArray(arr) && arr.find(x => x && /^(\d{1,2}):(\d{2})/.test(String(x.time || '')) && +RegExp.$1 * 60 + +RegExp.$2 === e.startMin && has(x.slots));
+        if (it) { const m = await import('./lib/tpdoc.mjs?v=42'); list = m.toEditor(it.slots, id => (typeof WLP_EX !== 'undefined' && WLP_EX[id] && WLP_EX[id].name) || '') }
+      }
+      if (SC.form === f) { f.rt = (list || []).map(x => ({ name: nm(x), sets: Array.isArray(x.sets) ? x.sets : [] })); draw(); }
+    } catch (err) { if (SC.form === f) f.rt = null; }
+  }
+  function rtHTML(f) {
+    if (f.isNew || !Array.isArray(f.rt)) return '';
+    const sum = x => { const s0 = x.sets[0] || {}; return x.sets.length + '세트' + (s0.w != null || s0.r != null ? ' · ' + (s0.w != null ? s0.w + 'kg' : '') + (s0.r != null ? '×' + s0.r : '') : ''); };
+    return '<div class="rtb"><div class="bar" style="margin-bottom:6px"><b>루틴 기록</b></div>' + (f.rt.length ? f.rt.map(x => '<div class="rtr"><span>' + esc(x.name) + '</span><span class="muted">' + esc(sum(x)) + '</span></div>').join('') : '<span class="muted">아직 루틴 기록이 없어요</span>')
+      + (f.rt.length && !readOnly() ? '<div class="acts" style="margin-top:8px"><button type="button" class="big" data-sch="rtfill">' + ic('check') + '수업 내용에 넣기</button></div>' : '') + '</div>';
+  }
   async function loadBusy() { try { const d = new Date(dayMs(SC.day)); SC.busy = SC.store.kind !== 'local' ? await SC.store.busy(SC.day, SC.day) : []; } catch (e) { SC.busy = []; SC.err = '다른 선생님 스케줄을 불러오지 못했어요'; } }
   function readForm() {
     const f = SC.form, g = id => { const el = document.getElementById(id); return el ? el.value : ''; };
@@ -482,6 +505,7 @@ export function createScheduler(ctx) {
     else if (a === 'today') { SC.day = today(); draw(); if (SC.busyOn) { await loadBusy(); draw(); } }
     else if (a === 'new') { openForm(newEvent({ day: SC.mode === 'month' && !mobile() ? today() : SC.day, startMin: 540 }), true); draw(); }
     else if (a === 'cat') await setCat(d.c);
+    else if (a === 'rtfill') { const f = SC.form; if (f && Array.isArray(f.rt)) { f.draft = readDraft(); const txt = f.rt.map(x => x.name + ' ' + (x.sets.length) + '세트').join('\n'); f.draft.memo = (f.draft.memo ? f.draft.memo + '\n' : '') + txt; draw(); } }
     else if (a === 'save') await save();
     else if (a === 'del') { const f = SC.form; if (f && window.confirm('이 일정을 지울까요?')) { try { await SC.store.remove(f.ev.id); await reload(); SC.form = null; SC.sel = null; note('지웠어요'); } catch (e) { note('지우지 못했어요', 1); } draw(); } }
     else if (a === 'gonecx' || a === 'gonekeep') {   // 구글에 없는 일정: 취소로 바꾸거나(기록은 그대로) 그대로 두기
