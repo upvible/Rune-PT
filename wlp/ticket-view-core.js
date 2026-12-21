@@ -1,6 +1,6 @@
 /* 회원 수업권 보기 계산 (화면 없이 테스트 가능): 장별 기준·현재 잔여 · 재등록 예상 시점
    - 기준 = 11월 말 이월처럼 "기준일 잔여", 현재 = 지금 화면의 잔여. 오래된 장부터 먼저 쓴 걸로 나눠요.
-   - 재등록 예상 = 캘린더에 예약된 PT 에서 잔여가 다 쓰이는 날. 예약이 모자라면 지난달 소진 횟수를 주당으로 바꿔 이어 계산해요. */
+   - 재등록 예상 = 캘린더에 예약된 PT 에서 잔여가 다 쓰이는 날. 예약이 모자라면 최근 4주 평균 주당 횟수로 이어 계산해요. */
 const WLP_TKVIEW = (() => {
   'use strict';
   const DAY = 86400000;
@@ -28,21 +28,30 @@ const WLP_TKVIEW = (() => {
     return { list, base: baseSum, cur: list.reduce((a, r) => a + r.cur, 0), service: list.reduce((a, r) => a + r.service, 0) };
   }
 
-  /* 재등록 예상: booked = 오늘 이후 예약된 PT 날짜(오름차순), pace = 지난달 소진 횟수, today = 'YYYY-MM-DD'
+  /* 주당 수업 횟수: 최근 4주(오늘 포함 28일)에 한 수업(pastDays)의 평균. 없으면 앞으로 4주 예약(bookedDays)의 평균 */
+  function weekRate(pastDays, bookedDays, today) {
+    const from = addDays(today, -27), to = addDays(today, 28);
+    const n = (pastDays || []).filter(d => d >= from && d <= today).length;
+    if (n > 0) return n / 4;
+    return (bookedDays || []).filter(d => d >= today && d < to).length / 4;
+  }
+  /* 보라색 기준: 주 2회 패턴(주당 1.5회 이상)은 5회 이하, 주 1회 패턴은 3회 이하 */
+  const renewAt = perWeek => ((Number(perWeek) || 0) >= 1.5 ? 5 : 3);
+
+  /* 재등록 예상: booked = 오늘 이후 예약된 PT 날짜, perWeek = 주당 수업 횟수, today = 'YYYY-MM-DD'
      → null(숨김) | {state:'out'} | {state:'ok'|'soon', date, label} */
-  function forecast(left, booked, pace, today, renewAt) {
+  function forecast(left, booked, perWeek, today, lim) {
     if (left == null) return null;
-    const lim = renewAt == null ? 3 : renewAt;
+    if (lim == null) lim = renewAt(perWeek);
     if (left <= 0) return { state: 'out' };
     const b = (booked || []).filter(d => d >= today).sort();
     let date;
     if (b.length >= left) date = b[left - 1];
     else {
-      const pm = prevMonth(today), dim = daysIn(+pm.slice(0, 4), +pm.slice(5, 7));
-      const perWeek = (Number(pace) || 0) * 7 / dim;
-      if (!(perWeek > 0)) return null;                   // 예약도 부족하고 지난달 수업도 없으면 알림을 숨겨요
+      const w = Number(perWeek) || 0;
+      if (!(w > 0)) return null;                         // 예약도 부족하고 최근 수업도 없으면 알림을 숨겨요
       const from = b.length ? b[b.length - 1] : today;
-      date = addDays(from, Math.ceil((left - b.length) / perWeek * 7));
+      date = addDays(from, Math.ceil((left - b.length) / w * 7));
     }
     return { state: left <= lim ? 'soon' : 'ok', date, label: weekLabel(date) };
   }
@@ -54,6 +63,6 @@ const WLP_TKVIEW = (() => {
     const out = {}; Object.keys(m).forEach(k => { if (m[k].size === 1) out[k] = [...m[k]][0]; });
     return out;
   }
-  return { rows, forecast, nameMap, weekLabel, prevMonth, addDays };
+  return { rows, forecast, weekRate, renewAt, nameMap, weekLabel, prevMonth, addDays };
 })();
 if (typeof module !== 'undefined') module.exports = WLP_TKVIEW;

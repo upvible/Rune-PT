@@ -2,7 +2,7 @@
    필요: member-list-core.js(WLP_MLIST) · 전역 sb, toast, esc */
 (function () {
   'use strict';
-  const M = { el: null, uid: null, loaded: false, busy: false, err: '', people: [], done: {}, last: {}, links: null, q: '', sheet: null, open: new Set(), tk: {}, booked: {}, pace: {} };
+  const M = { el: null, uid: null, loaded: false, busy: false, err: '', people: [], done: {}, last: {}, links: null, q: '', sheet: null, open: new Set(), tk: {}, booked: {}, pace: {}, past: {} };
   const IC = {
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
@@ -34,6 +34,8 @@
       ((b && b.data) || []).forEach(l => { if (l.status === '완료' && l.kind !== 'OT') { M.done[l.person_id] = (M.done[l.person_id] || 0) + 1; if (!M.last[l.person_id]) M.last[l.person_id] = l.day } });
       const pm = WLP_TKVIEW.prevMonth(today()); M.pace = {};
       ((b && b.data) || []).forEach(l => { if (l.status === '완료' && l.kind !== 'OT' && String(l.day).slice(0, 7) === pm) M.pace[l.person_id] = (M.pace[l.person_id] || 0) + 1 });
+      M.past = {}; const f28 = WLP_TKVIEW.addDays(today(), -27);
+      ((b && b.data) || []).forEach(l => { if (l.status === '완료' && l.kind !== 'OT' && l.day >= f28) (M.past[l.person_id] = M.past[l.person_id] || new Set()).add(l.day) });
       M.loaded = true;
       draw();
       loadLinks(); loadBooked();
@@ -42,10 +44,15 @@
   }
   async function loadBooked() {   // 캘린더에 예약된 앞으로의 PT. 실패해도 목록은 그대로 보여요
     try {
-      const r = await sb.from('wlp_schedule').select('day,member_name,person_id').eq('staff_id', M.uid).eq('kind', 'PT').eq('status', '예정').gte('day', today()).order('day').limit(3000);
+      const f28 = WLP_TKVIEW.addDays(today(), -27);
+      const r = await sb.from('wlp_schedule').select('day,member_name,person_id,status').eq('staff_id', M.uid).eq('kind', 'PT').in('status', ['예정', '완료']).gte('day', f28).order('day').limit(3000);
       if (r.error) throw r.error;
       const nm = WLP_TKVIEW.nameMap(M.people); M.booked = {};
-      (r.data || []).forEach(x => { const id = x.person_id || nm[String(x.member_name || '').replace(/\s+/g, '')]; if (id) (M.booked[id] = M.booked[id] || []).push(x.day) });
+      (r.data || []).forEach(x => {
+        const id = x.person_id || nm[String(x.member_name || '').replace(/\s+/g, '')]; if (!id) return;
+        if (x.status === '예정' && x.day >= today()) (M.booked[id] = M.booked[id] || []).push(x.day);
+        else if (x.status === '완료' && x.day <= today()) (M.past[id] = M.past[id] || new Set()).add(x.day);
+      });
     } catch (e) { M.booked = {} }
     if (M.open.size) draw();
   }
@@ -70,7 +77,9 @@
     const R = WLP_TKVIEW.rows(t.tickets, t.uses, left(p));
     if (!R.list.length) return '<div class="tk"><p class="mb-sub">등록된 수업권이 없어요</p></div>';
     const pm = WLP_TKVIEW.prevMonth(today()), mine = p.pace_month === pm ? (Number(p.pace_n) || 0) : 0, pace = Math.max(mine, M.pace[p.id] || 0);
-    const fc = WLP_TKVIEW.forecast(R.cur, M.booked[p.id], pace, today(), WLP_MLIST.RENEW_AT);
+    const dim = new Date(+pm.slice(0, 4), +pm.slice(5, 7), 0).getDate();
+    const wk = WLP_TKVIEW.weekRate([...(M.past[p.id] || [])], M.booked[p.id], today()) || pace * 7 / dim;   // 최근 4주 평균, 없으면 지난달 소진
+    const fc = WLP_TKVIEW.forecast(R.cur, M.booked[p.id], wk, today(), WLP_TKVIEW.renewAt(wk));
     const ban = !fc ? '' : fc.state === 'out' ? `<div class="tk-ban soon">${ic('clock')}수업권을 다 썼어요. 재등록 시점이에요</div>` : `<div class="tk-ban${fc.state === 'soon' ? ' soon' : ''}">${ic('clock')}전월과 비슷하게 수업하면 재등록 예상 시점은 ${E(fc.label)} 정도예요</div>`;
     const num = (a, b) => `<div class="tk-n"><span>(기준 11말 <b>${a}회</b>)</span><span>(현재 잔여 <b>${b}회</b>)</span></div>`;
     const cards = R.list.map(r => `<div class="tk-c"><div class="tk-h"><b>${md(r.date)} 등록</b><span>${r.total}회 · ${r.price.toLocaleString('ko-KR')}원/회</span><span class="mb-sp"></span>${r.first ? '<span class="mb-chip">먼저 차감</span>' : ''}</div><div class="mb-bar"><i style="width:${r.total ? Math.round(r.cur / r.total * 100) : 0}%"></i></div>${num(r.base, r.cur)}</div>`).join('');
