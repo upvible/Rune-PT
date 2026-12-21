@@ -34,8 +34,12 @@ export function createScheduler(ctx) {
   const readOnly = () => !!SC.viewOwner;
   const own = () => SC.events;
 
-  async function ensure() {
-    if (SC.loaded) return;
+  let loading = null;
+  function ensure() {   // 동시에 여러 번 불러도 한 번만 읽어요
+    if (SC.loaded) return Promise.resolve();
+    return loading || (loading = load().finally(() => { loading = null; }));
+  }
+  async function load() {
     const s = getSb(), lk = getLink && getLink(); let store = null;
     if (lk) {
       try { const l = cellLink(lk.sb, lk.token); await l.autoSubmit(); SC.events = await l.all(); store = l; }
@@ -624,6 +628,8 @@ export function createScheduler(ctx) {
     }, { passive: true });
   }
   window.addEventListener('ts-synced', () => { SC.marksAt = 0; });
+  async function show() { if (!SC.open) await openPanel(); }
+  function hide() { SC.open = false; draw(); }
   async function openPanel() { SC.marksAt = 0; SC.open = !SC.open; if (SC.open && !SC.loaded) { draw(); await ensure(); } draw(); if (SC.open) autoFeed(); }
-  return { SC, draw, click, dayClick, slotClick, change, openPanel, ensure, events: own, refresh: quickSync, pendDo, lastTxt };
+  return { SC, draw, click, dayClick, slotClick, change, openPanel, show, hide, ensure, events: own, refresh: quickSync, pendDo, lastTxt };
 }
