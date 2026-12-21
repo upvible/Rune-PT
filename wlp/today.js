@@ -73,8 +73,11 @@ function vToday() {
     const btns = p && p.mv_mode === 'member' && isPT ? mvBtns() : (!p ? `<button class="tdb ye" data-a="tdLink" data-v="${it.id}">${TD_IC.link}회원 연결</button>` :
       `<button class="tdb ye" data-a="tdPop" data-v="hw:${it.id}">${TD_IC.hist}지난과제</button>` +
       (isPT && it.status === '예정' ? `<button class="tdb bl" data-a="tdPop" data-v="ch:${it.id}">${TD_IC.target}오늘 도전</button>` : '')) + (p && window.WLP_ROUTINE && it.status !== '노쇼' && it.status !== '취소' ? `<button class="tdb ye" data-a="tdRt" data-v="${it.id}">${TD_IC.list}루틴</button>` : '') + more;
-    return `<div class="card" style="gap:10px${done ? ';opacity:.75' : ''}"><div class="row" style="justify-content:space-between;gap:8px"><span><b style="font-size:17px">${tdHm(it.start_min)}</b> <b style="font-size:17px">${tdEsc(it.member_name || '')}</b></span>${chip || mvSw}</div>
+    const html = `<div class="card" style="gap:10px${done ? ';opacity:.75' : ''}"><div class="row" style="justify-content:space-between;gap:8px"><span><b style="font-size:17px">${tdHm(it.start_min)}</b> <b style="font-size:17px">${tdEsc(it.member_name || '')}</b></span>${chip || mvSw}</div>
       <div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span class="sub">${kind}${p && p.temp ? ' · 임시 이름' : ''}${left}</span>${signBtn}</div>${(() => { const mm = window.__tsMemo && window.__tsMemo(it); return mm ? `<div class="sub" style="color:var(--ink,inherit)">${tdEsc(mm)}</div>` : ''; })()}<div class="row" style="gap:8px;flex-wrap:wrap">${btns}</div></div>`;
+    // 같은 시간·같은 이름의 칸이 둘 이상이면(중복), 오른쪽으로 밀어서 그 칸 하나를 지울 수 있어요
+    const dup = !done && !pend && o.items.filter(x => x.start_min === it.start_min && (x.member_name || '') === (it.member_name || '') && x.kind === it.kind).length > 1;
+    return dup ? `<div class="tdsl" data-sw="${it.id}"><div class="tdsl-bg">${TD_IC.more}삭제</div>${html}</div>` : html;
   }).join('');
   const pendCard = (o.pend || []).length ? `<div class="card" style="gap:6px"><b>서명 매칭 대기 ${o.pend.length}건</b>${o.pend.map(x => { const nm = (o.people.find(q => q.id === x.person_id) || {}).name || ''; return `<div class="row" style="justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid rgba(127,127,127,.2)"><span>${tdEsc(String(x.class_day).slice(5, 10).replace('-', '/'))} ${tdHm(x.class_start_min)} <b>${tdEsc(nm)}</b></span><button class="tdb bl" data-a="tdPLink" data-v="${x.schedule_id}">${TD_IC.link}연결</button></div>` }).join('')}</div>` : '';
   return `${TD_CSS}<div class="wrap" style="padding-bottom:90px">${o.err ? `<div class="card"><p class="sub">${tdEsc(o.err)}</p></div>` : ''}${pendCard}${cards || '<div class="card"><p class="sub">오늘 수업이 없어요</p></div>'}</div>${tdSheet()}`;
@@ -128,7 +131,7 @@ function tdLadder(l) {
   const xs = (l.slots || []).filter(x => x && x.id).map(x => ((typeof WLP_EX !== 'undefined' && WLP_EX[x.id]) ? WLP_EX[x.id].name : x.name) || '');
   return xs.length ? xs.map((n, i) => `<div class="tdl"><i>${i + 1}</i><span>${tdEsc(n)}</span></div>`).join('') : '<span class="sub">담은 운동이 없어요</span>';
 }
-const TD_CSS = `<style>.tdmv{display:inline-flex;align-items:center;gap:6px}.hm button.tdsw,.tdsw{min-height:0;min-width:0;box-sizing:border-box}.tdsw{position:relative;width:30px;height:16px;border-radius:99px;border:0;padding:0;background:rgba(127,127,127,.45);flex:none;cursor:pointer;transition:background .15s}.tdsw::before{content:'';position:absolute;inset:-12px -6px}.tdsw i{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:left .15s}.tdsw.on{background:#34c759}.tdsw.on i{left:16px}.tdi{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:4px}
+const TD_CSS = `<style>.tdsl{position:relative;border-radius:14px;overflow:hidden;touch-action:pan-y}.tdsl>.card{position:relative;transition:transform .18s}.tdsl-bg{position:absolute;inset:0;background:#c4524f;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:flex-start;gap:6px;padding-left:20px}.tdsl-bg svg{display:none}.tdmv{display:inline-flex;align-items:center;gap:6px}.hm button.tdsw,.tdsw{min-height:0;min-width:0;box-sizing:border-box}.tdsw{position:relative;width:30px;height:16px;border-radius:99px;border:0;padding:0;background:rgba(127,127,127,.45);flex:none;cursor:pointer;transition:background .15s}.tdsw::before{content:'';position:absolute;inset:-12px -6px}.tdsw i{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:left .15s}.tdsw.on{background:#34c759}.tdsw.on i{left:16px}.tdi{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:4px}
 .tdb{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid transparent;font-weight:700;font-size:14px;cursor:pointer}.tdb.ye{background:#FEF3C7;color:#92600A;border-color:#F3D98B}.tdb.bl{background:#DBEAFE;color:#1D4ED8;border-color:#B9D2F8}.tdb.gr{background:#1F6F5C;color:#fff}
 .tdchip{display:inline-flex;align-items:center;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700}
 .tdq.on{background:#1F6F5C;color:#fff;border-color:#1F6F5C}.tdov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60}.tdsh{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--bg,#fff);color:inherit;z-index:61;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25)}
@@ -141,6 +144,18 @@ const TD_CSS = `<style>.tdmv{display:inline-flex;align-items:center;gap:6px}.hm 
 const TD_A = {
   tdMore: (b, v) => { const o = TD(), it = o.items.find(x => String(x.id) === String(v)); if (!it) return; o.pop = { kind: 'more', it, comp: true }; render() },   // 취소 보상은 켜 둔 채로 시작
   tdComp: () => { const p = TD().pop; if (p && p.kind === 'more') { p.comp = !p.comp; render() } },
+  tdDel: async (id) => {   // 중복 칸 하나 지우기 (서명으로 완료된 칸·완료 수업은 지우지 않아요)
+    const o = TD(), it = o.items.find(x => String(x.id) === String(id)); if (!it) return;
+    if (it.status === '완료') { toast('완료된 수업은 지울 수 없어요'); return }
+    if (!window.confirm(tdHm(it.start_min) + ' ' + (it.member_name || '') + ' 중복 칸을 지울까요?\n이 칸의 노트·루틴 기록은 함께 사라져요.')) { render(); return }
+    if (!DEMO && sb) {
+      const d = await sb.from('wlp_class_done').select('schedule_id').eq('schedule_id', it.id).limit(1);
+      if (d.data && d.data.length) { toast('서명으로 완료된 칸은 지울 수 없어요'); render(); return }
+      const r = await sb.from('wlp_schedule').delete().eq('id', it.id).select('id');
+      if (r.error || !(r.data && r.data.length)) { toast('지우지 못했어요' + (r.error ? ': ' + r.error.message.slice(0, 50) : ' (권한이 없어요)')); render(); return }
+    }
+    o.items = o.items.filter(x => x.id !== it.id); toast('중복 칸을 지웠어요'); render();
+  },
   tdMark: async (b, v) => {   // 노쇼·취소로 바꾸기 / 예정으로 되돌리기 (서버 함수 wlp_lesson_mark, SQL 18)
     const o = TD(), p = o.pop; if (!p || p.kind !== 'more') return;
     const it = p.it, person = tdPerson(it, o.people, o.les), comp = v === '취소' && p.comp;
@@ -253,3 +268,13 @@ const TD_A = {
     S.tr.tab = 'sched'; render(); await lsOpen(it.id);
   }
 };
+
+// 오른쪽으로 밀기 (카드 한 장을 옆으로 끌면 삭제 칸이 나와요. 세로 스크롤은 그대로 돼요)
+if (!window.__tdSwipe) {
+  window.__tdSwipe = 1;
+  let g = null;
+  document.addEventListener('pointerdown', e => { const w = e.target.closest && e.target.closest('.tdsl'); if (!w || e.target.closest('button,input,a')) return; g = { w, c: w.firstElementChild.nextElementSibling, x: e.clientX, y: e.clientY, on: false } });
+  document.addEventListener('pointermove', e => { if (!g) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; if (!g.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { g = null; return } if (dx > 10) { g.on = true; try { g.w.setPointerCapture(e.pointerId) } catch (_) {} } else return } g.c.style.transition = 'none'; g.c.style.transform = 'translateX(' + Math.max(0, dx) + 'px)' });
+  const end = e => { if (!g) return; const dx = e.clientX - g.x, g0 = g; g = null; if (!g0.on) return; g0.c.style.transition = ''; g0.c.style.transform = ''; if (dx > Math.min(120, g0.w.offsetWidth * 0.35)) TD_A.tdDel(g0.w.dataset.sw) };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', () => { if (g) { g.c.style.transition = ''; g.c.style.transform = ''; g = null } });
+}
