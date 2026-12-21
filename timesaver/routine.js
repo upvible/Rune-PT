@@ -20,7 +20,7 @@
   const dn = s => s.done == null ? (s.w != null && s.r != null) : !!s.done;   // 세트를 실천했나 (체크한 것만. 값이 없는 옛 임시 저장은 예전 규칙)
   const MAX = 6, TL = { W: '준비', M: '본', F: '실패' }, NEXT = { M: 'W', W: 'F', F: 'M' };
   let host = null, st = null, TP = null;
-  const tp = () => TP || (TP = import('./lib/tpdoc.mjs?v=43'));
+  const tp = () => TP || (TP = import('./lib/tpdoc.mjs?v=44'));
   const exId = id => (typeof WLP_EX !== 'undefined' && WLP_EX[id] && !WLP_EX[id].missing ? WLP_EX[id].name : '');
   const uidP = async () => { const r = await sb.auth.getSession(); return r.data && r.data.session && r.data.session.user.id };
 
