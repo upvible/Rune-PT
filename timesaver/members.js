@@ -2,7 +2,7 @@
    필요: member-list-core.js(WLP_MLIST) · 전역 sb, toast, esc */
 (function () {
   'use strict';
-  const M = { el: null, uid: null, loaded: false, busy: false, err: '', people: [], done: {}, last: {}, links: null, q: '', sheet: null };
+  const M = { el: null, uid: null, loaded: false, busy: false, err: '', people: [], done: {}, last: {}, links: null, q: '', sheet: null, open: new Set(), tk: {}, booked: {}, pace: {} };
   const IC = {
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
@@ -11,11 +11,15 @@
     pen: '<path d="M21.2 8.8 15.2 2.8 3 15v6h6z"/><path d="m14 4 6 6"/>',
     copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
     chart: '<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>',
+    ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    gift: '<path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/>',
     ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'
   };
   const ic = k => '<svg class="mbi" viewBox="0 0 24 24">' + IC[k] + '</svg>';
   const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const left = p => p.kind === 'OT' || p.pass_left == null ? null : Math.max(p.pass_left - Math.max((M.done[p.id] || 0) - (p.pass_n || 0), 0), 0);
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
   const md = d => { const x = new Date(d + 'T00:00:00Z'); return (x.getUTCMonth() + 1) + '/' + (x.getUTCDate()) };
 
   async function load() {
@@ -28,11 +32,22 @@
       if (a.error) throw a.error;
       M.people = a.data || []; M.done = {}; M.last = {};
       ((b && b.data) || []).forEach(l => { if (l.status === '완료' && l.kind !== 'OT') { M.done[l.person_id] = (M.done[l.person_id] || 0) + 1; if (!M.last[l.person_id]) M.last[l.person_id] = l.day } });
+      const pm = WLP_TKVIEW.prevMonth(today()); M.pace = {};
+      ((b && b.data) || []).forEach(l => { if (l.status === '완료' && l.kind !== 'OT' && String(l.day).slice(0, 7) === pm) M.pace[l.person_id] = (M.pace[l.person_id] || 0) + 1 });
       M.loaded = true;
       draw();
-      loadLinks();
+      loadLinks(); loadBooked();
     } catch (e) { M.err = '회원을 불러오지 못했어요: ' + String((e && e.message) || e).slice(0, 60); M.loaded = true; draw() }
     M.busy = false;
+  }
+  async function loadBooked() {   // 캘린더에 예약된 앞으로의 PT. 실패해도 목록은 그대로 보여요
+    try {
+      const r = await sb.from('wlp_schedule').select('day,member_name,person_id').eq('staff_id', M.uid).eq('kind', 'PT').eq('status', '예정').gte('day', today()).order('day').limit(3000);
+      if (r.error) throw r.error;
+      const nm = WLP_TKVIEW.nameMap(M.people); M.booked = {};
+      (r.data || []).forEach(x => { const id = x.person_id || nm[String(x.member_name || '').replace(/\s+/g, '')]; if (id) (M.booked[id] = M.booked[id] || []).push(x.day) });
+    } catch (e) { M.booked = {} }
+    if (M.open.size) draw();
   }
   async function loadLinks() {   // 정식 PT 회원마다 링크 상태. 실패하면 칩만 안 보여요
     const links = {}; let bad = false;
@@ -46,7 +61,21 @@
     return `<div class="card mb-row"><div class="mb-top"><b>${E(p.name)}</b><span class="mb-k">${p.kind === 'OT' ? 'OT' : 'PT'}</span>${p.kind === 'OT' ? `<span class="mb-sp"></span>${chips}` : nmHtml(p)}</div>
       ${p.kind === 'OT' ? '' : `<div class="mb-bar" role="img" aria-label="잔여 ${l == null ? '미입력' : l + '회'}"><i style="width:${br ? br.pct : 0}%" class="${br && br.warn ? 'w' : ''}"></i></div>
       <div class="mb-sub">${l == null ? '잔여 미입력' : '잔여 ' + l + '회'}${p.pass_svc ? ' · 서비스 ' + p.pass_svc + '회' : ''}${M.last[p.id] ? ' · 마지막 ' + md(M.last[p.id]) : ''}<span class="mb-sp"></span>${chips}</div>`}
-      <div class="mb-acts">${p.kind === 'OT' ? '' : `<button type="button" class="mb-b" data-m="pass" data-v="${E(p.id)}">${ic('pen')}잔여 입력</button>`}${p.temp && p.kind !== 'OT' ? `<button type="button" class="mb-b" data-m="formal" data-v="${E(p.id)}">${ic('ok')}정식 회원으로</button>` : ''}${WLP_MLIST.eligible(p) ? `<button type="button" class="mb-b" data-m="link" data-v="${E(p.id)}">${ic('link')}링크</button>` : ''}<button type="button" class="mb-b" data-m="edit" data-v="${E(p.id)}">${ic('pen')}수정</button>${p.kind !== 'OT' && window.WLP_REC ? `<button type="button" class="mb-b" data-m="rec" data-v="${E(p.id)}">${ic('chart')}기록</button>` : ''}${p.kind !== 'OT' && window.WLP_RUNE ? `<button type="button" class="mb-b" data-m="rune" data-v="${E(p.id)}">${ic('link')}${p.member_id ? '룬PT 연결됨' : '룬PT 연결'}</button>` : ''}</div></div>`;
+      <div class="mb-acts">${p.kind === 'OT' ? '' : `<button type="button" class="mb-b${M.open.has(p.id) ? ' on' : ''}" data-m="tk" data-v="${E(p.id)}" aria-expanded="${M.open.has(p.id)}">${ic('ticket')}수업권</button><button type="button" class="mb-b" data-m="pass" data-v="${E(p.id)}">${ic('pen')}잔여 입력</button>`}${p.temp && p.kind !== 'OT' ? `<button type="button" class="mb-b" data-m="formal" data-v="${E(p.id)}">${ic('ok')}정식 회원으로</button>` : ''}${WLP_MLIST.eligible(p) ? `<button type="button" class="mb-b" data-m="link" data-v="${E(p.id)}">${ic('link')}링크</button>` : ''}<button type="button" class="mb-b" data-m="edit" data-v="${E(p.id)}">${ic('pen')}수정</button>${p.kind !== 'OT' && window.WLP_REC ? `<button type="button" class="mb-b" data-m="rec" data-v="${E(p.id)}">${ic('chart')}기록</button>` : ''}${p.kind !== 'OT' && window.WLP_RUNE ? `<button type="button" class="mb-b" data-m="rune" data-v="${E(p.id)}">${ic('link')}${p.member_id ? '룬PT 연결됨' : '룬PT 연결'}</button>` : ''}</div>${p.kind !== 'OT' && M.open.has(p.id) ? tkHtml(p) : ''}</div>`;
+  }
+  function tkHtml(p) {   // 수업권 펼침: 재등록 예상 알림 + 장별 (기준)(현재)
+    const t = M.tk[p.id];
+    if (!t || t === 'loading') return '<div class="tk"><p class="mb-sub">불러오는 중…</p></div>';
+    if (t.err) return `<div class="tk"><p class="mb-sub">${E(t.err)}</p></div>`;
+    const R = WLP_TKVIEW.rows(t.tickets, t.uses, left(p));
+    if (!R.list.length) return '<div class="tk"><p class="mb-sub">등록된 수업권이 없어요</p></div>';
+    const pm = WLP_TKVIEW.prevMonth(today()), mine = p.pace_month === pm ? (Number(p.pace_n) || 0) : 0, pace = Math.max(mine, M.pace[p.id] || 0);
+    const fc = WLP_TKVIEW.forecast(R.cur, M.booked[p.id], pace, today(), WLP_MLIST.RENEW_AT);
+    const ban = !fc ? '' : fc.state === 'out' ? `<div class="tk-ban soon">${ic('clock')}수업권을 다 썼어요. 재등록 시점이에요</div>` : `<div class="tk-ban${fc.state === 'soon' ? ' soon' : ''}">${ic('clock')}전월과 비슷하게 수업하면 재등록 예상 시점은 ${E(fc.label)} 정도예요</div>`;
+    const num = (a, b) => `<div class="tk-n"><span>(기준 11말 <b>${a}회</b>)</span><span>(현재 잔여 <b>${b}회</b>)</span></div>`;
+    const cards = R.list.map(r => `<div class="tk-c"><div class="tk-h"><b>${md(r.date)} 등록</b><span>${r.total}회 · ${r.price.toLocaleString('ko-KR')}원/회</span><span class="mb-sp"></span>${r.first ? '<span class="mb-chip">먼저 차감</span>' : ''}</div><div class="mb-bar"><i style="width:${r.total ? Math.round(r.cur / r.total * 100) : 0}%"></i></div>${num(r.base, r.cur)}</div>`).join('');
+    const sv = R.service ? `<div class="tk-sv">${ic('gift')}서비스 ${R.service}회<span class="mb-sp"></span><span>정산 제외</span></div>` : '';
+    return `<div class="tk">${ban}${num(R.base, R.cur)}${cards}${sv}</div>`;
   }
   function nmHtml(p) {   // 회원 카드에서 바로 고르는 노트 방식 (체크하면 바로 저장)
     const cur = WLP_MLIST.noteMode(p), b = (k, t) => `<button type="button" role="checkbox" aria-checked="${cur === k}" class="mb-ck${cur === k ? ' on' : ''}" data-m="nm" data-v="${E(p.id)}|${k}"><i>${cur === k ? ic('ok') : ''}</i>${t}</button>`;
@@ -92,6 +121,12 @@
     return '';
   }
   const A = {
+    async tk(v) {
+      if (M.open.has(v)) { M.open.delete(v); return draw() }
+      M.open.add(v);
+      if (!M.tk[v] || M.tk[v].err) { M.tk[v] = 'loading'; draw(); try { const r = await sb.rpc('wlp_ticket_person', { p_person: v }); if (r.error) throw r.error; M.tk[v] = r.data || { tickets: [], uses: [] } } catch (e) { M.tk[v] = { err: '수업권을 불러오지 못했어요' } } }
+      draw();
+    },
     flt: v => { M.pass = v === 'pass'; draw() },
     x: () => { M.sheet = null; draw() },
     pass: (v) => { M.sheet = { kind: 'pass', id: v }; draw(); setTimeout(() => { const i = document.getElementById('mb-n'); i && i.focus() }, 30) },
