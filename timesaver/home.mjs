@@ -54,7 +54,7 @@ export function initHome({ sb, uid }) {
     }
     const day = shownDay(), E = window.esc, hmOf = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
     const skip = Sc.events().filter(e => e.day === day && e.status !== 'cancel' && (e.kind === 'meal' || e.kind === 'family' || e.kind === 'other')).sort((a, b) => a.startMin - b.startMin);
-    const have = new Set(Sc.events().map(e => e.srcKey).filter(Boolean)), gl = (Sc.SC.gItems || []).filter(x => x.day === day && !x.cancelled).sort((a, b) => a.startMin - b.startMin);
+    const have = new Set(); Sc.events().forEach(e => { if (e.srcKey) have.add(e.srcKey); (e.srcKeys || []).forEach(k => { if (k && k.key) have.add(k.key); }); }); const gl = (Sc.SC.gItems || []).filter(x => x.day === day && !x.cancelled).sort((a, b) => a.startMin - b.startMin);
     const miss = gl.filter(x => !have.has(x.key));   // 구글에는 있는데 앱에는 없는 일정
     const chg = (Sc.SC.changes || []).filter(c => c.day === day).slice(-5), KL = { new: '새 일정', move: '시간이 바뀜', cancel: '취소됨', edit: '제목이 바뀜' };
     const chgHtml = chg.length ? '<div class="hm-gr hm-gn"><span>방금 바뀐 일정</span></div><div class="hm-gl">' + chg.map(c => '<div class="hm-gi"><span><b>' + hmOf(c.startMin) + '</b> ' + E(c.title) + ' · ' + KL[c.k] + '</span></div>').join('') + '</div>' : '';
