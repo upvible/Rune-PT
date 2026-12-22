@@ -76,7 +76,7 @@
     const l = left(p), br = WLP_MLIST.bar(l, p.pass_left), lk = M.links && WLP_MLIST.linkText(M.links[p.id]);
     const renew = l != null && !p.ended && l <= WLP_TKVIEW.renewAt(weekOf(p));   // 수업 기록이 없어도 잔여가 적으면 보라색
     const chips = [p.temp ? '<span class="mb-chip">임시</span>' : '', renew ? '<span class="mb-chip soon">재등록</span>' : '', lk ? '<span class="mb-chip">' + lk + '</span>' : ''].join('');
-    return `<div class="card mb-row"><div class="mb-top"><b>${E(p.name)}</b><span class="mb-k">${p.kind === 'OT' ? 'OT' : 'PT'}</span>${p.kind === 'OT' ? `<span class="mb-sp"></span>${chips}` : nmHtml(p)}</div>
+    return `<div class="card mb-row"><div class="mb-top"><b>${E(p.name)}</b><span class="mb-k">${p.kind === 'OT' ? 'OT' : 'PT'}</span>${p.kind === 'OT' ? `<span class="mb-sp"></span>${chips}` : ''}</div>
       ${p.kind === 'OT' ? '' : `<div class="mb-bar" role="img" aria-label="잔여 ${l == null ? '미입력' : l + '회'}"><i style="width:${br ? br.pct : 0}%" class="${renew ? 's' : ''}"></i></div>
       <div class="mb-sub">${l == null ? '잔여 미입력' : '잔여 ' + l + '회'}${p.pass_svc ? ' · 서비스 ' + p.pass_svc + '회' : ''}${M.last[p.id] ? ' · 마지막 ' + md(M.last[p.id]) : ''}<span class="mb-sp"></span>${chips}</div>`}
       <div class="mb-acts">${p.kind === 'OT' ? '' : `<button type="button" class="mb-b${M.open.has(p.id) ? ' on' : ''}" data-m="tk" data-v="${E(p.id)}" aria-expanded="${M.open.has(p.id)}">${ic('ticket')}수업권</button><button type="button" class="mb-b" data-m="pass" data-v="${E(p.id)}">${ic('pen')}잔여 입력</button>`}${p.temp && p.kind !== 'OT' ? `<button type="button" class="mb-b" data-m="formal" data-v="${E(p.id)}">${ic('ok')}정식 회원으로</button>` : ''}${WLP_MLIST.eligible(p) ? `<button type="button" class="mb-b" data-m="link" data-v="${E(p.id)}">${ic('link')}링크</button>` : ''}<button type="button" class="mb-b" data-m="edit" data-v="${E(p.id)}">${ic('pen')}수정</button>${p.kind !== 'OT' && window.WLP_REC ? `<button type="button" class="mb-b" data-m="rec" data-v="${E(p.id)}">${ic('chart')}기록</button>` : ''}${p.kind !== 'OT' && window.WLP_RUNE ? `<button type="button" class="mb-b" data-m="rune" data-v="${E(p.id)}">${ic('link')}${p.member_id ? '룬PT 연결됨' : '룬PT 연결'}</button>` : ''}</div>${p.kind !== 'OT' && M.open.has(p.id) ? tkHtml(p) : ''}</div>`;
@@ -94,10 +94,6 @@
     const cards = R.list.map(r => `<div class="tk-c"><div class="tk-h"><b>${md(r.date)} 등록</b><span>${r.total}회 · ${r.price.toLocaleString('ko-KR')}원/회</span><span class="mb-sp"></span>${r.first ? '<span class="mb-chip">먼저 차감</span>' : ''}</div><div class="mb-bar"><i style="width:${r.total ? Math.round(r.cur / r.total * 100) : 0}%"></i></div>${num(r.base, r.cur)}</div>`).join('');
     const sv = R.service ? `<div class="tk-sv">${ic('gift')}서비스 ${R.service}회<span class="mb-sp"></span><span>정산 제외</span></div>` : '';
     return `<div class="tk">${ban}${num(R.base, R.cur)}${cards}${sv}</div>`;
-  }
-  function nmHtml(p) {   // 회원 카드에서 바로 고르는 노트 방식 (체크하면 바로 저장)
-    const cur = WLP_MLIST.noteMode(p), b = (k, t) => `<button type="button" role="checkbox" aria-checked="${cur === k}" class="mb-ck${cur === k ? ' on' : ''}" data-m="nm" data-v="${E(p.id)}|${k}"><i>${cur === k ? ic('ok') : ''}</i>${t}</button>`;
-    return `<div class="mb-nm" role="group" aria-label="노트 방식">${b('member', '회원중심')}${b('exercise', '운동중심')}</div>`;
   }
   const hasLeft = p => p.kind !== 'OT' && (left(p) || 0) > 0;
   function rowsHtml() {
@@ -170,18 +166,6 @@
       const r = await sb.from('wlp_people').update({ temp: false, updated_at: new Date().toISOString() }).eq('id', v);
       if (r.error) return toast('바꾸지 못했어요: ' + r.error.message.slice(0, 40));
       p.temp = false; draw(); toast(p.name + '님을 정식 회원으로 바꿨어요');
-    },
-    async nm(v) {
-      const [id, mode] = v.split('|'), p = M.people.find(x => x.id === id); if (!p) return toast('회원을 찾지 못했어요. 새로고침해 주세요');
-      const old = p.mv_mode; if (WLP_MLIST.noteMode(p) === mode) return;
-      p.mv_mode = mode; draw(); toast('저장 중…');   // 먼저 화면을 바꾸고, 저장이 안 되면 되돌려요
-      const back = msg => { p.mv_mode = old; draw(); toast(msg); };
-      let r;
-      try { r = await Promise.race([sb.from('wlp_people').update({ mv_mode: mode, updated_at: new Date().toISOString() }).eq('id', id).select('id'), new Promise(ok => setTimeout(() => ok({ error: { message: '서버 응답이 없어요' } }), 10000))]); }
-      catch (e) { return back('바꾸지 못했어요: ' + String((e && e.message) || e).slice(0, 50)); }
-      if (r.error) return back(/mv_mode/i.test(r.error.message || '') ? '서버 설정(SQL 24단계를 먼저 실행해 주세요' : '바꾸지 못했어요: ' + String(r.error.message).slice(0, 50));
-      if (!r.data || !r.data.length) return back('저장 권한이 없어요 (담당 선생님만 바꿀 수 있어요)');
-      toast(p.name + '님 · ' + (mode === 'member' ? '회원중심' : '운동중심') + ' 노트');
     },
     edit: v => { M.sheet = { kind: 'edit', id: v }; draw(); },
     async editok() {

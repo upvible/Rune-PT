@@ -114,7 +114,6 @@ body.hm-lock{overflow:hidden}
 .mb-gi .mb-b{min-height:44px;flex:none}
 #mb-rq{width:100%;font-size:16px}
 .mb-top{flex-wrap:nowrap}.mb-top b,.mb-k{white-space:nowrap}.mb-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.mb-nm{display:flex;gap:4px;margin-left:4px;flex-wrap:nowrap}.mb-ck{min-height:32px;padding:0 8px 0 5px;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}.mb-ck i{width:16px;height:16px;border:1.5px solid var(--line);border-radius:4px;display:inline-flex;align-items:center;justify-content:center}.mb-ck i svg{width:12px;height:12px}.mb-ck.on{color:var(--ink);border-color:var(--ink)}.mb-ck.on i{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .mb-l{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-size:13px;color:var(--muted)}
 .mb-l input,.mb-l textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
 .hm-gn{margin-top:6px;color:var(--ot)}
