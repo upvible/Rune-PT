@@ -2,7 +2,7 @@
    필요: member-list-core.js(WLP_MLIST) · 전역 sb, toast, esc */
 (function () {
   'use strict';
-  const M = { el: null, uid: null, loaded: false, busy: false, err: '', people: [], done: {}, last: {}, links: null, q: '', sheet: null, open: new Set(), tk: {}, booked: {}, pace: {}, past: {} };
+  const M = { el: null, uid: null, loaded: false, busy: false, err: '', people: [], done: {}, last: null, sort: 'name', links: null, q: '', sheet: null, open: new Set(), tk: {}, booked: {}, pace: {}, past: {} };
   const IC = {
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
@@ -12,6 +12,7 @@
     copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
     chart: '<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>',
     ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
+    cal: '<path d="M8 2v4M16 2v4M3 10h18"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="m9 16 2 2 4-4"/>',
     clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
     gift: '<path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/>',
     ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'
@@ -21,6 +22,8 @@
   const left = p => p.kind === 'OT' || p.pass_left == null ? null : Math.max(p.pass_left - Math.max((M.done[p.id] || 0) - (p.pass_n || 0), 0), 0);
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
   const md = d => { const x = new Date(d + 'T00:00:00Z'); return (x.getUTCMonth() + 1) + '/' + (x.getUTCDate()) };
+  const lastHtml = p => { if (!M.last) return ''; const d = M.last[p.id], y = d && d.slice(0, 4) !== today().slice(0, 4) ? d.slice(2, 4) + '/' : '';
+    return `<span class="mb-last${d ? '' : ' none'}" role="img" aria-label="마지막 수업일 ${d || '데이터 없음'}">${ic('cal')}${d ? y + md(d) + ' (' + '일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()] + ')' : '-'}</span>` };
 
   async function load() {
     if (M.busy) return; M.busy = true; M.err = '';
@@ -30,17 +33,36 @@
         sb.from('wlp_lessons').select('person_id,kind,status,day').eq('staff_id', M.uid).order('day', { ascending: false }).limit(4000)
       ]);
       if (a.error) throw a.error;
-      M.people = a.data || []; M.done = {}; M.last = {};
-      ((b && b.data) || []).forEach(l => { if (l.status === '완료' && l.kind !== 'OT') { M.done[l.person_id] = (M.done[l.person_id] || 0) + 1; if (!M.last[l.person_id]) M.last[l.person_id] = l.day } });
+      M.people = a.data || []; M.done = {};
+      ((b && b.data) || []).forEach(l => { if (l.status === '완료' && l.kind !== 'OT') { M.done[l.person_id] = (M.done[l.person_id] || 0) + 1 } });
       const pm = WLP_TKVIEW.prevMonth(today()); M.pace = {};
       ((b && b.data) || []).forEach(l => { if (l.status === '완료' && l.kind !== 'OT' && String(l.day).slice(0, 7) === pm) M.pace[l.person_id] = (M.pace[l.person_id] || 0) + 1 });
       M.past = {}; const f28 = WLP_TKVIEW.addDays(today(), -27);
       ((b && b.data) || []).forEach(l => { if (l.status === '완료' && l.kind !== 'OT' && l.day >= f28) (M.past[l.person_id] = M.past[l.person_id] || new Set()).add(l.day) });
       M.loaded = true;
       draw();
-      loadLinks(); loadBooked();
+      loadLinks(); loadBooked(); loadLast();
     } catch (e) { M.err = '회원을 불러오지 못했어요: ' + String((e && e.message) || e).slice(0, 60); M.loaded = true; draw() }
     M.busy = false;
+  }
+  async function pages(q) {   // 서버가 한 번에 1000건까지만 줘서 나눠 읽어요
+    let rows = [];
+    for (let i = 0; i < 10000; i += 1000) {
+      const r = await q().range(i, i + 999);
+      if (r.error) throw r.error;
+      rows = rows.concat(r.data || []);
+      if ((r.data || []).length < 1000) break;
+    }
+    return rows;
+  }
+  async function loadLast() {   // 마지막 수업일: 루틴 작성 또는 서명. 실패하면 날짜 자리를 비워 둬요
+    try {
+      const [l, s] = await Promise.all([
+        pages(() => sb.from('wlp_lessons').select('person_id,day,status,mv,s0:slots->0->>id').eq('staff_id', M.uid).lte('day', today()).order('day', { ascending: false }).order('id')),
+        pages(() => sb.from('wlp_class_done').select('person_id,class_day').eq('staff_id', M.uid).order('class_day', { ascending: false }).order('schedule_id'))
+      ]);
+      M.last = WLP_MLIST.lastDates(l, s, today()); draw();
+    } catch (e) { /* 이전 값을 그대로 둬요 */ }
   }
   async function loadBooked() {   // 캘린더에 예약된 앞으로의 PT. 실패해도 목록은 그대로 보여요
     try {
@@ -76,9 +98,9 @@
     const l = left(p), br = WLP_MLIST.bar(l, p.pass_left), lk = M.links && WLP_MLIST.linkText(M.links[p.id]);
     const renew = l != null && !p.ended && l <= WLP_TKVIEW.renewAt(weekOf(p));   // 수업 기록이 없어도 잔여가 적으면 보라색
     const chips = [p.temp ? '<span class="mb-chip">임시</span>' : '', renew ? '<span class="mb-chip soon">재등록</span>' : '', lk ? '<span class="mb-chip">' + lk + '</span>' : ''].join('');
-    return `<div class="card mb-row"><div class="mb-top">${p.kind !== 'OT' && window.WLP_REC ? `<button type="button" class="mb-name" data-m="rec" data-v="${E(p.id)}">${E(p.name)}<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>` : `<b>${E(p.name)}</b>`}<span class="mb-k">${p.kind === 'OT' ? 'OT' : 'PT'}</span>${p.kind === 'OT' ? `<span class="mb-sp"></span>${chips}` : ''}</div>
+    return `<div class="card mb-row"><div class="mb-top">${p.kind !== 'OT' && window.WLP_REC ? `<button type="button" class="mb-name" data-m="rec" data-v="${E(p.id)}">${E(p.name)}<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>` : `<b>${E(p.name)}</b>`}<span class="mb-k">${p.kind === 'OT' ? 'OT' : 'PT'}</span><span class="mb-sp"></span>${p.kind === 'OT' ? chips : ''}${lastHtml(p)}</div>
       ${p.kind === 'OT' ? '' : `<div class="mb-bar" role="img" aria-label="잔여 ${l == null ? '미입력' : l + '회'}"><i style="width:${br ? br.pct : 0}%" class="${renew ? 's' : ''}"></i></div>
-      <div class="mb-sub">${l == null ? '잔여 미입력' : '잔여 ' + l + '회'}${p.pass_svc ? ' · 서비스 ' + p.pass_svc + '회' : ''}${M.last[p.id] ? ' · 마지막 ' + md(M.last[p.id]) : ''}<span class="mb-sp"></span>${chips}</div>`}
+      <div class="mb-sub">${l == null ? '잔여 미입력' : '잔여 ' + l + '회'}${p.pass_svc ? ' · 서비스 ' + p.pass_svc + '회' : ''}<span class="mb-sp"></span>${chips}</div>`}
       <div class="mb-acts">${p.kind === 'OT' ? '' : `<button type="button" class="mb-b${M.open.has(p.id) ? ' on' : ''}" data-m="tk" data-v="${E(p.id)}" aria-expanded="${M.open.has(p.id)}">${ic('ticket')}수업권</button><button type="button" class="mb-b" data-m="pass" data-v="${E(p.id)}">${ic('pen')}잔여 입력</button>`}${p.temp && p.kind !== 'OT' ? `<button type="button" class="mb-b" data-m="formal" data-v="${E(p.id)}">${ic('ok')}정식 회원으로</button>` : ''}${WLP_MLIST.eligible(p) ? `<button type="button" class="mb-b" data-m="link" data-v="${E(p.id)}">${ic('link')}링크</button>` : ''}<button type="button" class="mb-b" data-m="edit" data-v="${E(p.id)}">${ic('pen')}수정</button>${p.kind !== 'OT' && window.WLP_REC ? `<button type="button" class="mb-b" data-m="rec" data-v="${E(p.id)}">${ic('chart')}기록</button>` : ''}${p.kind !== 'OT' && window.WLP_RUNE ? `<button type="button" class="mb-b" data-m="rune" data-v="${E(p.id)}">${ic('link')}${p.member_id ? '룬PT 연결됨' : '룬PT 연결'}</button>` : ''}</div>${p.kind !== 'OT' && M.open.has(p.id) ? tkHtml(p) : ''}</div>`;
   }
   function tkHtml(p) {   // 수업권 펼침: 재등록 예상 알림 + 장별 (기준)(현재)
@@ -98,7 +120,7 @@
   const hasLeft = p => p.kind !== 'OT' && (left(p) || 0) > 0;
   function rowsHtml() {
     const q = M.q.replace(/\s+/g, ''), list = M.people.filter(p => (!q || p.name.replace(/\s+/g, '').includes(q)) && (!M.pass || hasLeft(p)));
-    return !M.loaded ? '<p class="sub">불러오는 중…</p>' : list.length ? list.map(row).join('') : `<div class="card"><p class="sub">${q ? '찾는 회원이 없어요' : '아직 회원이 없어요'}</p></div>`;
+    return !M.loaded ? '<p class="sub">불러오는 중…</p>' : list.length ? WLP_MLIST.sortByLast(list, M.last || {}, M.last ? M.sort : 'name').map(row).join('') : `<div class="card"><p class="sub">${q ? '찾는 회원이 없어요' : '아직 회원이 없어요'}</p></div>`;
   }
   function draw() {
     if (!M.el) return;
@@ -108,6 +130,7 @@
         <button type="button" class="mb-b pri" data-m="new">${ic('plus')}회원 등록</button></div>
       <div class="mb-flt"><button type="button" class="mb-fb${M.pass ? '' : ' on'}" data-m="flt" data-v="all">전체 ${M.people.length}</button><button type="button" class="mb-fb${M.pass ? ' on' : ''}" data-m="flt" data-v="pass">수업권 있는 회원 ${M.people.filter(hasLeft).length}</button></div>
       ${M.err ? `<div class="card"><p class="sub">${E(M.err)}</p></div>` : ''}
+      <div class="mb-sort" role="group" aria-label="정렬">${[['name', '이름순'], ['recent', '최근 수업순'], ['old', '오래된 순']].map(([k, t]) => `<button type="button" aria-pressed="${M.sort === k}" class="${M.sort === k ? 'on' : ''}" data-m="sort" data-v="${k}">${t}</button>`).join('')}</div>
       <div id="mb-rows">${rowsHtml()}</div>
       <a class="mb-more" href="../wlp/trainer/">${ic('ext')}수업 기록·합치기는 WLP에서</a></div>${sheet}`;
     const qi = M.el.querySelector('#mb-q'); if (qi && M.focusQ) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length) }
@@ -142,6 +165,7 @@
       draw();
     },
     flt: v => { M.pass = v === 'pass'; draw() },
+    sort: v => { M.sort = v; draw() },
     x: () => { M.sheet = null; draw() },
     pass: (v) => { M.sheet = { kind: 'pass', id: v }; draw(); setTimeout(() => { const i = document.getElementById('mb-n'); i && i.focus() }, 30) },
     new: () => { M.sheet = { kind: 'new' }; draw(); setTimeout(() => { const i = document.getElementById('mb-nm'); i && i.focus() }, 30) },
@@ -218,5 +242,6 @@
     }
     M.uid = uid; draw(); load();
   }
+  window.addEventListener('ts-signed', () => { if (M.el && M.uid) loadLast() });
   window.WLP_MEMBERS = { show };
 })();

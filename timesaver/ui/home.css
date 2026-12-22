@@ -86,6 +86,8 @@ body.hm-lock{overflow:hidden}
 .mb-flt{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
 .mb-fb{min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
 .mb-fb.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.mb-sort{display:flex;gap:4px;margin:0 0 10px;padding:4px;background:var(--surface);border-radius:12px}.mb-sort button{flex:1;min-height:44px;border:0;border-radius:9px;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:700;cursor:pointer}.mb-sort button.on{background:var(--ink);color:var(--bg)}
+.mb-last{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;white-space:nowrap}.mb-last.none{color:var(--muted)}
 
 /* 오늘 수업: 구글 캘린더 가져온 시각 · 수업이 아닌 걸로 본 일정 */
 .hm-gc{margin-top:6px}
