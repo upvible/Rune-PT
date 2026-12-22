@@ -19,4 +19,9 @@ mv.hw = ['직접 쓴 과제', '', 'b']; ok('직접 고친 과제 우선', M.home
 ok('제안 이름 후보', JSON.stringify(M.propNames('오버헤드프레스 / 윈드밀 정복 / 정자세 만들기')) === JSON.stringify(['오버헤드프레스와 윈드밀 정복', '오버헤드프레스', '윈드밀 정복', '정자세 만들기']) && M.propNames('').length === 0);
 ok('제안 받아쓰기', M.pickProposal([{ mv: { prop: { text: 'A / B', to: 1 } } }]) === 'A / B' && M.pickProposal([{ mv: {} }, { mv: { prop: { text: 'C', to: 2 } } }]) === 'C' && M.pickProposal([{ mv: { prop: { text: 'D', to: 2 } } }]) === '' && M.pickProposal([]) === '');
 ok('리포트', M.report(mv, { no: 13, name: '스쿼트와 발목' }).title === 'ep13. 스쿼트와 발목' && M.report(mv).hw.length === 2);
+const v2 = M.upgrade({ cond: 'good', chal: [], items: [], hw: null, next: { name: '', goal: '' }, sat: 5, acc: '납득' });
+v2.tasks = [{ name: '벽 발목 가동', dose: '2세트' }, { name: 'b' }]; v2.out = { res: 'over', newNow: '맨몸 10회', good: '발목 과제' };
+ok('개편 노트 과제', M.homework(v2).join('|') === '벽 발목 가동 2세트|b');
+ok('개편 노트 결론', M.challengeResult(v2) === '기댓값 넘음 · 새로 되는 것: 맨몸 10회' && M.special(v2) === '컨디션 좋음 · 발목 과제 · 납득 납득 · 만족 5/5');
+ok('지난 결론·과제', M.lastOut([{ mv: v2 }]).indexOf('기댓값 넘음') === 0 && M.pastTasks([{ mv: v2 }, { mv: v2 }]).length === 2 && M.lastOut([]) === '');
 console.log(f ? '실패 ' + f : '모두 통과'); process.exit(f ? 1 : 0);
