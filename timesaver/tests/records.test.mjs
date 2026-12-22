@@ -43,3 +43,11 @@ test('그래프 SVG 가 만들어져요', () => {
   const h = T.chart(s, 'e1rm', 'visit'); assert.match(h, /<svg/); assert.match(h, /polyline/); assert.match(h, /#D9731A/);
   assert.equal(T.chart({ wlp: [], rune: [] }, 'e1rm', 'visit'), '');
 });
+
+test('날짜별 목록은 서명·밀림·루틴을 같은 시간끼리 모아 최근 순으로 둬요', () => {
+  const r = J(T.dayList(
+    [{ day: '2026-12-15', start_min: 600, slots: [{ id: 'sq', sets: [{ w: 1, r: 1 }] }] }, { day: '2026-12-01', start_min: 600, slots: [] }],
+    [{ class_day: '2026-12-15', class_start_min: 600 }],
+    [{ it: { day: '2026-12-19', start_min: 600 } }]));
+  assert.deepEqual(r.map(x => [x.day, !!x.sig, !!x.missing, !!x.lesson]), [['2026-12-19', false, true, false], ['2026-12-15', true, false, true]]);
+});

@@ -34,6 +34,18 @@
     return { hw: hw.slice(0, 3), extra: { p_result: cut(res.join(' · '), 200) || null, p_special: cut(spe.join(' · '), 200) || null, p_next: cut(nx.join(' / '), 120) || null } };
   }
 
+  async function sign(it, p) {   // 지난 수업(밀린 서명)도 같은 서명창을 써요
+    let mv = null;
+    try { const r = await sb.from('wlp_lessons').select('mv').eq('schedule_id', it.id).maybeSingle(); if (r.data) mv = r.data.mv } catch (e) { /* 메모 없이 서명만 받아요 */ }
+    const c = collect(p, mv);
+    padStep(it, p, c.hw, c.extra);
+  }
+  const clockText = () => {
+    const d = new Date(), two = v => String(v).padStart(2, '0');
+    return { day: (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + '일월화수목금토'[d.getDay()] + ')', time: two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()) };
+  };
+  const lessonText = it => { const x = new Date(String(it.day).slice(0, 10) + 'T00:00:00Z'); return (x.getUTCMonth() + 1) + '월 ' + x.getUTCDate() + '일 (' + '일월화수목금토'[x.getUTCDay()] + ') ' + hm(it.start_min) + ' 수업' };
+
   async function open(id) {
     const o = TD(), it = o.items.find(x => String(x.id) === String(id)); if (!it) return;
     const p = tdPerson(it, o.people, o.les);
@@ -47,13 +59,16 @@
   }
 
   function padStep(it, p, hw, extra) {
-    mount(`<div class="cp-in cp-pad"><h2>${esc(p.name)} 회원님</h2>
+    mount(`<div class="cp-in cp-pad"><div class="cp-clock"><svg class="cpi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><div><span id="cp-day"></span><time id="cp-time"></time></div></div>
+      <div><h2>${esc(p.name)} 회원님</h2><p class="cp-s">${lessonText(it)}</p></div>
       <div class="cp-cv"><canvas id="cp-cv" aria-label="서명 칸"></canvas><div class="cp-hint" id="cp-hint">여기에 서명해 주세요</div></div>
       <div class="cp-acts"><button type="button" class="cp-b" data-k="clr">${svg('eraser')}지우기</button><button type="button" class="cp-b" data-k="und">${svg('undo')}한 획 취소</button>
       <button type="button" class="cp-b pri" data-k="ok" disabled>${svg('check')}완료</button></div>
       <button type="button" class="cp-b cp-back" data-k="back">닫기</button></div>`);
     const cv = host.querySelector('#cp-cv'), ctx = cv.getContext('2d'), ok = host.querySelector('[data-k=ok]');
     let strokes = [], stroke = null, t0 = 0;
+    const tick = () => { const t = clockText(), a = host && host.querySelector('#cp-day'); if (!a || !cv.isConnected) return clearInterval(timer); a.textContent = t.day; host.querySelector('#cp-time').textContent = t.time };
+    const timer = setInterval(tick, 500); tick();
     const draw = (c, list, s, lw) => {
       c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#111'; c.fillStyle = '#111'; c.lineWidth = lw;
       list.forEach(st => {
@@ -115,8 +130,9 @@
     const left = r.data && r.data.remain && r.data.remain.left;
     toast(r.error ? '이미 서명을 받은 수업이에요' : pending ? '서명을 보관했어요 · 정산 때 회원에 연결해요' : skipped ? '완료했어요 · 도전 결과·특이사항은 저장하지 못했어요 (SQL 19단계 필요)' : '수업을 완료했어요' + (left != null ? ' · 잔여 ' + left + '회' : ''));
     const o = TD(); o.loaded = false; if (typeof render === 'function') render();
+    window.dispatchEvent(new Event('ts-signed'));
     if (!r.error && !pending && p.member_id && window.WLP_RUNE) WLP_RUNE.send(it, p).then(x => { if (x === 'ok' || x === 'upd') toast('룬PT 회원 앱으로 루틴을 보냈어요'); else if (x !== 'none') toast('룬PT 회원 앱으로 보내지 못했어요: ' + x); });
   }
 
-  window.WLP_COMPLETE = { open };
+  window.WLP_COMPLETE = { open, sign };
 })();

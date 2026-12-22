@@ -28,7 +28,7 @@ export function initHome({ sb, uid }) {
   const d = new Date(Date.now() + KST);
   const host = document.createElement('div');
   host.id = 'home'; host.className = 'hm';
-  host.innerHTML = '<div class="hm-in"><div class="hm-head"><div class="hm-hr"><h1 id="hm-t">오늘 수업</h1><div class="hm-dn"><button type="button" data-day="-1" aria-label="전날">' + SVG('<path d="m15 18-6-6 6-6"/>') + '</button><button type="button" data-day="0" class="hm-td">오늘</button><button type="button" data-day="1" aria-label="다음 날">' + SVG('<path d="m9 18 6-6-6-6"/>') + '</button></div></div><div class="hm-d" id="hm-dd">' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + DOW[d.getUTCDay()] + '요일</div><div class="hm-gc" id="hm-gc"></div></div><div id="hm-body"></div></div><div id="hm-toast" class="hm-toast" role="status" hidden></div>';
+  host.innerHTML = '<div class="hm-in"><div class="hm-head"><div class="hm-hr"><h1 id="hm-t">오늘 수업</h1><div class="hm-dn"><button type="button" data-day="-1" aria-label="전날">' + SVG('<path d="m15 18-6-6 6-6"/>') + '</button><button type="button" data-day="0" class="hm-td">오늘</button><button type="button" data-day="1" aria-label="다음 날">' + SVG('<path d="m9 18 6-6-6-6"/>') + '</button></div></div><div class="hm-d" id="hm-dd">' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + DOW[d.getUTCDay()] + '요일</div><div class="hm-gc" id="hm-gc"></div></div><button type="button" class="bl-btn" id="hm-bl" hidden></button><div id="hm-body"></div></div><div id="hm-toast" class="hm-toast" role="status" hidden></div>';
   const nav = document.createElement('nav');
   nav.id = 'hnav'; nav.className = 'hnav'; nav.setAttribute('aria-label', '메뉴');
   nav.innerHTML = TABS.map(([k, l], i) => '<button type="button" data-hm="' + k + '" class="' + (i === 0 ? 'on' : '') + '"' + (i === 0 ? ' aria-current="page"' : '') + '>' + IC[k] + '<span>' + l + '</span></button>').join('');
@@ -42,6 +42,7 @@ export function initHome({ sb, uid }) {
   const body = host.querySelector('#hm-body');
   window.render = () => { if (document.getElementById('hm-body')) body.innerHTML = window.vToday(); };
   window.render();
+  if (window.WLP_BACKLOG) window.WLP_BACKLOG.mount(host.querySelector('#hm-bl'), uid);
   const shownDay = () => (TD().day || kstToday());
   // 구글 캘린더에서 가져온 시각과, 수업이 아닌 걸로 본 일정(없는 줄 알고 넘어가지 않게 눈에 보이게)
   let gcOpen = false;
@@ -110,7 +111,7 @@ export function initHome({ sb, uid }) {
     document.body.classList.toggle('hm-lock', k === 'today' || k === 'members');
     if (k === 'members') window.WLP_MEMBERS.show(mem, uid);
     if (k === 'cal' || k === 'today') window.dispatchEvent(new Event('ts-cal'));
-    if (k === 'today') { if (window.S.td) window.S.td.loaded = false; window.render(); }
+    if (k === 'today') { if (window.S.td) window.S.td.loaded = false; window.render(); if (window.WLP_BACKLOG) window.WLP_BACKLOG.refresh(); }
     else window.scrollTo(0, 0);
     if (k === 'cal' || k === 'stats') window.__tsView(k);   // 캘린더 = 일정만, 내 실적 = 정산만
   });
