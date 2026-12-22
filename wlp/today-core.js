@@ -38,7 +38,32 @@ function tdPerson(it, people, les) {
 }
 
 
-  const api = { tdTag, tdSplit, tdJoin, tdBest, tdLastTop, tdHm, tdPerson, tdFree, TD_UP };
+  const tdNorm = x => String(x || '').replace(/\s+/g, '');
+  /* 취소·노쇼가 이미 1회 차감된 칸인지 (수업 전날 밤 12시 뒤에 바꾼 PT) */
+  function tdDeducted(it, les) {
+    const l = les && les[it.id];
+    return !!(l && it.kind === 'PT' && (it.status === '취소' || it.status === '노쇼') && !(l.status_set_at && tdFree(it.day, Date.parse(l.status_set_at))));
+  }
+  /* 같은 날 같은 이름 일정 묶음. del: 지울 수 있는 칸, rec: 잘못 등록된 것 같은 칸(없으면 null)
+     o: { les, signed: 서명한 칸 id Set, kept: '둘 다 맞아요' 누른 묶음 key 배열, gone: it => 구글에 없음 } */
+  function tdDups(items, o) {
+    const by = new Map();
+    (items || []).forEach(it => { const n = tdNorm(it.member_name); if (n) { const k = String(it.day).slice(0, 10) + '|' + n; by.set(k, (by.get(k) || []).concat([it])) } });
+    const out = [];
+    by.forEach((list, k) => {
+      if (list.length < 2) return;
+      const key = k + '|' + list.map(x => x.id).sort().join(',');
+      if ((o.kept || []).includes(key)) return;
+      const del = list.filter(x => x.status !== '완료' && !(o.signed && o.signed.has(String(x.id))) && !tdDeducted(x, o.les));
+      if (!del.length) return;
+      const one = a => a.length === 1 ? a[0].id : null;
+      const miss = del.filter(x => o.gone && o.gone(x)), cancel = del.filter(x => x.status === '취소');
+      out.push({ key, ids: list.map(x => x.id), del: del.map(x => x.id), rec: miss.length ? one(miss) : one(cancel) });
+    });
+    return out;
+  }
+
+  const api = { tdDups, tdDeducted, tdTag, tdSplit, tdJoin, tdBest, tdLastTop, tdHm, tdPerson, tdFree, TD_UP };
   root.WLP_TODAY = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

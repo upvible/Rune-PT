@@ -16,7 +16,22 @@ const TD_IC = {
   pen: '<svg class="tdi" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg>',
   warn: '<svg class="tdi" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>'
 };
-const { tdTag, tdSplit, tdJoin, tdBest, tdLastTop, tdHm, tdPerson, tdFree } = window.WLP_TODAY;   // 순수 계산은 today-core.js
+const { tdTag, tdSplit, tdJoin, tdBest, tdLastTop, tdHm, tdPerson, tdFree, tdDups } = window.WLP_TODAY;   // 순수 계산은 today-core.js
+
+const tdKept = () => { try { return JSON.parse(localStorage.getItem('wlp-dup-ok') || '[]') } catch (e) { return [] } };
+async function tdMake(it, extra) {   // 회원 카드를 만들고 이 수업에 연결
+  const o = TD(), row = Object.assign({ name: String(it.member_name).trim(), temp: false, owner_id: schMe(), source: 'manual' }, extra);
+  let person;
+  if (DEMO || !sb) person = Object.assign({ id: 'dp' + Date.now() }, row);
+  else {
+    const r = await sb.from('wlp_people').insert(row).select('*').single();
+    if (r.error) { toast('카드를 만들지 못했어요: ' + r.error.message.slice(0, 40)); return }
+    person = r.data;
+  }
+  o.people.push(person); o.pop = { kind: 'link', it };
+  await TD_A.tdLinkTo(null, person.id);
+  o.loaded = false; render();   // 잔여·버튼을 다시 읽어요
+}
 
 /* ---------- 불러오기 ---------- */
 async function tdLoad() {
@@ -38,7 +53,7 @@ async function tdLoad() {
     const [a, b, c] = await Promise.all([
       sb.from('wlp_schedule').select('*').eq('staff_id', me).eq('day', t).order('start_min'),
       sb.from('wlp_people').select('*').eq('owner_id', me).is('merged_into', null).order('name'),
-      sb.from('wlp_lessons').select('id,schedule_id,person_id,status,goal,hw,special,next_topic,mv').eq('staff_id', me).eq('day', t)]);
+      sb.from('wlp_lessons').select('id,schedule_id,person_id,status,status_set_at,goal,hw,special,next_topic,mv').eq('staff_id', me).eq('day', t)]);
     const bad = [a, b, c].find(x => x.error); if (bad) throw bad.error;
     o.items = a.data || []; o.people = b.data || []; o.les = {}; (c.data || []).forEach(l => { o.les[l.schedule_id] = l });
     o.remain = {};   // 카드의 잔여는 서버 계산(노쇼·취소 규칙 포함)을 써요. 못 읽으면 입력해 둔 값을 그대로 보여요
@@ -46,6 +61,8 @@ async function tdLoad() {
     await Promise.all(ids.map(async id => { try { const r = await sb.rpc('wlp_person_remain', { p_person: id }); if (!r.error && r.data && r.data.left != null) o.remain[id] = r.data.left } catch (e) { } }));
     o.pend = [];   // 서명만 받고 회원 연결을 기다리는 수업 (wlp-schema-23.sql 실행 전이면 비어 있어요)
     try { const pr = await sb.from('wlp_class_done').select('schedule_id,person_id,class_day,class_start_min').eq('staff_id', me).eq('status', 'pending').order('class_day', { ascending: false }); if (!pr.error) o.pend = pr.data || [] } catch (e) { }
+    o.signed = new Set();   // 서명한 칸은 지울 수 없어요
+    try { const sr = await sb.from('wlp_class_done').select('schedule_id').eq('staff_id', me).in('schedule_id', o.items.map(i => i.id)); if (!sr.error) (sr.data || []).forEach(x => o.signed.add(String(x.schedule_id))) } catch (e) { }
     o.loaded = true;
   } catch (e) { o.err = String((e && e.message) || e).slice(0, 80); o.loaded = true }
   render();
@@ -60,7 +77,9 @@ async function tdHist(pid) {
 function vToday() {
   const o = TD();
   if (!o.loaded) { if (!o.busy) { o.busy = true; setTimeout(() => tdLoad().finally(() => { o.busy = false }), 0) } return '<div class="wrap"><p class="sub">불러오는 중…</p></div>' }
+  const dups = tdDups(o.items, { les: o.les, signed: o.signed, kept: tdKept(), gone: x => !!(window.__tsGone && window.__tsGone(x)) });
   const cards = o.items.map(it => {
+    const g = dups.find(d => d.ids.includes(it.id)), canDel = !!g && g.del.includes(it.id), rec = !!g && g.rec === it.id;
     const p = tdPerson(it, o.people, o.les), done = it.status === '완료', isPT = it.kind === 'PT';
     const kind = isPT ? 'PT' : /OT/.test(it.kind) ? 'OT' : '서비스', rm = p && o.remain && o.remain[p.id] != null ? o.remain[p.id] : p && p.pass_left, left = rm != null && isPT ? ` · 잔여 ${rm}회` : '';
     const pend = (o.pend || []).some(x => String(x.schedule_id) === String(it.id));
@@ -70,14 +89,17 @@ function vToday() {
     const canSign = !!p && isPT && it.status === '예정' && String(it.day).slice(0, 10) <= schToday() && !pend;   // 서명받기 = 수업 완료 (서명을 받으면 그 수업이 완료돼요)
     const signBtn = canSign ? `<button class="tdb gr" data-a="tdDone" data-v="${it.id}">${TD_IC.pen}${window.WLP_COMPLETE ? '서명받기' : '수업 완료'}</button>` : '';
     const mvOn = !!(p && p.mv_mode === 'member'), mvSw = p && isPT && it.status === '예정' ? `<span class="tdmv"><span class="sub">무브먼트</span><button type="button" class="tdsw${mvOn ? ' on' : ''}" role="switch" aria-checked="${mvOn}" aria-label="${tdEsc(it.member_name || '')} 무브먼트 노트" data-a="tdMvMode" data-v="${it.id}"><i></i></button></span>` : '';
-    const btns = p && p.mv_mode === 'member' && isPT ? mvBtns() : (!p ? `<button class="tdb ye" data-a="tdLink" data-v="${it.id}">${TD_IC.link}회원 연결</button>` :
+    const fresh = !p && !!it.member_name && it.status === '예정';   // 회원 카드에 없는 이름: OT / 신규(수업권 발행) / 기존 회원
+    const btns = p && p.mv_mode === 'member' && isPT ? mvBtns() : (!p ? (fresh ? `<button class="tdb" data-a="tdOT" data-v="${it.id}">OT 회원</button><button class="tdb ye" data-a="tdNew" data-v="${it.id}">신규 · 수업권</button><button class="tdb" data-a="tdLink" data-v="${it.id}">${TD_IC.link}기존 회원</button>` : `<button class="tdb ye" data-a="tdLink" data-v="${it.id}">${TD_IC.link}회원 연결</button>`) :
       `<button class="tdb ye" data-a="tdPop" data-v="hw:${it.id}">${TD_IC.hist}지난과제</button>` +
       (isPT && it.status === '예정' ? `<button class="tdb bl" data-a="tdPop" data-v="ch:${it.id}">${TD_IC.target}오늘 도전</button>` : '')) + (p && window.WLP_ROUTINE && it.status !== '노쇼' && it.status !== '취소' ? `<button class="tdb ye" data-a="tdRt" data-v="${it.id}">${TD_IC.list}루틴</button>` : '') + more;
-    const html = `<div class="card" style="gap:10px${done ? ';opacity:.75' : ''}"><div class="row" style="justify-content:space-between;gap:8px"><span><b style="font-size:17px">${tdHm(it.start_min)}</b> <b style="font-size:17px">${tdEsc(it.member_name || '')}</b></span>${chip || mvSw}</div>
-      <div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span class="sub">${kind}${p && p.temp ? ' · 임시 이름' : ''}${left}</span>${signBtn}</div>${(() => { const mm = window.__tsMemo && window.__tsMemo(it); return mm ? `<div class="sub" style="color:var(--ink,inherit)">${tdEsc(mm)}</div>` : ''; })()}<div class="row" style="gap:8px;flex-wrap:wrap">${btns}</div></div>`;
+    const html = `<div class="card" style="gap:10px${done ? ';opacity:.75' : ''}${rec ? ';border-color:#b91c1c' : ''}"><div class="row" style="justify-content:space-between;gap:8px"><span><b style="font-size:17px">${tdHm(it.start_min)}</b> <b style="font-size:17px">${tdEsc(it.member_name || '')}</b></span>${rec ? '<span class="tdchip" style="background:#7f1d1d;color:#fff;margin-left:auto">삭제 추천</span>' : ''}${chip || mvSw}</div>
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span class="sub">${kind}${p && p.temp ? ' · 임시 이름' : ''}${left}</span>${signBtn}</div>${(() => { const mm = window.__tsMemo && window.__tsMemo(it); return mm ? `<div class="sub" style="color:var(--ink,inherit)">${tdEsc(mm)}</div>` : ''; })()}<div class="row" style="gap:8px;flex-wrap:wrap">${btns}${canDel ? `<button class="tdb" style="margin-left:auto;${rec ? 'background:#b4441c;border-color:#b4441c;color:#fff' : 'color:#e0663c'}" data-a="tdDel" data-v="${it.id}">삭제</button>` : ''}</div></div>`;
     // 같은 시간·같은 이름의 칸이 둘 이상이면(중복), 오른쪽으로 밀어서 그 칸 하나를 지울 수 있어요
     const dup = !done && !pend && o.items.filter(x => x.start_min === it.start_min && (x.member_name || '') === (it.member_name || '') && x.kind === it.kind).length > 1;
-    return dup ? `<div class="tdsl" data-sw="${it.id}"><div class="tdsl-bg">${TD_IC.more}삭제</div>${html}</div>` : html;
+    const last = g && o.items.filter(x => g.ids.includes(x.id)).pop().id === it.id;
+    const keep = last ? `<button class="tdb" style="align-self:flex-end" data-a="tdKeep" data-v="${tdEsc(g.key)}">${tdEsc(it.member_name)} · 둘 다 맞아요</button>` : '';
+    return (dup && canDel ? `<div class="tdsl" data-sw="${it.id}"><div class="tdsl-bg">${TD_IC.more}삭제</div>${html}</div>` : html) + keep;
   }).join('');
   const pendCard = (o.pend || []).length ? `<div class="card" style="gap:6px"><b>서명 매칭 대기 ${o.pend.length}건</b>${o.pend.map(x => { const nm = (o.people.find(q => q.id === x.person_id) || {}).name || ''; return `<div class="row" style="justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid rgba(127,127,127,.2)"><span>${tdEsc(String(x.class_day).slice(5, 10).replace('-', '/'))} ${tdHm(x.class_start_min)} <b>${tdEsc(nm)}</b></span><button class="tdb bl" data-a="tdPLink" data-v="${x.schedule_id}">${TD_IC.link}연결</button></div>` }).join('')}</div>` : '';
   return `${TD_CSS}<div class="wrap" style="padding-bottom:90px">${o.err ? `<div class="card"><p class="sub">${tdEsc(o.err)}</p></div>` : ''}${pendCard}${cards || '<div class="card"><p class="sub">오늘 수업이 없어요</p></div>'}</div>${tdSheet()}`;
@@ -103,6 +125,11 @@ function tdSheet() {
       <input id="tdQ" type="text" placeholder="회원 이름 검색" autocomplete="off" oninput="TD_A.tdQ(this.value)" style="margin:4px 0 8px">
       <div id="tdLinkList">${list.map(x => `<div class="row" data-nm="${tdEsc(x.name)}" style="justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid rgba(127,127,127,.2)"><span style="min-width:0"><b>${tdEsc(x.name)}</b>${x.temp ? ' <span class="sub">임시</span>' : ''}${x.pass_left != null && x.kind !== 'OT' ? ` <span class="sub">잔여 ${x.pass_left}회</span>` : ''}</span><button class="tdb bl" style="min-height:44px;flex:none" data-a="tdLinkTo" data-v="${tdEsc(x.id)}">연결</button></div>`).join('') || '<p class="sub">담당 회원이 없어요</p>'}</div>
       <div class="row" style="gap:8px;margin-top:12px"><button class="btn" style="flex:1" data-a="tdClose">닫기</button>${p.kind === 'link' ? '<button class="btn pri" style="flex:2" data-a="tdLinkNew">새 회원 카드 만들기</button>' : ''}</div>`;
+  } else if (p.kind === 'new') {
+    body = `<h2 class="tdh">${tdEsc(p.it.member_name)} · 수업권</h2>
+      <div class="row" style="gap:8px">${[10, 20, 30].map(n => `<button class="tdq${p.n === n ? ' on' : ''}" style="min-height:48px;flex:1" data-a="tdCount" data-v="${n}" aria-pressed="${p.n === n}">${n}회</button>`).join('')}</div>
+      <input id="tdN" type="number" inputmode="numeric" min="1" value="${p.n}" aria-label="횟수" style="margin-top:8px">
+      <div class="row" style="gap:8px;margin-top:12px"><button class="btn" style="flex:1" data-a="tdClose">닫기</button><button class="btn pri" style="flex:2" data-a="tdIssue">발행</button></div>`;
   } else if (p.kind === 'hw') {
     const h = p.hist, last = h[0], ladder = last ? tdLadder(last) : '';
     body = `<h2 class="tdh">지난과제 · ${tdEsc(p.person.name)}</h2>` +
@@ -147,14 +174,49 @@ const TD_A = {
   tdDel: async (id) => {   // 중복 칸 하나 지우기 (서명으로 완료된 칸·완료 수업은 지우지 않아요)
     const o = TD(), it = o.items.find(x => String(x.id) === String(id)); if (!it) return;
     if (it.status === '완료') { toast('완료된 수업은 지울 수 없어요'); return }
-    if (!window.confirm(tdHm(it.start_min) + ' ' + (it.member_name || '') + ' 중복 칸을 지울까요?\n이 칸의 노트·루틴 기록은 함께 사라져요.')) { render(); return }
+    if (window.WLP_TODAY.tdDeducted(it, o.les)) { toast('이미 차감된 칸은 지울 수 없어요'); render(); return }
+    if (!window.confirm(tdHm(it.start_min) + ' ' + (it.member_name || '') + ' 일정을 지울까요?\n이 칸의 노트·루틴 기록은 함께 사라져요.')) { render(); return }
     if (!DEMO && sb) {
       const d = await sb.from('wlp_class_done').select('schedule_id').eq('schedule_id', it.id).limit(1);
       if (d.data && d.data.length) { toast('서명으로 완료된 칸은 지울 수 없어요'); render(); return }
+      // 타임세이버 일정에 표시를 남기면 서버가 그 일정을 '취소'로 남겨요. 그래야 구글 캘린더에서 다시 들어오지 않아요
+      const c = await sb.from('cell_events').select('id,note').eq('wlp_id', it.id);
+      for (const e of (c.data || [])) {
+        const u = await sb.from('cell_events').update({ note: Object.assign({}, e.note, { _del: 1 }) }).eq('id', e.id);
+        if (u.error) { toast('지우지 못했어요: ' + u.error.message.slice(0, 50)); render(); return }
+      }
       const r = await sb.from('wlp_schedule').delete().eq('id', it.id).select('id');
       if (r.error || !(r.data && r.data.length)) { toast('지우지 못했어요' + (r.error ? ': ' + r.error.message.slice(0, 50) : ' (권한이 없어요)')); render(); return }
     }
-    o.items = o.items.filter(x => x.id !== it.id); toast('중복 칸을 지웠어요'); render();
+    o.items = o.items.filter(x => x.id !== it.id); toast('일정을 지웠어요'); render();
+  },
+  tdKeep: (b, v) => { try { localStorage.setItem('wlp-dup-ok', JSON.stringify(tdKept().concat([v]).slice(-200))) } catch (e) { toast('이 기기에 저장하지 못했어요') } render() },
+  tdOT: async (b, v) => {   // 회원 카드에 없는 이름을 OT 회원으로: 일정 종류를 OT 로 바꾸고 OT 카드를 만들어 연결
+    const o = TD(), it = o.items.find(x => String(x.id) === String(v)); if (!it || o.making) return;
+    if (!window.confirm(it.member_name + '님을 OT 회원으로 등록할까요?')) return;
+    o.making = true;
+    try {
+      if (!/OT/.test(it.kind)) {
+        if (!DEMO && sb) { const r = await sb.from('wlp_schedule').update({ kind: 'OT1', updated_at: new Date().toISOString() }).eq('id', it.id).select('id'); if (r.error || !(r.data && r.data.length)) { toast('바꾸지 못했어요' + (r.error ? ': ' + r.error.message.slice(0, 40) : '')); return } }
+        it.kind = 'OT1';
+      }
+      await tdMake(it, { kind: 'OT' });
+    } finally { o.making = false }
+  },
+  tdNew: (b, v) => { const o = TD(), it = o.items.find(x => String(x.id) === String(v)); if (!it) return; o.pop = { kind: 'new', it, n: 10 }; render() },
+  tdCount: (b, v) => { const p = TD().pop; if (p && p.kind === 'new') { p.n = Number(v); render() } },
+  tdIssue: async () => {
+    const o = TD(), p = o.pop; if (!p || p.kind !== 'new' || o.making) return;
+    const n = Math.floor(Number((document.getElementById('tdN') || {}).value));
+    if (!(n > 0 && n <= 500)) { toast('횟수를 넣어 주세요'); return }
+    o.making = true;
+    try {
+      if (/OT/.test(p.it.kind)) {   // OT 로 적힌 일정을 신규 PT 로
+        if (!DEMO && sb) { const r = await sb.from('wlp_schedule').update({ kind: 'PT', updated_at: new Date().toISOString() }).eq('id', p.it.id).select('id'); if (r.error || !(r.data && r.data.length)) { toast('바꾸지 못했어요'); return } }
+        p.it.kind = 'PT';
+      }
+      await tdMake(p.it, { kind: 'PT', pass_left: n, pass_n: 0, pass_base_day: schToday() });
+    } finally { o.making = false }
   },
   tdMark: async (b, v) => {   // 노쇼·취소로 바꾸기 / 예정으로 되돌리기 (서버 함수 wlp_lesson_mark, SQL 18)
     const o = TD(), p = o.pop; if (!p || p.kind !== 'more') return;
