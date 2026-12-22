@@ -45,16 +45,21 @@
   async function loadBooked() {   // 캘린더에 예약된 앞으로의 PT. 실패해도 목록은 그대로 보여요
     try {
       const f28 = WLP_TKVIEW.addDays(today(), -27);
-      const r = await sb.from('wlp_schedule').select('day,member_name,person_id,status').eq('staff_id', M.uid).eq('kind', 'PT').in('status', ['예정', '완료']).gte('day', f28).order('day').limit(3000);
-      if (r.error) throw r.error;
+      let rows = [];   // 서버가 한 번에 1000건까지만 줘서 나눠 읽어요
+      for (let i = 0; i < 5000; i += 1000) {
+        const r = await sb.from('wlp_schedule').select('day,member_name,person_id,status').eq('staff_id', M.uid).eq('kind', 'PT').in('status', ['예정', '완료']).gte('day', f28).order('day').order('id').range(i, i + 999);
+        if (r.error) throw r.error;
+        rows = rows.concat(r.data || []);
+        if ((r.data || []).length < 1000) break;
+      }
       const nm = WLP_TKVIEW.nameMap(M.people); M.booked = {};
-      (r.data || []).forEach(x => {
+      rows.forEach(x => {
         const id = x.person_id || nm[String(x.member_name || '').replace(/\s+/g, '')]; if (!id) return;
         if (x.status === '예정' && x.day >= today()) (M.booked[id] = M.booked[id] || []).push(x.day);
         else if (x.status === '완료' && x.day <= today()) (M.past[id] = M.past[id] || new Set()).add(x.day);
       });
     } catch (e) { M.booked = {} }
-    if (M.open.size) draw();
+    draw();
   }
   async function loadLinks() {   // 정식 PT 회원마다 링크 상태. 실패하면 칩만 안 보여요
     const links = {}; let bad = false;
@@ -62,11 +67,17 @@
     M.links = bad && !Object.keys(links).length ? null : links; draw();
   }
 
+  function weekOf(p) {   // 주당 횟수: 최근 4주 평균, 없으면 지난달 소진
+    const pm = WLP_TKVIEW.prevMonth(today()), mine = p.pace_month === pm ? (Number(p.pace_n) || 0) : 0, pace = Math.max(mine, M.pace[p.id] || 0);
+    const dim = new Date(+pm.slice(0, 4), +pm.slice(5, 7), 0).getDate();
+    return WLP_TKVIEW.weekRate([...(M.past[p.id] || [])], M.booked[p.id], today()) || pace * 7 / dim;
+  }
   function row(p) {
     const l = left(p), br = WLP_MLIST.bar(l, p.pass_left), lk = M.links && WLP_MLIST.linkText(M.links[p.id]);
-    const chips = [p.temp ? '<span class="mb-chip">임시</span>' : '', br && br.warn ? '<span class="mb-chip warn">재등록</span>' : '', lk ? '<span class="mb-chip">' + lk + '</span>' : ''].join('');
+    const renew = l != null && !p.ended && l <= WLP_TKVIEW.renewAt(weekOf(p));   // 수업 기록이 없어도 잔여가 적으면 보라색
+    const chips = [p.temp ? '<span class="mb-chip">임시</span>' : '', renew ? '<span class="mb-chip soon">재등록</span>' : '', lk ? '<span class="mb-chip">' + lk + '</span>' : ''].join('');
     return `<div class="card mb-row"><div class="mb-top"><b>${E(p.name)}</b><span class="mb-k">${p.kind === 'OT' ? 'OT' : 'PT'}</span>${p.kind === 'OT' ? `<span class="mb-sp"></span>${chips}` : nmHtml(p)}</div>
-      ${p.kind === 'OT' ? '' : `<div class="mb-bar" role="img" aria-label="잔여 ${l == null ? '미입력' : l + '회'}"><i style="width:${br ? br.pct : 0}%" class="${br && br.warn ? 'w' : ''}"></i></div>
+      ${p.kind === 'OT' ? '' : `<div class="mb-bar" role="img" aria-label="잔여 ${l == null ? '미입력' : l + '회'}"><i style="width:${br ? br.pct : 0}%" class="${renew ? 's' : ''}"></i></div>
       <div class="mb-sub">${l == null ? '잔여 미입력' : '잔여 ' + l + '회'}${p.pass_svc ? ' · 서비스 ' + p.pass_svc + '회' : ''}${M.last[p.id] ? ' · 마지막 ' + md(M.last[p.id]) : ''}<span class="mb-sp"></span>${chips}</div>`}
       <div class="mb-acts">${p.kind === 'OT' ? '' : `<button type="button" class="mb-b${M.open.has(p.id) ? ' on' : ''}" data-m="tk" data-v="${E(p.id)}" aria-expanded="${M.open.has(p.id)}">${ic('ticket')}수업권</button><button type="button" class="mb-b" data-m="pass" data-v="${E(p.id)}">${ic('pen')}잔여 입력</button>`}${p.temp && p.kind !== 'OT' ? `<button type="button" class="mb-b" data-m="formal" data-v="${E(p.id)}">${ic('ok')}정식 회원으로</button>` : ''}${WLP_MLIST.eligible(p) ? `<button type="button" class="mb-b" data-m="link" data-v="${E(p.id)}">${ic('link')}링크</button>` : ''}<button type="button" class="mb-b" data-m="edit" data-v="${E(p.id)}">${ic('pen')}수정</button>${p.kind !== 'OT' && window.WLP_REC ? `<button type="button" class="mb-b" data-m="rec" data-v="${E(p.id)}">${ic('chart')}기록</button>` : ''}${p.kind !== 'OT' && window.WLP_RUNE ? `<button type="button" class="mb-b" data-m="rune" data-v="${E(p.id)}">${ic('link')}${p.member_id ? '룬PT 연결됨' : '룬PT 연결'}</button>` : ''}</div>${p.kind !== 'OT' && M.open.has(p.id) ? tkHtml(p) : ''}</div>`;
   }
@@ -76,9 +87,7 @@
     if (t.err) return `<div class="tk"><p class="mb-sub">${E(t.err)}</p></div>`;
     const R = WLP_TKVIEW.rows(t.tickets, t.uses, left(p));
     if (!R.list.length) return '<div class="tk"><p class="mb-sub">등록된 수업권이 없어요</p></div>';
-    const pm = WLP_TKVIEW.prevMonth(today()), mine = p.pace_month === pm ? (Number(p.pace_n) || 0) : 0, pace = Math.max(mine, M.pace[p.id] || 0);
-    const dim = new Date(+pm.slice(0, 4), +pm.slice(5, 7), 0).getDate();
-    const wk = WLP_TKVIEW.weekRate([...(M.past[p.id] || [])], M.booked[p.id], today()) || pace * 7 / dim;   // 최근 4주 평균, 없으면 지난달 소진
+    const wk = weekOf(p);
     const fc = WLP_TKVIEW.forecast(R.cur, M.booked[p.id], wk, today(), WLP_TKVIEW.renewAt(wk));
     const ban = !fc ? '' : fc.state === 'out' ? `<div class="tk-ban soon">${ic('clock')}수업권을 다 썼어요. 재등록 시점이에요</div>` : `<div class="tk-ban${fc.state === 'soon' ? ' soon' : ''}">${ic('clock')}전월과 비슷하게 수업하면 재등록 예상 시점은 ${E(fc.label)} 정도예요</div>`;
     const num = (a, b) => `<div class="tk-n"><span>(기준 11말 <b>${a}회</b>)</span><span>(현재 잔여 <b>${b}회</b>)</span></div>`;
