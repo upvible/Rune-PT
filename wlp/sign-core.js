@@ -27,6 +27,25 @@ const WLP_SIGN = (() => {
     const used = done + deducted.length, total = person.pass_left + bonus;
     return { left: Math.max(total - used, 0), total, used: Math.min(used, total), svcBonus };
   }
+  /* 밀린 서명: 이미 지난 PT 중 '예정'으로 남아 있고 서명이 없는 수업.
+     잔여를 넣은 날(pass_base_day)보다 앞선 수업은 넣은 잔여에 이미 반영돼서 빼요(서명하면 한 번 더 빠져요). */
+  function backlog(rows, done, people, opt) {
+    const signed = new Set((done || []).map(x => String(x.schedule_id)));
+    const find = it => {
+      const m = (people || []).filter(p => !p.merged_into && (p.name === it.member_name || (p.aliases || []).includes(it.member_name)));
+      return (it.person_id && (people || []).find(p => p.id === it.person_id && !p.merged_into)) || m.find(p => !p.temp) || m[0] || null;
+    };
+    const key = (it, p) => String(it.day).slice(0, 10) + ' ' + it.start_min + ' ' + (p ? p.id : it.member_name);
+    const list = (rows || []).filter(it => it.kind === 'PT').map(it => ({ it, p: find(it) }));
+    const taken = new Set(list.filter(x => x.it.status === '완료' || signed.has(String(x.it.id))).map(x => key(x.it, x.p)));
+    return list.filter(({ it, p }) => {
+      const day = String(it.day).slice(0, 10), k = key(it, p);
+      if (!p || it.status !== '예정' || signed.has(String(it.id)) || taken.has(k)) return false;
+      if (day < opt.from || day > opt.today || (day === opt.today && it.start_min > opt.nowMin)) return false;
+      if (p.pass_base_day && day < String(p.pass_base_day).slice(0, 10)) return false;
+      taken.add(k); return true;   // 같은 시간 중복 칸은 한 번만
+    }).sort((a, b) => String(b.it.day).localeCompare(String(a.it.day)) || b.it.start_min - a.it.start_min);
+  }
   const DOW = ['일', '월', '화', '수', '목', '금', '토'];
   const dt = d => new Date(String(d).slice(0, 10) + 'T00:00:00Z');
   const daysUntil = (day, today) => Math.round((dt(day) - dt(today)) / 864e5);
@@ -39,6 +58,6 @@ const WLP_SIGN = (() => {
   }
   /* 주소 # 뒤의 토큰만 받아요 (base64url 20~64자) */
   const tokenFrom = hash => { const t = String(hash || '').replace(/^#/, ''); return /^[A-Za-z0-9_-]{20,64}$/.test(t) ? t : null };
-  return { light, canSign, canCollect, sigPath, remain, isFree, daysUntil, dayLabel, dowLong, timeLabel, tokenFrom };
+  return { backlog, light, canSign, canCollect, sigPath, remain, isFree, daysUntil, dayLabel, dowLong, timeLabel, tokenFrom };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = WLP_SIGN;

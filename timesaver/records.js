@@ -99,23 +99,38 @@
     return (ex || '<div class="rc-sub">남은 종목 기록이 없어요</div>') + (hw ? '<div class="rc-hw"><b>과제</b> ' + E(hw).replace(/\n/g, '<br>') + '</div>' : '');
   }
 
+  /* 날짜·시간별 한 줄: 서명(받음 row / 밀림 item)과 루틴(수업 기록)을 모아요. 최근 것부터 */
+  function dayList(lessons, done, missing) {
+    const m = {};
+    const at = (day, start) => { const d = String(day).slice(0, 10), k = d + ' ' + (start == null ? '' : start); return m[k] || (m[k] = { key: k, day: d, start, lesson: null, sig: null, missing: null }) };
+    (done || []).forEach(x => { at(x.class_day, x.class_start_min).sig = x });
+    (missing || []).forEach(x => { at(x.it.day, x.it.start_min).missing = x });
+    (lessons || []).forEach(l => {
+      const has = (l.slots || []).some(x => x && x.id && (x.sets || []).length) || String(l.hw || '').trim();
+      if (has) at(l.day, l.start_min).lesson = l;
+    });
+    return Object.keys(m).map(k => m[k]).sort((a, b) => b.day.localeCompare(a.day) || (b.start || 0) - (a.start || 0));
+  }
+  const hm = n => n == null ? '' : ' ' + String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+  const signedAt = t => { const x = new Date(new Date(t).getTime() + 9 * 3600e3).toISOString(); return md(x) + ' ' + x.slice(11, 19) + ' 서명' };
+
   /* ---------- 화면 ---------- */
   const I = {
+    down: '<path d="m6 9 6 6 6-6"/>',
+    up: '<path d="m18 15-6-6-6 6"/>',
     chart: '<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>',
     list: '<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>',
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
   };
   const ic = k => '<svg class="rc-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + I[k] + '</svg>';
-  const CSS = '.rc-sh{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}.rc-card{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:var(--surface,var(--bg,#fff));color:var(--ink,inherit);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}.rc-h{display:flex;align-items:center;justify-content:space-between;gap:8px}.rc-h h2{margin:0;font-size:18px}.rc-i{width:18px;height:18px;flex:none}.rc-b{min-height:44px;padding:0 14px;border:1px solid var(--line,rgba(127,127,127,.35));border-radius:10px;background:var(--surface,transparent);color:inherit;font:inherit;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer}.rc-b.on{background:var(--ink,#111);color:var(--bg,#fff);border-color:var(--ink,#111)}.rc-row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.rc-sub{color:var(--muted,#777);font-size:14px}.rc-ls{border-top:1px solid var(--line,rgba(127,127,127,.25))}.rc-lh{width:100%;min-height:48px;display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;background:none;color:inherit;font:inherit;padding:8px 0;text-align:left;cursor:pointer}.rc-lb{padding:0 0 10px}.rc-ex{margin:3px 0}.rc-ex span{color:var(--muted,#777)}.rc-hw{margin-top:6px;font-size:14px}.rc-svg{width:100%;height:auto;display:block;color:inherit}.rc-sm{font-size:15px;margin:4px 0 0}.rc-lg{display:flex;gap:14px;font-size:13px;margin:6px 0}.rc-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}.rc-ch{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.rc-ch .rc-b{min-height:40px;flex:none}';
-  const S = { el: null, person: null, tab: 'list', lessons: null, pts: null, err: '', open: null, ex: null, metric: 'e1rm', mode: 'visit', runeErr: false };
+  const TABS = [['sig', '서명'], ['rt', '루틴'], ['all', '함께'], ['graph', '그래프']];
+  const CSS = '.rc-tabs .rc-b{flex:1;justify-content:center;padding:0 6px}.rc-w{width:100%;justify-content:center}.rc-sig{display:block;width:100%;max-width:320px;background:#fff;border-radius:8px;margin-bottom:4px}.rc-end{display:inline-flex;align-items:center;gap:8px}.rc-bd{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid var(--line,rgba(127,127,127,.35));color:var(--muted,#777)}.rc-bd.w{color:#e8590c;border-color:#e8590c}.rc-sh{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}.rc-card{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:var(--surface,var(--bg,#fff));color:var(--ink,inherit);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}.rc-h{display:flex;align-items:center;justify-content:space-between;gap:8px}.rc-h h2{margin:0;font-size:18px}.rc-i{width:18px;height:18px;flex:none}.rc-b{min-height:44px;padding:0 14px;border:1px solid var(--line,rgba(127,127,127,.35));border-radius:10px;background:var(--surface,transparent);color:inherit;font:inherit;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer}.rc-b.on{background:var(--ink,#111);color:var(--bg,#fff);border-color:var(--ink,#111)}.rc-row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.rc-sub{color:var(--muted,#777);font-size:14px}.rc-ls{border-top:1px solid var(--line,rgba(127,127,127,.25))}.rc-lh{width:100%;min-height:48px;display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;background:none;color:inherit;font:inherit;padding:8px 0;text-align:left;cursor:pointer}.rc-lb{padding:0 0 10px}.rc-ex{margin:3px 0}.rc-ex span{color:var(--muted,#777)}.rc-hw{margin-top:6px;font-size:14px}.rc-svg{width:100%;height:auto;display:block;color:inherit}.rc-sm{font-size:15px;margin:4px 0 0}.rc-lg{display:flex;gap:14px;font-size:13px;margin:6px 0}.rc-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}.rc-ch{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.rc-ch .rc-b{min-height:40px;flex:none}';
+  const S = { el: null, person: null, tab: 'sig', lessons: null, done: [], missing: [], img: {}, pts: null, err: '', open: null, ex: null, metric: 'e1rm', mode: 'visit', runeErr: false };
 
   function body() {
     if (S.err) return '<p class="rc-sub">' + E(S.err) + '</p>';
     if (!S.lessons) return '<p class="rc-sub">불러오는 중…</p>';
-    if (S.tab === 'list') {
-      if (!S.lessons.length) return '<p class="rc-sub">완료한 수업 기록이 아직 없어요</p>';
-      return '<div class="rc-ls">' + S.lessons.map(l => '<div class="rc-ls"><button type="button" class="rc-lh" data-rc="op" data-v="' + E(l.id) + '"><span><b>' + (l.seq ? l.seq + '회차' : '수업') + '</b> · ' + E(md(l.day)) + '</span><span class="rc-sub">' + (S.open === String(l.id) ? '접기' : '보기') + '</span></button>' + (S.open === String(l.id) ? '<div class="rc-lb">' + lessonHtml(l) + '</div>' : '') + '</div>').join('') + '</div>';
-    }
+    if (S.tab !== 'graph') return daysHtml();
     const L = exList(S.pts || []);
     if (!L.length) return '<p class="rc-sub">그래프로 볼 종목 기록이 아직 없어요</p>';
     if (!S.ex || !L.some(x => x.id === S.ex)) S.ex = L[0].id;
@@ -129,10 +144,48 @@
       (S.runeErr ? '<p class="rc-sub">룬PT 기록은 불러오지 못했어요</p>' : '');
   }
 
+  function sigHtml(d) {
+    if (d.missing) return '<button type="button" class="rc-b on rc-w" data-rc="sign" data-v="' + E(d.key) + '">서명받기</button>';
+    const x = d.sig; if (!x) return '';
+    const img = S.img[x.signature_path];
+    const pic = !x.signature_path ? '<div class="rc-sub">' + (x.signature_purged_at ? '서명 그림은 삭제됐어요' : '서명 그림이 없어요') + '</div>'
+      : img ? '<img class="rc-sig" src="' + E(img) + '" alt="서명">' : '<div class="rc-sub">' + (img === '' ? '서명 그림을 열지 못했어요' : '불러오는 중…') + '</div>';
+    return pic + '<div class="rc-sub">' + E(signedAt(x.completed_at)) + '</div>';
+  }
+  function daysHtml() {
+    const sig = S.tab !== 'rt', rt = S.tab !== 'sig';
+    const list = dayList(S.lessons, S.done, S.missing).filter(d => (sig && (d.sig || d.missing)) || (rt && d.lesson));
+    if (!list.length) return '<p class="rc-sub">' + (S.tab === 'sig' ? '서명 기록이 아직 없어요' : S.tab === 'rt' ? '루틴 기록이 아직 없어요' : '기록이 아직 없어요') + '</p>';
+    return '<div class="rc-ls">' + list.map(d => {
+      const open = S.open === d.key;
+      const badge = !sig ? '' : d.missing ? '<span class="rc-bd w">밀림</span>' : d.sig ? '<span class="rc-bd">서명</span>' : '';
+      return '<div class="rc-ls"><button type="button" class="rc-lh" data-rc="op" data-v="' + E(d.key) + '" aria-expanded="' + open + '"><span><b>' + E(md(d.day)) + '</b>' + E(hm(d.start)) + '</span><span class="rc-end">' + badge + ic(open ? 'up' : 'down') + '</span></button>'
+        + (open ? '<div class="rc-lb">' + (sig ? sigHtml(d) : '') + (rt && d.lesson ? lessonHtml(d.lesson) : '') + '</div>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  async function loadImg() {   // 펼친 날의 서명 그림만 그때그때 열어요
+    const d = dayList(S.lessons, S.done, S.missing).find(x => x.key === S.open), path = d && d.sig && d.sig.signature_path;
+    if (!path || S.img[path]) return;
+    const person = S.person;
+    const r = await sb.storage.from('signatures').createSignedUrl(path, 600);
+    if (S.person !== person) return;
+    S.img[path] = r.error || !r.data ? '' : r.data.signedUrl; draw();
+  }
+  async function loadSigns(person) {
+    const me = (await sb.auth.getSession()).data.session.user.id;
+    const [r, miss] = await Promise.all([
+      sb.from('wlp_class_done').select('schedule_id,class_day,class_start_min,completed_at,signature_path,signature_purged_at').eq('person_id', person.id).order('class_day', { ascending: false }).limit(300),
+      window.WLP_BACKLOG ? WLP_BACKLOG.load(me) : []
+    ]);
+    if (r.error) throw r.error;
+    if (S.person !== person) return;
+    S.done = r.data || []; S.missing = miss.filter(x => x.p.id === person.id);
+  }
+
   function draw() {
     if (!S.el) return;
     S.el.innerHTML = '<div class="rc-card" role="dialog" aria-label="회차별 기록"><div class="rc-h"><h2>' + E(S.person.name) + ' · 기록</h2><button type="button" class="rc-b" data-rc="x" aria-label="닫기">' + ic('x') + '</button></div>' +
-      '<div class="rc-row"><button type="button" class="rc-b' + (S.tab === 'list' ? ' on' : '') + '" data-rc="tab" data-v="list">' + ic('list') + '회차별 기록</button><button type="button" class="rc-b' + (S.tab === 'graph' ? ' on' : '') + '" data-rc="tab" data-v="graph">' + ic('chart') + '종목별 그래프</button></div>' + body() + '</div>';
+      '<div class="rc-row rc-tabs">' + TABS.map(t => '<button type="button" class="rc-b' + (S.tab === t[0] ? ' on' : '') + '" data-rc="tab" data-v="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + body() + '</div>';
   }
 
   function close() { if (S.el) { S.el.remove(); S.el = null } }
@@ -141,23 +194,30 @@
     if (!person || !person.id) return;
     close();
     if (!document.getElementById('rc-css')) { const st = document.createElement('style'); st.id = 'rc-css'; st.textContent = CSS; document.head.appendChild(st) }
-    Object.assign(S, { person, tab: tab || 'list', lessons: null, pts: null, err: '', open: null, ex: null, runeErr: false });
+    Object.assign(S, { person, tab: tab === 'graph' ? 'graph' : 'sig', done: [], missing: [], img: {}, lessons: null, pts: null, err: '', open: null, ex: null, runeErr: false });
     const el = document.createElement('div'); el.className = 'rc-sh'; S.el = el; document.body.appendChild(el);
     el.addEventListener('click', e => {
       if (e.target === el) return close();
       const b = e.target.closest('[data-rc]'); if (!b) return;
       const k = b.dataset.rc, v = b.dataset.v;
       if (k === 'x') return close();
+      if (k === 'sign') {
+        const d = dayList(S.lessons, S.done, S.missing).find(x => x.key === v);
+        if (d && d.missing && window.WLP_COMPLETE) WLP_COMPLETE.sign(d.missing.it, d.missing.p).catch(() => toast('서명창을 열지 못했어요'));
+        return;
+      }
       if (k === 'tab') S.tab = v; else if (k === 'op') S.open = S.open === v ? null : v; else if (k === 'ex') S.ex = v; else if (k === 'met') S.metric = v; else if (k === 'mode') S.mode = v;
       draw();
+      if (S.open) loadImg().catch(() => {});
     });
     draw();
     try {
       const [a, b] = await Promise.all([
-        sb.from('wlp_lessons').select('id,day,seq,kind,status,slots,hw').eq('person_id', person.id).eq('status', '완료').order('day', { ascending: false }).limit(300),
+        sb.from('wlp_lessons').select('id,day,start_min,seq,kind,status,slots,hw').eq('person_id', person.id).order('day', { ascending: false }).limit(300),
         sb.from('wlp_lesson_ex').select('lesson_id,day,ex_id,ex_name,volume,top_w,top_r,e1rm,pr').eq('person_id', person.id).order('day', { ascending: true }).limit(5000)
       ]);
       if (a.error) throw a.error; if (b.error) throw b.error;
+      await loadSigns(person);
       if (S.person !== person) return;
       S.lessons = a.data || []; S.pts = fromWlp(b.data);
       draw();
@@ -168,5 +228,10 @@
     } catch (e) { if (S.person === person) { S.err = '기록을 불러오지 못했어요: ' + String((e && e.message) || e).slice(0, 50); draw() } }
   }
 
-  window.WLP_REC = { open, close, _t: { fromRune, fromWlp, exList, series, summary, chart, epley } };
+  window.addEventListener && window.addEventListener('ts-signed', () => {
+    const person = S.person; if (!S.el || !person) return;
+    loadSigns(person).then(() => { draw(); return loadImg() }).catch(() => {});
+  });
+
+  window.WLP_REC = { open, close, _t: { dayList, fromRune, fromWlp, exList, series, summary, chart, epley } };
 })();

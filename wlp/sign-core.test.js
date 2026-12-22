@@ -41,3 +41,17 @@ ok('날짜 글', S.dayLabel('2026-12-15') === '12월 15일 (화)', S.dayLabel('2
 ok('시각 글', S.timeLabel(19 * 60) === '저녁 7시' && S.timeLabel(6 * 60 + 30) === '오전 6시 30분', [S.timeLabel(19 * 60), S.timeLabel(390)]);
 ok('토큰 형식', S.tokenFrom('#' + 'a'.repeat(22)) === 'a'.repeat(22) && S.tokenFrom('#짧음') === null && S.tokenFrom('') === null);
 if (fail) { console.log(fail + '건 실패'); process.exit(1) } else console.log('모두 통과');
+
+{
+  const assert = require('node:assert/strict');
+  const S = require('./sign-core.js');
+  const people = [{ id: 'a', name: '가', pass_base_day: '2026-12-10' }, { id: 'b', name: '나', aliases: ['나나'] }];
+  const row = (id, day, name, status = '예정', start_min = 600) => ({ id, day, member_name: name, status, start_min, kind: 'PT' });
+  const rows = [row(1, '2026-12-20', '가'), row(2, '2026-12-09', '가'), row(3, '2026-12-20', '나나'), row(4, '2026-12-19', '나', '노쇼'),
+    row(5, '2026-12-18', '나'), row(6, '2026-12-22', '나', '예정', 900), row(7, '2026-12-17', '나'), row(8, '2026-12-17', '나', '완료'),
+    row(9, '2026-12-16', '모름'), row(10, '2026-12-15', '나'), row(11, '2026-12-15', '나')];
+  const got = S.backlog(rows, [{ schedule_id: 5 }], people, { from: '2026-11-21', today: '2026-12-22', nowMin: 600 }).map(x => x.it.id);
+  // 잔여 입력 전(2)·노쇼(4)·서명함(5)·아직 안 지남(6)·같은 시간 완료 칸이 있음(7)·회원 모름(9)·중복(11)은 빠져요
+  assert.deepEqual(got, [1, 3, 10]);
+  console.log('ok backlog');
+}
