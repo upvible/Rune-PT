@@ -112,9 +112,7 @@ export function initHome({ sb, uid }) {
     if (k === 'members') window.WLP_MEMBERS.show(mem, uid);
     if (k === 'cal' || k === 'today') window.dispatchEvent(new Event('ts-cal'));
     if (k === 'today') { if (window.S.td) window.S.td.loaded = false; window.render(); if (window.WLP_BACKLOG) window.WLP_BACKLOG.refresh(); }
-    else if (k === 'stats') {   // 내 실적 = 기존 월 정산 화면 (스케줄러의 '정산에 사용'을 대신 눌러 줘요)
-      window.scrollTo(0, 0);
-      const go = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === '정산에 사용'); if (go) go.click();
-    } else window.scrollTo(0, 0);
+    else window.scrollTo(0, 0);
+    if (k === 'cal' || k === 'stats') window.__tsView(k);   // 캘린더 = 일정만, 내 실적 = 정산만
   });
 }
