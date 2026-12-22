@@ -1,3 +1,4 @@
+/* 개편(2026-12): mv.ff{cue,sign} 오늘의 기댓값 · mv.tasks[{name,part,eq,target,why,dose,memo,alias}] · mv.talk[{who,text}] · mv.out{res,newNow,good} 오늘의 결론 */
 /* 무브먼트 노트 계산 (화면 없이 테스트 가능): 에피소드 이름 · 오늘 목표 제안 · 안(1·2·3) 기본값 · 대본 · 과제 · 제출 칸 글
    노트 내용 mv 모양:
      {v:1, cond:'good'|'normal'|'bad'|null, condMemo, ep:{id|null, no, name, mode:'new'|'cont'},
@@ -38,6 +39,7 @@ const WLP_MV = (() => {
   /* 오늘 과제 1~3 (타임세이버 서명 칸용): 도전마다 포함된 첫 운동 */
   function homework(mv) {
     if (Array.isArray(mv.hw)) return mv.hw.map(x => cut(x, 60)).filter(Boolean).slice(0, 3);
+    if (Array.isArray(mv.tasks) && mv.tasks.length) return mv.tasks.map(taskText).filter(Boolean).slice(0, 3);
     const out = [];
     mv.chal.forEach((c, ci) => { const it = activeItems(mv).filter(x => x.ci === ci).sort((a, b) => a.role - b.role)[0]; if (it) out.push(cut(it.label ? it.name + ' · ' + it.label : it.name, 60)) });
     return out.slice(0, 3);
@@ -52,10 +54,12 @@ const WLP_MV = (() => {
   const condLabel = c => (COND.find(x => x[0] === c) || [0, ''])[1];
   const resLabel = r => (RES.find(x => x[0] === r) || [0, ''])[1];
   function challengeResult(mv) {     // 타임세이버 '도전 결과' 칸
+    const o = mv.out;
+    if (o && (o.res || o.newNow)) return cut([outLabel(o.res), o.newNow ? '새로 되는 것: ' + String(o.newNow).trim() : ''].filter(Boolean).join(' · '), 200);
     return mv.chal.filter(c => c.name && c.res).map(c => c.name + ' ' + resLabel(c.res)).join(' · ');
   }
   function special(mv) {             // '특이사항' 칸
-    return [mv.cond ? '컨디션 ' + condLabel(mv.cond) : '', mv.condMemo || '', mv.acc ? '납득 ' + mv.acc : '', mv.sat ? '만족 ' + mv.sat + '/5' : ''].filter(Boolean).join(' · ');
+    return [mv.cond ? '컨디션 ' + condLabel(mv.cond) : '', mv.condMemo || '', (mv.out && mv.out.good) || '', mv.acc ? '납득 ' + mv.acc : '', mv.sat ? '만족 ' + mv.sat + '/5' : ''].filter(Boolean).join(' · ');
   }
   function nextChallenge(mv) {       // '다음 수업 도전(종목/목표)' 칸
     return [cut(mv.next && mv.next.name, 30), cut(mv.next && mv.next.goal, 30)].filter(Boolean).join(' / ');
@@ -75,11 +79,29 @@ const WLP_MV = (() => {
     if (b && b.text && b.to === 2) return String(b.text);
     return '';
   }
+  /* 개편 노트(기댓값 → 오늘의 운동 → 결론): 예전 노트에도 빈 칸을 더해 줘요 (있던 내용은 그대로) */
+  const OUT = [['over', '기댓값 넘음'], ['same', '기댓값대로'], ['under', '기댓값 못 미침']];
+  const outLabel = r => (OUT.find(x => x[0] === r) || [0, ''])[1];
+  const taskText = t => cut([t && t.name, t && t.dose].filter(Boolean).join(' '), 60);
+  function upgrade(mv) {
+    mv.ff = Object.assign({ cue: '', sign: '' }, mv.ff);
+    mv.out = Object.assign({ res: null, newNow: '', good: '' }, mv.out);
+    if (!Array.isArray(mv.tasks)) mv.tasks = [];
+    if (!Array.isArray(mv.talk)) mv.talk = [];
+    return mv;
+  }
+  const lastOut = hist => { const h = (hist || []).find(x => x && x.mv && x.mv.out && (x.mv.out.res || x.mv.out.newNow || x.mv.out.good)) || (hist || []).find(x => x && x.mv && Array.isArray(x.mv.chal) && x.mv.chal.some(c => c.name && c.res));
+    return h ? [challengeResult(h.mv), h.mv.out && h.mv.out.good].filter(Boolean).join(' · ') : ''; };
+  function pastTasks(hist) {   // 이 회원에게 냈던 과제 (이름이 같으면 가장 최근 것)
+    const seen = [], out = [];
+    (hist || []).forEach(h => ((h && h.mv && h.mv.tasks) || []).forEach(t => { if (t && t.name && seen.indexOf(t.name) < 0) { seen.push(t.name); out.push(t) } }));
+    return out.slice(0, 8);
+  }
   function report(mv, ep) {          // 다음 수업 직전 리포트 한 장
     return { title: epLabel(ep || mv.ep), scenes: mv.chal.filter(c => c.name).map(c => c.name + ' · ' + c.lv + (c.res ? ' · ' + resLabel(c.res) : '')),
       reaction: [mv.cond ? '컨디션 ' + condLabel(mv.cond) : '', mv.acc ? '납득 ' + mv.acc : '', mv.sat ? '만족 ' + mv.sat + '/5' : ''].filter(Boolean),
       hw: homework(mv), next: nextChallenge(mv), prop: propText(mv) };
   }
-  return { LV, COND, RES, ACC, ROLE, MAX_EP, MAX_CH, MAX_ITEMS, epLabel, visibleEps, suggest, defRoles, newChal, fresh, included, activeItems, homework, script, challengeResult, special, nextChallenge, report, propText, propNames, pickProposal, condLabel, resLabel };
+  return { OUT, outLabel, taskText, upgrade, lastOut, pastTasks, LV, COND, RES, ACC, ROLE, MAX_EP, MAX_CH, MAX_ITEMS, epLabel, visibleEps, suggest, defRoles, newChal, fresh, included, activeItems, homework, script, challengeResult, special, nextChallenge, report, propText, propNames, pickProposal, condLabel, resLabel };
 })();
 if (typeof module !== 'undefined') module.exports = WLP_MV;
