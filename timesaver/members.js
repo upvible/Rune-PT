@@ -2,7 +2,7 @@
    필요: member-list-core.js(WLP_MLIST) · 전역 sb, toast, esc */
 (function () {
   'use strict';
-  const M = { el: null, uid: null, loaded: false, busy: false, err: '', people: [], done: {}, last: null, sort: 'name', links: null, q: '', sheet: null, open: new Set(), tk: {}, booked: {}, pace: {}, past: {} };
+  const M = { el: null, uid: null, loaded: false, busy: false, err: '', people: [], done: {}, last: null, sort: 'name', links: null, q: '', sheet: null, view: 'people', open: new Set(), tk: {}, booked: {}, pace: {}, past: {} };
   const IC = {
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
@@ -122,10 +122,17 @@
     const q = M.q.replace(/\s+/g, ''), list = M.people.filter(p => (!q || p.name.replace(/\s+/g, '').includes(q)) && (!M.pass || hasLeft(p)));
     return !M.loaded ? '<p class="sub">불러오는 중…</p>' : list.length ? WLP_MLIST.sortByLast(list, M.last || {}, M.last ? M.sort : 'name').map(row).join('') : `<div class="card"><p class="sub">${q ? '찾는 회원이 없어요' : '아직 회원이 없어요'}</p></div>`;
   }
+  // 종목별 "미실시"에 올리는 회원: 정식·임시 PT 중 끝나지 않았고, 잔여가 있거나 최근 60일 안에 수업한 사람
+  const activePeople = () => { const from = WLP_TKVIEW.addDays(today(), -59); return M.people.filter(p => p.kind !== 'OT' && !p.ended && ((left(p) || 0) > 0 || ((M.last && M.last[p.id]) || '') >= from)) };
+  const viewTabs = () => window.WLP_LIFTS ? `<div class="mb-sort" role="group" aria-label="보기">${[['people', '회원별'], ['lift', '종목별']].map(([k, t]) => `<button type="button" aria-pressed="${M.view === k}" class="${M.view === k ? 'on' : ''}" data-m="view" data-v="${k}">${t}</button>`).join('')}</div>` : '';
   function draw() {
     if (!M.el) return;
     const sheet = M.sheet ? sheetHtml() : '';
-    M.el.innerHTML = `<div class="hm-in"><div class="hm-head"><h1>회원</h1></div>
+    if (M.view === 'lift' && window.WLP_LIFTS) {
+      M.el.innerHTML = `<div class="hm-in"><div class="hm-head"><h1>회원</h1></div>${viewTabs()}<div id="lf-host"></div></div>`;
+      return WLP_LIFTS.render(M.el.querySelector('#lf-host'), M.uid, M.people, activePeople());
+    }
+    M.el.innerHTML = `<div class="hm-in"><div class="hm-head"><h1>회원</h1></div>${viewTabs()}
       <div class="mb-tool"><label class="mb-q">${ic('search')}<input id="mb-q" type="text" placeholder="이름 검색" value="${E(M.q)}" autocomplete="off" aria-label="이름 검색"></label>
         <button type="button" class="mb-b pri" data-m="new">${ic('plus')}회원 등록</button></div>
       <div class="mb-flt"><button type="button" class="mb-fb${M.pass ? '' : ' on'}" data-m="flt" data-v="all">전체 ${M.people.length}</button><button type="button" class="mb-fb${M.pass ? ' on' : ''}" data-m="flt" data-v="pass">수업권 있는 회원 ${M.people.filter(hasLeft).length}</button></div>
@@ -164,6 +171,7 @@
       if (!M.tk[v] || M.tk[v].err) { M.tk[v] = 'loading'; draw(); try { const r = await sb.rpc('wlp_ticket_person', { p_person: v }); if (r.error) throw r.error; M.tk[v] = r.data || { tickets: [], uses: [] } } catch (e) { M.tk[v] = { err: '수업권을 불러오지 못했어요' } } }
       draw();
     },
+    view: v => { M.view = v; if (v === 'lift') WLP_LIFTS.refresh(); draw() },
     flt: v => { M.pass = v === 'pass'; draw() },
     sort: v => { M.sort = v; draw() },
     x: () => { M.sheet = null; draw() },
@@ -240,6 +248,7 @@
       el.addEventListener('input', e => { if (e.target.id === 'mb-rq' && M.sheet && M.sheet.kind === 'rune') { M.sheet.q = e.target.value; const v = e.target.value; draw(); const i = M.el.querySelector('#mb-rq'); if (i) { i.focus(); i.setSelectionRange(v.length, v.length) } return; }
         if (e.target.id === 'mb-q') { M.q = e.target.value; const r = M.el.querySelector('#mb-rows'); if (r) r.innerHTML = rowsHtml() } });
     }
+    if (window.WLP_LIFTS) WLP_LIFTS.refresh();   // 회원 탭을 누를 때마다 기록을 새로 읽어요
     M.uid = uid; draw(); load();
   }
   window.addEventListener('ts-signed', () => { if (M.el && M.uid) loadLast() });
