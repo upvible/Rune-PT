@@ -97,9 +97,14 @@ const WLP_MV = (() => {
     (hist || []).forEach(h => ((h && h.mv && h.mv.tasks) || []).forEach(t => { if (t && t.name && seen.indexOf(t.name) < 0) { seen.push(t.name); out.push(t) } }));
     return out.slice(0, 8);
   }
-  function coachRows(mv) {   // 루틴 창의 세트 대화·큐잉을 한 줄씩
+  function coachRows(mv) {   // 루틴 창의 대화·큐잉을 한 줄씩 (no = 앞선 세트 수, 0 이면 시작 전)
     const out = [];
-    Object.keys((mv && mv.coach) || {}).forEach(k => { const c = mv.coach[k] || {}; (c.s || []).forEach((q, j) => { if (q && (q.talk || q.cue)) out.push({ name: c.n || '', no: j + 1, talk: q.talk || '', cue: q.cue || '', after: q.after || '', show: q.show !== false }) }) });
+    Object.keys((mv && mv.coach) || {}).forEach(k => {
+      const c = mv.coach[k] || {};
+      const log = Array.isArray(c.log) ? c.log : [];
+      if (!Array.isArray(c.log)) (c.s || []).forEach((q, j) => ['talk', 'cue'].forEach(t => { if (q && q[t]) log.push({ at: j + 1, t, text: q[t], after: t === 'cue' ? q.after : '', show: q.show }) }));
+      log.forEach(e => { if (e && e.text) out.push({ name: c.n || '', no: e.at || 0, t: e.t, text: e.text, after: e.after || '', show: e.show !== false }) });
+    });
     return out;
   }
   function report(mv, ep) {          // 다음 수업 직전 리포트 한 장
