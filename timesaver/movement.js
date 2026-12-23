@@ -22,7 +22,7 @@
   const touch = () => { st.dirty = true; clearTimeout(st.tm); st.tm = setTimeout(flush, 700) };
   async function flush() {
     const s = st; if (!s || !s.dirty) return true; s.dirty = false;
-    try { const cur = await sb.from('wlp_lessons').select('mv').eq('schedule_id', s.it.id).maybeSingle(); if (cur.data && cur.data.mv && cur.data.mv.memo) s.mv.memo = cur.data.mv.memo } catch (e) { /* 못 읽으면 지금 내용으로 저장해요 */ }
+    try { const cur = await sb.from('wlp_lessons').select('mv').eq('schedule_id', s.it.id).maybeSingle(); if (cur.data && cur.data.mv) { if (cur.data.mv.memo) s.mv.memo = cur.data.mv.memo; if (cur.data.mv.coach) s.mv.coach = cur.data.mv.coach } } catch (e) { /* 못 읽으면 지금 내용으로 저장해요 */ }
     const r = await sb.rpc('wlp_lesson_mv_put', { p_schedule: s.it.id, p_person: s.p.id, p_episode: (s.mv.ep && s.mv.ep.id) || null, p_mv: s.mv });
     if (r.error) { s.dirty = true; toast(/could not find|schema cache/i.test(r.error.message || '') || r.error.code === 'PGRST202' ? '저장하려면 SQL 22단계를 먼저 실행해 주세요' : '저장하지 못했어요: ' + String(r.error.message || '').slice(0, 50)); return false }
     return true;
@@ -41,17 +41,17 @@
       if (a.error || b.error || c.error) throw a.error || b.error || c.error;
       const hist = b.data || [], last = hist[0], eps = c.data || [];
       const saved = a.data && a.data.mv && Array.isArray(a.data.mv.chal) ? JSON.parse(JSON.stringify(a.data.mv)) : null;   // 루틴 창 메모만 있는 기록은 새 노트로 시작해요
-      const mv = saved || Object.assign(WLP_MV.fresh(last && last.mv), a.data && a.data.mv && a.data.mv.memo ? { memo: a.data.mv.memo } : {});
+      const mv = saved || Object.assign(WLP_MV.fresh(last && last.mv), a.data && a.data.mv && a.data.mv.memo ? { memo: a.data.mv.memo } : {}, a.data && a.data.mv && a.data.mv.coach ? { coach: a.data.mv.coach } : {});
       if (!saved) mv.chal = [];
       WLP_MV.upgrade(mv);
       if (!mv.ep) { const pe = last && last.episode_id && eps.find(e => e.id === last.episode_id); mv.ep = pe ? { id: pe.id, no: pe.no, name: pe.name, mode: 'cont' } : { id: null, no: eps.reduce((m, e) => Math.max(m, e.no), 0) + 1, name: '', mode: 'new' } }
-      st = { it, p, mv, hist, eps, view: 0, dirty: false, tm: 0, task: null, draft: '', who: '회원', prop: WLP_MV.pickProposal(hist.filter(h => String(h.day).slice(0, 10) < String(it.day).slice(0, 10))), rt: null };
+      st = { it, p, mv, hist, eps, view: 0, dirty: false, tm: 0, task: null, prop: WLP_MV.pickProposal(hist.filter(h => String(h.day).slice(0, 10) < String(it.day).slice(0, 10))), rt: null };
     } catch (e) { return toast('노트를 불러오지 못했어요 (SQL 20단계가 필요해요)') }
     mount(); loadRt();
   }
   async function loadRt() {   // 4장: 루틴 창에 실제로 담긴 운동을 읽어요 (노트에서 고른 운동 수가 아니라)
     const s = st; if (!s) return;
-    try { const r = await sb.from('wlp_lessons').select('slots').eq('schedule_id', s.it.id).maybeSingle(); if (r.error) throw r.error; s.rt = ((r.data && r.data.slots) || []).filter(x => x && x.id) } catch (e) { s.rt = s.rt || [] }
+    try { const r = await sb.from('wlp_lessons').select('slots,mv').eq('schedule_id', s.it.id).maybeSingle(); if (r.error) throw r.error; if (r.data && r.data.mv && r.data.mv.coach) s.mv.coach = r.data.mv.coach; s.rt = ((r.data && r.data.slots) || []).filter(x => x && x.id) } catch (e) { s.rt = s.rt || [] }
     if (st === s && (s.view === 0 || s.view === 4)) mount();
   }
   window.addEventListener('rt-close', () => { if (st) loadRt() });
@@ -62,7 +62,7 @@
   const sumOf = n => {
     const mv = st.mv, W = WLP_MV;
     return ({ 1: mv.cond ? '컨디션 ' + W.condLabel(mv.cond) : '아직 안 물었어요', 2: W.visibleEps(st.eps).length ? W.epLabel(W.visibleEps(st.eps)[0]) : '첫 에피소드예요', 3: (mv.ep.name || '').trim() ? W.epLabel(mv.ep) : mv.ff.cue || '에피소드 이름 · 오늘은 이렇게',
-      4: (st.rt ? '운동 ' + st.rt.length + '개' : '루틴 불러오는 중…') + ' · 과제 ' + mv.tasks.length + '개 · 대화 ' + mv.talk.length + '줄',
+      4: (st.rt ? '운동 ' + st.rt.length + '개' : '루틴 불러오는 중…') + ' · 과제 ' + mv.tasks.length + '개 · 대화 ' + (WLP_MV.coachRows(mv).length + mv.talk.length) + '줄',
       5: W.challengeResult(mv) || '결론을 적어 주세요', 6: '과제 ' + W.homework(mv).length + '개', 7: W.epLabel(mv.ep) })[n];
   };
   function home() {
@@ -77,10 +77,11 @@
     const mv = st.mv;
     const routine = (st.rt ? `<p class="cp-s">운동 ${st.rt.length}개 · 세트 ${st.rt.reduce((a, x) => a + rtSets(x), 0)}개</p>${st.rt.map(rtCard).join('')}` : '<p class="cp-s">루틴 불러오는 중…</p>') + `<button type="button" class="cp-b pri" data-k="routine">${svg('list')}운동 입력창 열기</button>`;
     const tasks = mv.tasks.map((t, i) => `<div class="mv-card"><div class="mv-r"><b>${esc(t.name)}</b><button type="button" class="cp-b" data-k="deltask" data-v="${i}" aria-label="과제 지우기">${svg('x')}</button></div>${taskMeta(t) ? `<span class="cp-s">${esc(taskMeta(t))}</span>` : ''}${t.memo ? `<span>${esc(t.memo)}</span>` : ''}</div>`).join('');
-    const talk = mv.talk.map((t, i) => `<div class="mv-say"><i>${esc(t.who)}</i><span>${esc(t.text)}</span><button type="button" data-k="deltalk" data-v="${i}" aria-label="대화 지우기">${svg('x')}</button></div>`).join('');
+    const talk = WLP_MV.coachRows(mv).map(q => `<div class="mv-card"><b>${esc(q.name)} · ${q.no}세트</b>${q.talk ? `<span>대화 · ${esc(q.talk)}</span>` : ''}${q.cue ? `<span>큐잉 · ${esc(q.cue)}${q.after ? ' → ' + esc(q.after) : ''}</span>` : ''}${q.show ? '' : '<span class="cp-s">나만 보기</span>'}</div>`).join('')
+      + mv.talk.map((t, i) => `<div class="mv-say"><i>${esc(t.who)}</i><span>${esc(t.text)}</span><button type="button" data-k="deltalk" data-v="${i}" aria-label="대화 지우기">${svg('x')}</button></div>`).join('');
     return `<div class="mv-sec"><b>기존 운동</b>${routine}</div>`
       + `<div class="mv-sec"><b>새로운 과제</b>${tasks}${mv.tasks.length < 3 ? `<button type="button" class="cp-b mv-gold" data-k="newtask">${svg('plus')}맞춤형 과제 생성</button>` : ''}</div>`
-      + `<div class="mv-sec"><b>핵심 대화록</b>${talk}${chips([['회원', '회원'], ['코치', '코치']], st.who, 'who')}<textarea class="cp-hw" data-mv="draft" maxlength="300" rows="3" placeholder="오간 말 그대로" aria-label="대화 내용">${esc(st.draft)}</textarea><button type="button" class="cp-b" data-k="addtalk">${svg('plus')}대화록 넣기</button></div>`;
+      + (talk ? `<div class="mv-sec"><b>세트 대화 · 큐잉</b>${talk}</div>` : '');
   }
   function chapter(n) {
     const mv = st.mv, W = WLP_MV; let b = '';
@@ -119,10 +120,6 @@
     if (k === 'home') return go(0);
     if (k === 'ch') return go(+v);
     if (k === 'cond') { mv.cond = mv.cond === v ? null : v }
-    else if (k === 'who') { st.who = v; return mount() }
-    else if (k === 'addtalk') { const t = st.draft.trim(); if (!t) return toast('대화 내용을 적어 주세요'); if (mv.talk.length >= 30) return toast('대화록은 30줄까지예요'); mv.talk.push({ who: st.who, text: t.slice(0, 300) }); st.draft = '' }
-    else if (k === 'editep') { st.editEp = true; mv.ep.ok = false }
-    else if (k === 'okep') { if (!(mv.ep.name || '').trim()) return toast('에피소드 이름을 적어 주세요'); mv.ep.ok = true; st.editEp = false }
     else if (k === 'deltalk') mv.talk.splice(+v, 1);
     else if (k === 'newtask') { st.task = {}; return go('task') }
     else if (k === 'past') { const x = W.pastTasks(st.hist)[+v]; if (x) st.task = Object.assign({}, x); return mount() }
@@ -143,7 +140,6 @@
   function onInput(e) {
     const d = e.target.dataset; if (!st) return;
     if (!d.mv) return; const mv = st.mv, v = e.target.value;
-    if (d.mv === 'draft') { st.draft = v; return }
     if (d.mv.indexOf('tk-') === 0) { if (st.task) st.task[d.mv.slice(3)] = v; return }
     if (d.mv === 'condMemo') mv.condMemo = v; else if (d.mv === 'cue' || d.mv === 'sign') mv.ff[d.mv] = v; else if (d.mv === 'newNow' || d.mv === 'good') mv.out[d.mv] = v; else if (d.mv === 'epName') { mv.ep.name = v; mv.ep.ok = false; if (st.view === 5) st.editEp = true }
     else if (d.mv === 'propText') mv.prop = { text: v, to: (mv.prop && mv.prop.to) || 1 };

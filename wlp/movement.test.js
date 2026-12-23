@@ -24,4 +24,5 @@ v2.tasks = [{ name: '벽 발목 가동', dose: '2세트' }, { name: 'b' }]; v2.o
 ok('개편 노트 과제', M.homework(v2).join('|') === '벽 발목 가동 2세트|b');
 ok('개편 노트 결론', M.challengeResult(v2) === '기댓값 넘음 · 새로 되는 것: 맨몸 10회' && M.special(v2) === '컨디션 좋음 · 발목 과제 · 납득 납득 · 만족 5/5');
 ok('지난 결론·과제', M.lastOut([{ mv: v2 }]).indexOf('기댓값 넘음') === 0 && M.pastTasks([{ mv: v2 }, { mv: v2 }]).length === 2 && M.lastOut([]) === '');
+ok('세트 대화 줄', M.coachRows({ coach: { a: { n: '로우', s: [null, { talk: 't', show: false }, { cue: 'c', after: '좋아짐' }] } } }).map(q => q.no + (q.show ? 'o' : 'x')).join() === '2x,3o' && M.coachRows({}).length === 0);
 console.log(f ? '실패 ' + f : '모두 통과'); process.exit(f ? 1 : 0);
