@@ -58,6 +58,7 @@ main{max-width:520px;margin:0 auto;padding:16px 14px 48px}
 .hw input:checked+span{color:var(--mute);text-decoration:line-through}
 
 details.card{padding:0}
+.fb-next{border:1px solid var(--acc);border-radius:12px;padding:12px;margin-top:8px}.fb-next p{margin:8px 0 0}.fb-next strong,.fb-next small,.fb-ex small{display:block}.fb-ex{margin-top:14px}.fb-ex small{margin-top:8px;opacity:.7}.fb-ex p{margin:4px 0 0;overflow-wrap:anywhere}
 details summary{list-style:none;cursor:pointer;padding:18px;font-weight:700;font-size:.95rem;display:flex;justify-content:space-between;align-items:center;min-height:60px}
 details summary::-webkit-details-marker{display:none}
 details summary::after{content:"＋";font-size:1.3rem;color:var(--acc)}
@@ -111,6 +112,12 @@ details[open] summary::after{content:"－"}
   <ul class="hw" id="hwList"></ul>
 </section>
 
+<section class="card" id="cFb" aria-labelledby="t4" hidden>
+  <p class="lab" id="t4">수업 피드백</p>
+  <p class="hw-title" id="fbDay"></p>
+  <div id="fbBody"></div>
+</section>
+
 <details class="card" id="cRt" hidden>
   <summary>지난 수업 루틴 보기</summary>
   <ul class="sch" id="rtList"></ul>
@@ -152,7 +159,7 @@ function rpc(fn,args){
 }
 var DEMO_TOKEN='demo-token-demo-token-demo';
 function demoData(){var t=new Date(Date.now()+9*36e5),d=function(n){var x=new Date(t.getTime()+n*864e5);return x.toISOString().slice(0,10)};
-  return {name:'김영희',today:d(0),remain:{left:12,total:30,used:18},next:{day:d(4),start_min:1140},trainer:'박OO',upcoming:[4,6,11,13,18].map(function(n){return {day:d(n),start_min:1140}}),homework:{id:'h1',day:d(-1),items:[{text:'계단 오르내리기 하루 10분',done:false},{text:'의자에 앉았다 일어나기 10번씩 3번 (일주일에 3일)',done:true},{text:'물 하루 6잔 마시기',done:false}]},routine:{day:d(-1),items:[{id:'a',name:'스쿼트'},{id:'b',name:'레그 프레스'},{id:'c',name:'힙 힌지'}]}}}
+  return {name:'김영희',today:d(0),remain:{left:12,total:30,used:18},next:{day:d(4),start_min:1140},trainer:'박OO',upcoming:[4,6,11,13,18].map(function(n){return {day:d(n),start_min:1140}}),feedback:{day:d(-1),items:[{name:'시티드 케이블 로우',sets:[{no:1,w:5,r:20,talk:'팔에만 힘이 들어가요',cue:'팔꿈치를 뒤로 보낸다고 생각하기',after:'좋아짐'}]}]},homework:{id:'h1',day:d(-1),items:[{text:'계단 오르내리기 하루 10분',done:false},{text:'의자에 앉았다 일어나기 10번씩 3번 (일주일에 3일)',done:true},{text:'물 하루 6잔 마시기',done:false}]},routine:{day:d(-1),items:[{id:'a',name:'스쿼트'},{id:'b',name:'레그 프레스'},{id:'c',name:'힙 힌지'}]}}}
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function show(d){
   data=d;$('nf').hidden=true;$('main').hidden=false;
@@ -170,6 +177,11 @@ function show(d){
     hw.items.forEach(function(it,i){var li=el('li'),lb=el('label'),cb=el('input');cb.type='checkbox';cb.checked=!!it.done;
       cb.onchange=function(){var v=cb.checked;it.done=v;rpc('wlp_member_hw_check',{p_token:token,p_hw:hw.id,p_idx:i,p_done:v}).then(function(ok){if(ok!==true){cb.checked=!v;it.done=!v}},function(){cb.checked=!v;it.done=!v})};
       lb.appendChild(cb);lb.appendChild(el('span',null,it.text));li.appendChild(lb);ul.appendChild(li)})}
+  var fb=d.feedback,fi2=fb&&fb.items?fb.items.filter(function(x){return x&&x.sets&&x.sets.length}):[];$('cFb').hidden=!fi2.length;var box=$('fbBody');box.textContent='';
+  if(fi2.length){$('fbDay').textContent=SG.dayLabel(fb.day)+' 수업';
+    var cues=[];fi2.forEach(function(x){x.sets.forEach(function(q){if(q.cue)cues.push({c:q.cue,n:x.name,a:q.after})})});
+    if(cues.length){var nx=el('div','fb-next');nx.appendChild(el('b',null,'다음에 기억할 것'));cues.forEach(function(c){var p=el('p');p.appendChild(el('strong',null,c.c));p.appendChild(el('small',null,c.n+(c.a?' · '+c.a:'')));nx.appendChild(p)});box.appendChild(nx)}
+    fi2.forEach(function(x){var g=el('div','fb-ex');g.appendChild(el('b',null,x.name));x.sets.forEach(function(q){g.appendChild(el('small',null,q.no+'세트'+(q.w!=null?' · '+q.w+'kg':'')+(q.r!=null?' × '+q.r:'')));if(q.talk)g.appendChild(el('p',null,'내 말 · '+q.talk));if(q.cue)g.appendChild(el('p',null,'선생님 · '+q.cue))});box.appendChild(g)})}
   var rt=d.routine&&d.routine.items?d.routine.items.filter(function(x){return x&&x.name}):[];$('cRt').hidden=!rt.length;var ul3=$('rtList');ul3.textContent='';
   rt.forEach(function(x,i){var li=el('li');li.appendChild(el('b',null,(i+1)+'. '+x.name));ul3.appendChild(li)});
   var up=d.upcoming||[];$('cUp').hidden=!up.length;var ul2=$('upList');ul2.textContent='';

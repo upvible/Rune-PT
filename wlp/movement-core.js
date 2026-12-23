@@ -97,11 +97,16 @@ const WLP_MV = (() => {
     (hist || []).forEach(h => ((h && h.mv && h.mv.tasks) || []).forEach(t => { if (t && t.name && seen.indexOf(t.name) < 0) { seen.push(t.name); out.push(t) } }));
     return out.slice(0, 8);
   }
+  function coachRows(mv) {   // 루틴 창의 세트 대화·큐잉을 한 줄씩
+    const out = [];
+    Object.keys((mv && mv.coach) || {}).forEach(k => { const c = mv.coach[k] || {}; (c.s || []).forEach((q, j) => { if (q && (q.talk || q.cue)) out.push({ name: c.n || '', no: j + 1, talk: q.talk || '', cue: q.cue || '', after: q.after || '', show: q.show !== false }) }) });
+    return out;
+  }
   function report(mv, ep) {          // 다음 수업 직전 리포트 한 장
     return { title: epLabel(ep || mv.ep), scenes: mv.chal.filter(c => c.name).map(c => c.name + ' · ' + c.lv + (c.res ? ' · ' + resLabel(c.res) : '')),
       reaction: [mv.cond ? '컨디션 ' + condLabel(mv.cond) : '', mv.acc ? '납득 ' + mv.acc : '', mv.sat ? '만족 ' + mv.sat + '/5' : ''].filter(Boolean),
       hw: homework(mv), next: nextChallenge(mv), prop: propText(mv) };
   }
-  return { OUT, outLabel, taskText, upgrade, lastOut, pastTasks, LV, COND, RES, ACC, ROLE, MAX_EP, MAX_CH, MAX_ITEMS, epLabel, visibleEps, suggest, defRoles, newChal, fresh, included, activeItems, homework, script, challengeResult, special, nextChallenge, report, propText, propNames, pickProposal, condLabel, resLabel };
+  return { OUT, outLabel, taskText, upgrade, lastOut, pastTasks, coachRows, LV, COND, RES, ACC, ROLE, MAX_EP, MAX_CH, MAX_ITEMS, epLabel, visibleEps, suggest, defRoles, newChal, fresh, included, activeItems, homework, script, challengeResult, special, nextChallenge, report, propText, propNames, pickProposal, condLabel, resLabel };
 })();
 if (typeof module !== 'undefined') module.exports = WLP_MV;
