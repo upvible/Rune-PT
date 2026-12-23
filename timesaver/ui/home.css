@@ -212,3 +212,4 @@ body.hm-lock{overflow:hidden}
 .mv-sec{display:flex;flex-direction:column;gap:10px;padding:14px 12px;border:2px solid #d4af37;border-radius:16px}.mv-sec>b{font-size:18px}.cp-b.mv-gold{border:2px solid #d4af37}
 .mv-say{display:flex;gap:8px;align-items:center}.mv-say i{font-style:normal;font-size:12px;font-weight:700;border:1px solid var(--line);border-radius:99px;padding:1px 8px;flex:none}.mv-say span{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}.mv-say button{min-width:44px;border:0;background:none;color:var(--muted);cursor:pointer}
 textarea.cp-hw{resize:vertical}
+.cp-b.mv-ok{border:2px solid #34c759;color:#34c759}
