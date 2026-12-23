@@ -35,9 +35,13 @@
   const withX = (q, s) => { XK.forEach(k => { if (s[k] != null) q[k] = s[k] }); return q };
   const blank = x => [0, 1, 2].map(() => { const q = { t: 'M', w: null, r: null, done: false }; const k = x && kindOf(x); if (k === 'pu') q.v = 'floor'; else if (k === 'car') q.car = unitOf(x)[0]; return q });
   const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) || n < 0 ? null : n };
-  const clean = list => list.filter(x => x && x.id).slice(0, MAX).map(x => ({ id: x.id, name: exName(x), sets: (x.sets || []).map(s => withX({ t: s.t || 'M', w: s.w, r: s.r, done: dn(s) }, s)) }));
+  // 세트는 0개로 시작해요. 룬PT 는 세트 없는 운동을 못 다뤄서 저장할 때만 빈 세트 1칸을 넣고, 읽을 때 다시 빼요
+  const isBlank = s => s.w == null && s.r == null && !s.done && s.vas == null && s.rpe == null && (s.t || 'M') === 'M' && (!s.v || s.v === 'floor');
+  const bare = sets => ((sets || []).length === 1 && isBlank(sets[0]) ? [] : sets || []);
+  const pad = x => (x.sets && x.sets.length ? x.sets : [blank(x)[0]]);
+  const clean = list => list.filter(x => x && x.id).slice(0, MAX).map(x => ({ id: x.id, name: exName(x), sets: pad(x).map(s => withX({ t: s.t || 'M', w: s.w, r: s.r, done: dn(s) }, s)) }));
   const cleanFull = list => list.filter(x => x && x.id).slice(0, MAX).map(x => {   // 룬PT 에 쓸 때: 통증·힘든 정도·어려운 정도·자신감까지
-    const o = { id: x.id, name: exName(x), sets: (x.sets || []).map(s => { const q = withX({ t: s.t || 'M', w: s.w, r: s.r, done: dn(s) }, s); if (s.vas != null) q.vas = s.vas; if (s.rpe != null) q.rpe = s.rpe; return q }) };
+    const o = { id: x.id, name: exName(x), sets: pad(x).map(s => { const q = withX({ t: s.t || 'M', w: s.w, r: s.r, done: dn(s) }, s); if (s.vas != null) q.vas = s.vas; if (s.rpe != null) q.rpe = s.rpe; return q }) };
     if (x.pd != null) o.pd = x.pd; if (x.se != null) o.se = x.se; return o;
   });
   const keep = (x, sets) => Object.assign({}, x, { sets });
@@ -48,13 +52,13 @@
   const sumOf = x => {
     const k = kindOf(x), ss = x.sets.filter(s => (k === 'pu' ? s.r != null : s.w != null && s.r != null)), l = ss[ss.length - 1];
     const tail = !l ? '' : k === 'pu' ? puName(l.v) + '×' + l.r : k === 'car' ? l.w + (l.car || unitOf(x)[0]) + '·' + l.r + '분' : l.w + 'kg×' + l.r;
-    return nDone(x) + '/' + x.sets.length + ' 세트' + (tail ? ' · ' + tail : '');
+    return x.sets.length ? nDone(x) + '/' + x.sets.length + ' 세트' + (tail ? ' · ' + tail : '') : '세트 0';
   };
   const subSum = x => { const a = subOf(x.id); return (a ? a + ' · ' : '') + sumOf(x) };
   const pct = x => Math.round(nDone(x) / Math.max(1, x.sets.length) * 100);
   const statOf = () => { let t = 0, d = 0; st.list.forEach(x => { t += x.sets.length; d += nDone(x) }); return '운동 ' + st.list.length + '개 · 세트 ' + d + '/' + t + ' 완료' };
   function initOpen() {   // 처음 열 때: 아직 끝나지 않은 첫 운동만 펼쳐요. 나머지는 접어요
-    const f = st.list.findIndex(x => x.sets.some(s => !dn(s))), o = {};
+    const f = st.list.findIndex(x => !x.sets.length || x.sets.some(s => !dn(s))), o = {};
     st.list.forEach((x, i) => { o[x.id] = i === f }); st.open = o;
   }
   function fillOpen() { st.list.forEach(x => { if (!(x.id in st.open)) st.open[x.id] = false }) }
@@ -84,15 +88,15 @@
       if (rune) { tpItem = rune.item; tpTs = rune.ts }
       const mine = ((r.data && r.data.slots) || []).filter(x => x && x.id);
       memo0 = (r.data && r.data.mv && r.data.mv.memo) || {};
-      coach0 = (r.data && r.data.mv && r.data.mv.coach) || {};
+      coach0 = toLog((r.data && r.data.mv && r.data.mv.coach) || {});
       const fromRune = tpItem ? T.toEditor(tpItem.slots, exId) : [];
       const base = fromRune.length ? fromRune : mine;
-      list = base.slice(0, MAX).map(x => keep(x, (x.sets && x.sets.length ? x.sets : blank(x)).map(s => Object.assign({}, s, { t: s.t || 'M', w: s.w == null ? null : s.w, r: s.r == null ? null : s.r }))));
+      list = base.slice(0, MAX).map(x => keep(x, bare(x.sets).map(s => Object.assign({}, s, { t: s.t || 'M', w: s.w == null ? null : s.w, r: s.r == null ? null : s.r }))));
     } catch (e) { return toast('루틴을 불러오지 못했어요') }
     st = { it, p, list, pick: false, part: '', q: '', busy: false, day, time, uid, T, hasItem: !!tpItem, tpTs, ver: 0, savedVer: 0, saving: false, tm: 0, poll: 0, mid: null };
-    st.hist = {}; st.memo = memo0; st.coach = coach0; st.pop = null;
-    if (draft && draft.dirty && Array.isArray(draft.list)) { st.list = draft.list.slice(0, MAX); touch() }   // 저장 못 하고 닫힌 입력이 있으면 이어서 저장해요
-    if (Array.isArray(seed)) { let add = 0; seed.forEach(x => { if (x && x.id && st.list.length < MAX && !st.list.some(y => y.id === x.id)) { st.list.push({ id: x.id, name: x.name, sets: blank(x) }); add++ } }); if (add) touch() }
+    st.hist = {}; st.used = {}; st.recent = []; st.phr = []; st.memo = memo0; st.coach = coach0; st.pop = null; st.form = null; st.mq = Promise.resolve();
+    if (draft && draft.dirty && Array.isArray(draft.list)) { st.list = draft.list.slice(0, MAX).map(x => keep(x, x.sets || [])); touch() }   // 저장 못 하고 닫힌 입력이 있으면 이어서 저장해요
+    if (Array.isArray(seed)) { let add = 0; seed.forEach(x => { if (x && x.id && st.list.length < MAX && !st.list.some(y => y.id === x.id)) { st.list.push({ id: x.id, name: x.name, sets: [] }); add++ } }); if (add) touch() }
     initOpen(); mount(); loadHist(st);
     st.vis = () => { if (document.visibilityState === 'visible') pullIn() };
     document.addEventListener('visibilitychange', st.vis);
@@ -124,7 +128,6 @@
       toast(/could not find|schema cache/i.test(m) || (e && e.code === 'PGRST202') ? '저장하려면 SQL 19단계를 먼저 실행해 주세요' : '저장하지 못했어요: ' + m.slice(0, 60));
     }
     s.saving = false;
-    if (ok && coachSync(s)) await memoSave();
     if (ok) { s.savedVer = v; if (s.ver === v) { try { localStorage.removeItem('wlp-rt-draft:' + s.it.id) } catch (e) { /* 지우기 실패는 건너뛰어요 */ } } }
     if (st === s && s.ver !== s.savedVer && ok) { clearTimeout(s.tm); s.tm = setTimeout(persist, 200) }
     return ok;
@@ -138,7 +141,7 @@
       if (st !== s || s.ver !== s.savedVer) return;
       if (r.ts > s.tpTs) {
         s.tpTs = r.ts;
-        const nl = r.item ? s.T.toEditor(r.item.slots, exId).map(x => keep(x, x.sets.length ? x.sets : blank(x))) : s.list;
+        const nl = r.item ? s.T.toEditor(r.item.slots, exId).map(x => keep(x, bare(x.sets))) : s.list;
         if (JSON.stringify(cleanFull(nl)) !== JSON.stringify(cleanFull(s.list))) { s.list = nl; s.hasItem = !!r.item; fillOpen(); mount(); toast('룬PT에서 바뀐 내용을 불러왔어요') }
       }
     } catch (e) { /* 다음에 다시 시도해요 */ }
@@ -167,14 +170,20 @@
   /* 지난 기록(날짜 버튼·직전 안내)과 운동별 메모(과제 부여 · 도전 결과 · 특이사항) */
   const MM = { hw: '과제 부여', res: '도전 결과', sp: '특이사항' }, md = d => String(d).slice(5, 10).replace('-', '/');
   const cellOf = (x, s) => { const k = kindOf(x), w = s.w == null ? '' : (k === 'car' ? s.w + ' ' + (s.car || unitOf(x)[0]) : s.w + 'kg'), r = s.r == null ? '' : s.r + (k === 'car' ? unitOf(x)[1] : '회'); return [w, r].filter(Boolean).join(' × ') || '기록 없음' };
-  async function loadHist(s) {   // 이 회원의 지난 수업에서 운동별 기록을 읽어요 (읽기만 해요)
+  async function loadHist(s) {   // 이 회원의 지난 수업에서 운동별 기록 · 최근 2차시 운동 · 대화 문장을 읽어요 (읽기만 해요)
     try {
-      const r = await sb.from('wlp_lessons').select('day,slots').eq('person_id', s.p.id).eq('status', '완료').neq('schedule_id', s.it.id).order('day', { ascending: false }).limit(40);
+      const r = await sb.from('wlp_lessons').select('day,slots,mv').eq('person_id', s.p.id).eq('status', '완료').neq('schedule_id', s.it.id).order('day', { ascending: false }).order('start_min', { ascending: false }).limit(40);
       if (r.error) throw r.error;
-      const h = {}; (r.data || []).forEach(l => (l.slots || []).forEach(x => { if (x && x.id && Array.isArray(x.sets) && x.sets.length) (h[x.id] || (h[x.id] = [])).push({ day: l.day, sets: x.sets }) }));
+      const h = {}, used = {}, recent = [];
+      (r.data || []).forEach((l, n) => {
+        const xs = (l.slots || []).filter(x => x && x.id);
+        xs.forEach(x => { const sets = bare(x.sets); if (!used[x.id]) used[x.id] = { rank: n, day: l.day }; if (sets.length) (h[x.id] || (h[x.id] = [])).push({ day: l.day, sets }) });
+        if (xs.length && recent.length < 2) recent.push({ day: l.day, items: xs.map(x => ({ id: x.id, name: x.name, sets: bare(x.sets) })) });
+      });
       Object.keys(h).forEach(k => { h[k] = h[k].slice(0, 5) });
-      if (st !== s) return; s.hist = h;
-      if (!s.pick && !s.pop && !(host && host.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) mount();
+      if (st !== s) return; s.hist = h; s.used = used; s.recent = recent; s.phr = (r.data || []).slice(0, 4).map(l => toLog((l.mv && l.mv.coach) || {}));
+      if (s.pick) { const el = host && host.querySelector('#rt-pl'); if (el) el.innerHTML = pickBody() }
+      else if (!s.pop && !(host && host.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) mount();
     } catch (e) { /* 지난 기록을 못 읽어도 입력은 그대로 할 수 있어요 */ }
   }
   const exExtra = (x, i) => {
@@ -183,29 +192,53 @@
       + `<div class="rt-dts">${Object.keys(MM).map(k => `<button type="button" class="rt-dt${m[k] ? ' has' : ''}" data-mm="${i}|${k}">${m[k] ? svg('check') : ''}${MM[k]}</button>`).join('')}</div>`;
   };
   const hintHTML = (x, i, j) => { const h = (st.hist[x.id] || [])[0]; if (!h) return ''; const s = h.sets[j] || h.sets[h.sets.length - 1]; return s && (s.w != null || s.r != null) ? `<button type="button" class="rt-hint" data-hf="${i}.${j}">직전 ${esc(cellOf(x, s))}</button>` : '' };
-  /* 세트 후 대화 · 수정 큐잉: 수업 기록의 mv.coach[종목] = { n: 이름, s: [세트 순서대로 {talk,cue,after,show,w,r}] }. 서명 완료 뒤 '보이기'를 켠 것만 회원 링크에 나가요 */
-  const TALK = ['괜찮아요', '무거워요', '자극을 모르겠어요', '여기가 불편해요', '느낌 와요'];
+  /* 대화 · 큐잉: 수업 기록의 mv.coach[종목] = { n: 이름, log: [{ at: 앞선 세트 수, t: 'talk'|'cue', text, after, show, ts }] }.
+     적은 순서대로 세트 사이에 쌓여요. 서명 완료 뒤 '보이기'를 켠 것만 회원 링크에 나가요 */
   const CUE = ['갈비뼈 닫기', '견갑 먼저', '허리 중립', '뒤꿈치로 밀기', '천천히 내리기'];
   const AFTER = ['좋아짐', '그대로', '다음에 더'];
-  const coachOf = (x, j) => { const c = st.coach[x.id]; return (c && c.s && c.s[j]) || null };
-  function coachSync(s) {   // 무게·횟수를 고치면 대화에 붙은 값도 따라가요
-    let changed = false;
-    s.list.forEach(x => { const c = s.coach[x.id]; if (!c || !c.s) return; c.s.forEach((q, j) => { const t = x.sets[j]; if (q && t && (q.w !== t.w || q.r !== t.r)) { q.w = t.w; q.r = t.r; changed = true } }) });
-    return changed;
+  const NAME = { talk: '대화', cue: '큐잉' }, PHRASES = 8;
+  function toLog(coach) {   // 세트별로 적던 예전 모양({s:[...]})도 순서 기록으로 바꿔 읽어요
+    const out = {};
+    Object.keys(coach || {}).forEach(k => {
+      const c = coach[k] || {}, log = Array.isArray(c.log) ? c.log.slice() : [];
+      if (!Array.isArray(c.log)) (c.s || []).forEach((q, j) => ['talk', 'cue'].forEach(t => { if (q && q[t]) log.push({ at: j + 1, t, text: q[t], after: t === 'cue' ? q.after || '' : '', show: q.show !== false, ts: 0 }) }));
+      if (log.length) out[k] = { n: c.n || '', log };
+    });
+    return out;
   }
-  function coachHTML(x, i, j) {
-    const q = coachOf(x, j) || {}, at = i + '.' + j + '.';
-    const line = (k, label) => q[k] ? `<button type="button" class="rt-say ${k}" data-co="${at}${k}"><i>${label}</i><span>${esc(q[k])}</span>${k === 'cue' && q.after ? `<em>${esc(q.after)}</em>` : ''}</button>` : '';
-    const add = (k, label) => q[k] ? '' : `<button type="button" class="rt-co ${k}" data-co="${at}${k}">${svg('plus')}${label}</button>`;
-    return line('talk', '대화') + line('cue', '큐잉') + (q.talk && q.cue ? '' : `<div class="rt-cos">${add('talk', '세트 후 대화')}${add('cue', '수정 큐잉')}</div>`) + (q.talk || q.cue ? `<span class="rt-vis">${q.show === false ? '나만 보기' : '회원 공개'}</span>` : '');
+  function phrases() {   // 이 회원이 최근(오늘 + 지난 4세션)에 한 말, 최신 순 8개. 새 표현이 들어오면 가장 오래된 것이 밀려나요
+    const seen = new Set();
+    [st.coach].concat(st.phr).forEach(c => Object.keys(c).reduce((a, k) => a.concat(c[k].log.filter(e => e.t === 'talk')), []).reverse().sort((a, b) => (b.ts || 0) - (a.ts || 0)).forEach(e => seen.add(e.text)));
+    return [...seen].slice(0, PHRASES);
   }
-  function coachPop(q, x, head) {
-    const t = q.k === 'talk', chip = (attr, list, cur) => `<div class="mv-chips">${list.map(v => `<button type="button" class="mv-chip${cur === v ? ' on' : ''}" ${attr}="${v}">${v}</button>`).join('')}</div>`;
-    return head((q.j + 1) + '세트 ' + (t ? '후 대화' : '후 수정 큐잉') + ' · ' + exName(x)) + chip('data-cp', t ? TALK : CUE, q.d[q.k])
-      + `<textarea class="cp-hw" id="rt-co" rows="3" maxlength="200" placeholder="${t ? '회원이 한 말' : '다음 세트에 고칠 것'}" aria-label="${t ? '회원이 한 말' : '수정 큐잉'}">${esc(q.d[q.k])}</textarea>`
-      + (t ? '' : `<p class="cp-s">다음 세트에서</p>${chip('data-af', AFTER, q.d.after)}`)
-      + `<button type="button" class="rt-show${q.d.show ? ' on' : ''}" data-pc="show" role="switch" aria-checked="${q.d.show}"><span>회원에게 보이기</span><i></i></button>`
-      + `<div class="cp-acts"><button type="button" class="cp-b" data-pc="x">닫기</button><button type="button" class="cp-b pri" data-pc="save">${svg('check')}저장</button></div></div>`;
+  const logOf = id => (st.coach[id] && st.coach[id].log) || [];
+  function formHTML(x) {
+    const f = st.form, t = f.t === 'talk', chips = (attr, list, cur) => list.length ? `<div class="mv-chips">${list.map(v => `<button type="button" class="mv-chip${cur === v ? ' on' : ''}" ${attr}="${esc(v)}">${esc(v)}</button>`).join('')}</div>` : '';
+    return `<div class="rt-form ${f.t}">${chips('data-cp', t ? phrases() : CUE, f.text)}
+      <textarea class="cp-hw" id="rt-co" rows="2" maxlength="200" placeholder="${t ? '회원과 나눈 말' : '고칠 것'}" aria-label="${NAME[f.t]}">${esc(f.text)}</textarea>
+      ${t ? '' : chips('data-af', AFTER, f.after)}
+      <button type="button" class="rt-show${f.show ? ' on' : ''}" data-co="show" role="switch" aria-checked="${f.show}"><span>회원에게 보이기</span><i></i></button>
+      <div class="cp-acts"><button type="button" class="cp-b" data-co="${f.k == null ? 'x' : 'rm'}">${f.k == null ? '닫기' : '지우기'}</button><button type="button" class="cp-b pri" data-co="save">${svg('check')}저장</button></div></div>`;
+  }
+  function timelineHTML(x, i, setHTML) {   // 세트와 대화·큐잉을 적은 순서대로
+    const f = st.form && st.form.id === x.id ? st.form : null, n = x.sets.length;
+    const says = at => logOf(x.id).map((e, k) => (Math.min(e.at, n) !== at ? '' : f && f.k === k ? formHTML(x) : `<button type="button" class="rt-say ${e.t}" data-ed="${i}|${k}"><i>${NAME[e.t]}</i><span>${esc(e.text)}</span>${e.after ? `<em>${esc(e.after)}</em>` : ''}${e.show === false ? '<em>나만 보기</em>' : ''}</button>`)).join('');
+    let out = says(0);
+    x.sets.forEach((s, j) => { out += setHTML(s, j) + says(j + 1) });
+    return out + (f && f.k == null ? formHTML(x) : '') + `<div class="rt-adds"><button type="button" class="talk" data-new="${i}|talk">${svg('plus')}대화</button><button type="button" class="cue" data-new="${i}|cue">${svg('plus')}큐잉</button><button type="button" class="set" data-as="${i}">${svg('plus')}세트</button></div>`;
+  }
+  function commitForm() {   // 열려 있는 입력칸을 기록에 넣어요 (빈칸이면 아무 일도 안 해요)
+    const f = st.form; if (!f) return; st.form = null;
+    const x = st.list.find(y => y.id === f.id), text = f.text.trim(); if (!x || !text) return;
+    const c = st.coach[x.id] || { n: exName(x), log: [] }, old = f.k == null ? null : c.log[f.k];
+    const same = old && old.text === text;
+    const e = { at: old ? old.at : x.sets.length, t: f.t, text, after: f.t === 'cue' ? f.after : '', show: f.show, ts: same ? old.ts : Date.now() };
+    if (old) c.log[f.k] = e; else c.log.push(e);
+    c.n = exName(x); st.coach[x.id] = c; memoSave();
+  }
+  function drop(i) {   // 운동을 빼면 그 운동의 메모·대화도 같이 지워요
+    const gone = st.list.splice(i, 1)[0]; if (st.form && gone && st.form.id === gone.id) st.form = null;
+    if (gone && (st.memo[gone.id] || st.coach[gone.id])) { delete st.memo[gone.id]; delete st.coach[gone.id]; memoSave() }
   }
   function popHTML() {
     const q = st.pop; if (!q) return ''; const x = st.list[q.i]; if (!x) return '';
@@ -214,18 +247,19 @@
       const h = (st.hist[x.id] || [])[q.k]; if (!h) return '';
       return head(md(h.day) + ' · ' + exName(x)) + h.sets.map((s, j) => `<div class="rt-pl"><b>${j + 1}세트</b><span>${esc(cellOf(x, s))}</span><small>${[TL[s.t || 'M'], s.vas != null ? '통증 ' + s.vas : '', s.rpe != null ? '힘든 정도 ' + s.rpe : ''].filter(Boolean).join(' · ')}</small></div>`).join('') + '</div>';
     }
-    if (q.kind === 'coach') return coachPop(q, x, head);
     const m = st.memo[x.id] || {}, inp = (id, v, ph) => `<input class="cp-hw" id="${id}" type="text" maxlength="120" placeholder="${ph}" value="${esc(v || '')}" aria-label="${ph}">`;
     return head(exName(x) + ' · ' + MM[q.k]) + (q.k === 'hw' ? `<p class="cp-s">오늘 과제</p>${inp('rt-m1', m.hw, '예: 스미스 ohp 시도')}<p class="cp-s">다음 수업 도전</p>${inp('rt-m2', m.next, '예: 오버헤드프레스 6kg×5')}` : inp('rt-m1', m[q.k], q.k === 'res' ? '예: 13kg 유지 · 성공' : '예: 오른쪽 어깨 살짝 뻐근'))
       + `<div class="cp-acts"><button type="button" class="cp-b" data-pc="x">닫기</button><button type="button" class="cp-b pri" data-pc="save">${svg('check')}저장</button></div></div>`;
   }
-  async function memoSave() {   // 운동별 메모는 수업 기록의 mv.memo 에 저장해요 (무브먼트 노트 내용은 건드리지 않아요)
-    const s = st; if (!s) return;
-    try {
-      const r = await sb.from('wlp_lessons').select('mv,episode_id').eq('schedule_id', s.it.id).maybeSingle(); if (r.error) throw r.error;
-      const mv = Object.assign({}, (r.data && r.data.mv) || {}, { memo: s.memo, coach: s.coach });
-      const w = await sb.rpc('wlp_lesson_mv_put', { p_schedule: s.it.id, p_person: s.p.id, p_episode: (r.data && r.data.episode_id) || null, p_mv: mv }); if (w.error) throw w.error;
-    } catch (e) { toast(/could not find|schema cache/i.test(String((e && e.message) || e)) || (e && e.code === 'PGRST202') ? '저장하려면 SQL 22단계를 먼저 실행해 주세요' : '메모를 저장하지 못했어요: ' + String((e && e.message) || e).slice(0, 50)) }
+  function memoSave() {   // 운동별 메모·대화는 수업 기록의 mv 에 저장해요 (무브먼트 노트 내용은 건드리지 않아요). 저장은 한 번에 하나씩
+    const s = st; if (!s) return Promise.resolve();
+    return (s.mq = s.mq.then(async () => {
+      try {
+        const r = await sb.from('wlp_lessons').select('mv,episode_id').eq('schedule_id', s.it.id).maybeSingle(); if (r.error) throw r.error;
+        const mv = Object.assign({}, (r.data && r.data.mv) || {}, { memo: s.memo, coach: s.coach });
+        const w = await sb.rpc('wlp_lesson_mv_put', { p_schedule: s.it.id, p_person: s.p.id, p_episode: (r.data && r.data.episode_id) || null, p_mv: mv }); if (w.error) throw w.error;
+      } catch (e) { toast(/could not find|schema cache/i.test(String((e && e.message) || e)) || (e && e.code === 'PGRST202') ? '저장하려면 SQL 22단계를 먼저 실행해 주세요' : '메모를 저장하지 못했어요: ' + String((e && e.message) || e).slice(0, 50)) }
+    }));
   }
   function bindExtra(all) {
     all('[data-hd]').forEach(e => e.onclick = () => { const [i, k] = e.dataset.hd.split('|').map(Number); st.pop = { kind: 'hist', i, k }; mount() });
@@ -234,25 +268,23 @@
       const [i, j] = e.dataset.hf.split('.').map(Number), x = st.list[i], h = (st.hist[x.id] || [])[0], p = h && (h.sets[j] || h.sets[h.sets.length - 1]), s = x.sets[j]; if (!p || !s) return;
       if (p.w != null) s.w = p.w; if (p.r != null) s.r = p.r; if (p.v) s.v = p.v; touch(); mount();
     });
+    all('[data-new]').forEach(e => e.onclick = () => { commitForm(); const [i, t] = e.dataset.new.split('|'); st.form = { id: st.list[+i].id, t, k: null, text: '', after: '', show: true }; mount() });
+    all('[data-ed]').forEach(e => e.onclick = () => { commitForm(); const [i, k] = e.dataset.ed.split('|').map(Number), id = st.list[i].id, q = logOf(id)[k]; if (q) st.form = { id, t: q.t, k, text: q.text, after: q.after || '', show: q.show !== false }; mount() });
     all('[data-co]').forEach(e => e.onclick = () => {
-      const [i, j, k] = e.dataset.co.split('.'), x = st.list[+i], c = coachOf(x, +j) || {};
-      st.pop = { kind: 'coach', i: +i, j: +j, k, d: { talk: c.talk || '', cue: c.cue || '', after: c.after || '', show: c.show !== false } }; mount();
+      const f = st.form, a = e.dataset.co; if (!f) return;
+      if (a === 'show') f.show = !f.show;
+      else if (a === 'save') commitForm();
+      else {
+        if (a === 'rm') { const c = st.coach[f.id]; if (c) { c.log.splice(f.k, 1); if (!c.log.length) delete st.coach[f.id]; memoSave() } }
+        st.form = null;
+      }
+      mount();
     });
-    all('[data-cp]').forEach(e => e.onclick = () => { const q = st.pop; if (!q) return; q.d[q.k] = e.dataset.cp; mount() });
-    all('[data-af]').forEach(e => e.onclick = () => { const q = st.pop; if (!q) return; q.d.after = q.d.after === e.dataset.af ? '' : e.dataset.af; mount() });
-    all('#rt-co').forEach(e => e.oninput = () => { if (st.pop) st.pop.d[st.pop.k] = e.value });
+    all('[data-cp]').forEach(e => e.onclick = () => { if (st.form) { st.form.text = e.dataset.cp; mount() } });
+    all('[data-af]').forEach(e => e.onclick = () => { const f = st.form; if (f) { f.after = f.after === e.dataset.af ? '' : e.dataset.af; mount() } });
+    all('#rt-co').forEach(e => e.oninput = () => { if (st.form) st.form.text = e.value });
     all('[data-pc]').forEach(e => e.onclick = async () => {
       const q = st.pop; if (!q) return;
-      if (e.dataset.pc === 'show') { q.d.show = !q.d.show; return mount() }
-      if (e.dataset.pc === 'save' && q.kind === 'coach') {
-        const x = st.list[q.i], t = x.sets[q.j], c = st.coach[x.id] || { n: exName(x), s: [] };
-        const v = { talk: q.d.talk.trim(), cue: q.d.cue.trim(), after: q.d.after, show: q.d.show, w: t ? t.w : null, r: t ? t.r : null };
-        if (!v.cue) v.after = '';
-        while (c.s.length < q.j) c.s.push(null);
-        c.s[q.j] = v.talk || v.cue ? v : null; c.n = exName(x);
-        if (c.s.some(Boolean)) st.coach[x.id] = c; else delete st.coach[x.id];
-        st.pop = null; mount(); await memoSave(); return;
-      }
       if (e.dataset.pc === 'save' && q.kind === 'memo') {
         const x = st.list[q.i], m = Object.assign({ n: exName(x) }, st.memo[x.id]), g = id => { const el = host.querySelector('#' + id); return el ? el.value.trim() : '' };
         if (q.k === 'hw') { m.hw = g('rt-m1'); m.next = g('rt-m2') } else m[q.k] = g('rt-m1');
@@ -268,9 +300,8 @@
       ${L.length ? `<div class="rt-tb"><span class="rt-stat">${esc(statOf())}</span><button type="button" class="rt-fold" data-k="fold">${svg(any ? 'fold' : 'unfold')}${any ? '모두 접기' : '모두 펼치기'}</button></div>` : ''}
       <div class="rt-list" id="rt-list">${L.map((x, i) => { const op = !!st.open[x.id]; return `<div class="rt-ex" data-i="${i}" style="--pc:${colorOf(x.id)}"><div class="rt-hd" data-tg="${i}"><span class="rt-cv">${svg(op ? 'down' : 'right')}</span><i class="rt-no">${nDone(x) === x.sets.length && x.sets.length ? svg('check') : i + 1}</i><span class="rt-nm"><b>${esc(exName(x))}</b><small>${esc(subSum(x))}</small></span><span class="rt-ar"><button type="button" class="rt-ab" data-mv="${i}|-1" aria-label="위로"${i === 0 ? ' disabled' : ''}>${svg('up')}</button><button type="button" class="rt-ab" data-mv="${i}|1" aria-label="아래로"${i === L.length - 1 ? ' disabled' : ''}>${svg('down')}</button></span><button type="button" class="rt-x" data-del="${i}" aria-label="운동 빼기">${svg('x')}</button></div>
         ${exExtra(x, i)}<div class="rt-bar"><i style="width:${pct(x)}%"></i></div>
-        ${op ? `${x.sets.map((s, j) => `<div class="rt-sw"><div class="rt-set${dn(s) ? ' dn' : ''}"><button type="button" class="rt-ck${dn(s) ? ' on' : ''}" data-ck="${i}.${j}" aria-label="${j + 1}세트 실천 체크" aria-pressed="${dn(s)}">${svg('check')}</button><button type="button" class="rt-t ${s.t === 'W' ? 'w' : s.t === 'F' ? 'f' : ''}" data-st="${i}.${j}" aria-label="${j + 1}세트 종류 바꾸기">${TL[s.t] || '본'}</button>${wCell(x, i, j, s)}<input type="text" inputmode="numeric" data-r="${i}.${j}" value="${s.r == null ? '' : s.r}" aria-label="${kindOf(x) === 'car' ? '시간' : '횟수'}"><em>${kindOf(x) === 'car' ? unitOf(x)[1] : '회'}</em><button type="button" class="rt-x" data-ds="${i}.${j}" aria-label="세트 빼기">${svg('x')}</button></div>
-          ${hintHTML(x, i, j)}${coachHTML(x, i, j)}<div class="rt-mk">${mkBtn(i + '|' + j + '|vas', 'vas', s.vas)}${mkBtn(i + '|' + j + '|rpe', 'rpe', s.rpe)}</div>${st.op === i + '|' + j + '|vas' ? strip(i + '|' + j + '|vas', 'vas', s.vas) : st.op === i + '|' + j + '|rpe' ? strip(i + '|' + j + '|rpe', 'rpe', s.rpe) : ''}</div>`).join('')}
-        <button type="button" class="rt-add" data-as="${i}">${svg('plus')}세트</button>
+        ${op ? `${timelineHTML(x, i, (s, j) => `<div class="rt-sw"><div class="rt-set${dn(s) ? ' dn' : ''}"><button type="button" class="rt-ck${dn(s) ? ' on' : ''}" data-ck="${i}.${j}" aria-label="${j + 1}세트 실천 체크" aria-pressed="${dn(s)}">${svg('check')}</button><button type="button" class="rt-t ${s.t === 'W' ? 'w' : s.t === 'F' ? 'f' : ''}" data-st="${i}.${j}" aria-label="${j + 1}세트 종류 바꾸기">${TL[s.t] || '본'}</button>${wCell(x, i, j, s)}<input type="text" inputmode="numeric" data-r="${i}.${j}" value="${s.r == null ? '' : s.r}" aria-label="${kindOf(x) === 'car' ? '시간' : '횟수'}"><em>${kindOf(x) === 'car' ? unitOf(x)[1] : '회'}</em><button type="button" class="rt-x" data-ds="${i}.${j}" aria-label="세트 빼기">${svg('x')}</button></div>
+          ${hintHTML(x, i, j)}<div class="rt-mk">${mkBtn(i + '|' + j + '|vas', 'vas', s.vas)}${mkBtn(i + '|' + j + '|rpe', 'rpe', s.rpe)}</div>${st.op === i + '|' + j + '|vas' ? strip(i + '|' + j + '|vas', 'vas', s.vas) : st.op === i + '|' + j + '|rpe' ? strip(i + '|' + j + '|rpe', 'rpe', s.rpe) : ''}</div>`)}
         <div class="rt-mk rt-end">${mkBtn(i + '||pd', 'pd', x.pd)}${mkBtn(i + '||se', 'se', x.se)}</div>${st.op === i + '||pd' ? strip(i + '||pd', 'pd', x.pd) : st.op === i + '||se' ? strip(i + '||se', 'se', x.se) : ''}` : ''}</div>`; }).join('')}</div>
       ${L.length < MAX ? `<button type="button" class="cp-b" data-k="add">${svg('plus')}운동 담기</button>` : ''}
       ${!L.length ? `<button type="button" class="cp-b" data-k="prev">${svg('hist')}지난 수업 루틴 가져오기</button>` : ''}
@@ -298,9 +329,9 @@
       const [i, j] = ij(e.dataset.st), s = st.list[i].sets[j]; s.t = NEXT[s.t || 'M'] || 'M';
       e.textContent = TL[s.t]; e.classList.toggle('w', s.t === 'W'); e.classList.toggle('f', s.t === 'F'); touch();
     });
-    all('[data-del]').forEach(e => e.onclick = () => { const gone = st.list.splice(+e.dataset.del, 1)[0]; if (gone && (st.memo[gone.id] || st.coach[gone.id])) { delete st.memo[gone.id]; delete st.coach[gone.id]; memoSave() } touch(); mount() });
+    all('[data-del]').forEach(e => e.onclick = () => { drop(+e.dataset.del); touch(); mount() });
     bindExtra(all);
-    all('[data-ds]').forEach(e => e.onclick = () => { const [i, j] = ij(e.dataset.ds); const x = st.list[i], c = st.coach[x.id]; st.list[i].sets.splice(j, 1); if (c && c.s && c.s.length > j) { c.s.splice(j, 1); if (!c.s.some(Boolean)) delete st.coach[x.id]; memoSave() } touch(); mount() });
+    all('[data-ds]').forEach(e => e.onclick = () => { commitForm(); const [i, j] = ij(e.dataset.ds); const x = st.list[i], after = logOf(x.id).filter(q => q.at > j); st.list[i].sets.splice(j, 1); if (after.length) { after.forEach(q => { q.at-- }); memoSave() } touch(); mount() });
     all('[data-as]').forEach(e => e.onclick = () => { const x = st.list[+e.dataset.as], l = x.sets[x.sets.length - 1]; if (x.sets.length >= 20) return; x.sets.push(withX({ t: 'M', w: l ? l.w : null, r: l ? l.r : null, done: false }, l || blank(x)[0])); touch(); mount() });
     all('[data-op]').forEach(e => e.onclick = () => { st.op = st.op === e.dataset.op ? '' : e.dataset.op; mount() });
     all('[data-sv]').forEach(e => e.onclick = () => {   // 같은 값을 다시 누르면 지워요
@@ -308,9 +339,9 @@
       if (o[k] === val) delete o[k]; else o[k] = val;
       st.op = ''; touch(); mount();
     });
-    const add = q('[data-k=add]'); if (add) add.onclick = () => { st.pick = true; st.pv = 'map'; st.part = ''; st.eq = ''; st.q = ''; mount() };
+    const add = q('[data-k=add]'); if (add) add.onclick = () => { commitForm(); st.pick = true; st.pv = 'recent'; st.part = ''; st.eq = ''; st.q = ''; mount() };
     const prev = q('[data-k=prev]'); if (prev) prev.onclick = loadPrev;
-    q('[data-k=no]').onclick = async () => { clearTimeout(st.tm); await persist(); close() };
+    q('[data-k=no]').onclick = async () => { commitForm(); clearTimeout(st.tm); const s = st; await Promise.all([persist(), s.mq]); if (st === s) close() };
     q('[data-k=save]').onclick = save;
     all('[data-ck]').forEach(e => e.onclick = () => { const [i, j] = ij(e.dataset.ck), x = st.list[i].sets[j]; x.done = !dn(x); touch(); patchMeta() });
     all('[data-tg]').forEach(h => h.onclick = ev => { if (ev.target.closest('button')) return; const x = st.list[+h.dataset.tg]; st.open[x.id] = !st.open[x.id]; mount() });
@@ -335,11 +366,20 @@
   }
   function items(list) {
     const have = new Set(st.list.map(x => x.id)), parts = typeof WLP_P !== 'undefined' ? WLP_P : {};
-    return list.slice(0, 120).map(e => `<button type="button" class="rt-pi${have.has(e.id) ? ' on' : ''}" data-pa="ex" data-v="${esc(e.id)}"><b>${esc(e.name)}</b><small>${have.has(e.id) ? '담김' : esc([parts[e.part], eqTag(e)].filter(Boolean).join(' · '))}</small></button>`).join('') || '<p class="cp-s">찾는 운동이 없어요</p>';
+    return list.slice(0, 120).map(e => `<button type="button" class="rt-pi${have.has(e.id) ? ' on' : ''}" data-pa="ex" data-v="${esc(e.id)}"><b>${esc(e.name)}</b>${st.used[e.id] ? `<em>${md(st.used[e.id].day)}</em>` : ''}<small>${have.has(e.id) ? '담김' : esc([parts[e.part], eqTag(e)].filter(Boolean).join(' · '))}</small></button>`).join('') || '<p class="cp-s">찾는 운동이 없어요</p>';
   }
+  function recentHTML() {   // 최근 2차시: 왼쪽이 가장 최근
+    const have = new Set(st.list.map(x => x.id));
+    return `<div class="rt-cols">${st.recent.map((l, n) => `<div><div class="rt-ch"><b>${md(l.day)}</b><button type="button" class="rt-bk" data-pa="all" data-v="${n}">모두 담기</button></div>${l.items.map(x => { const last = x.sets[x.sets.length - 1]; return `<button type="button" class="rt-pi${have.has(x.id) ? ' on' : ''}" style="--pc:${colorOf(x.id)}" data-pa="ex" data-v="${esc(x.id)}"><b>${esc(exName(x))}</b><small>${have.has(x.id) ? '담김' : last && (last.w != null || last.r != null) ? esc(cellOf(x, last)) : ''}</small></button>` }).join('')}</div>`).join('')}</div>
+      <button type="button" class="cp-b rt-all" data-pa="map">전체 운동에서 찾기</button>`;
+  }
+  const newEx = id => { const x = (st.recent || []).reduce((a, l) => a.concat(l.items), []).find(y => y.id === id), e = typeof WLP_EX !== 'undefined' && WLP_EX[id]; return { id, name: (e && e.name) || (x && x.name), sets: [] } };
+  const addEx = id => { if (st.list.some(x => x.id === id)) return true; if (st.list.length >= MAX) { toast('운동은 6개까지예요'); return false } st.list.push(newEx(id)); st.open[id] = true; return true };
   function pickBody() {
     const parts = typeof WLP_P !== 'undefined' ? WLP_P : {}, pc = typeof WLP_PC !== 'undefined' ? WLP_PC : {}, L = cat(), q = st.q.trim().replace(/\s+/g, '');
-    if (q) return items(L.filter(e => (e.name + (e.al || '') + eqTag(e)).replace(/\s+/g, '').includes(q)));
+    const rank = e => (st.used[e.id] ? st.used[e.id].rank : 999);   // 했던 종목이 최근 순으로 먼저
+    if (q) return items(L.filter(e => (e.name + (e.al || '') + eqTag(e)).replace(/\s+/g, '').includes(q)).sort((a, b) => rank(a) - rank(b)));
+    if (st.pv === 'recent' && st.recent.length) return recentHTML();
     if (st.pv === 'part') {
       const nodes = EQN.map(([k, n]) => ({ n, k, cnt: L.filter(e => e.part === st.part && eqOk(e, k)).length })).filter(o => o.cnt).map(o => ({ t: o.n, s: o.cnt + '개', c: pc[st.part], pa: 'eq', v: o.k }));
       nodes.push({ t: '전체', s: L.filter(e => e.part === st.part).length + '개', c: '#8a94a6', pa: 'eq', v: '' });
@@ -350,7 +390,7 @@
       return `<div class="rt-pkb"><button type="button" class="rt-bk" data-pa="part" data-v="${st.part}">${svg('back')}${esc(parts[st.part])}</button><b style="color:${pc[st.part]}">${esc(parts[st.part])} · ${esc(eqn || '전체')}</b></div>` +
         items(L.filter(e => e.part === st.part && eqOk(e, st.eq)).sort((a, b) => eqRank(a) - eqRank(b) || a.sort - b.sort));
     }
-    return mapHTML({ t: '운동', s: '부위를 골라요', c: '#8a94a6' }, Object.keys(parts).map(k => ({ t: parts[k], s: L.filter(e => e.part === k).length + '개', c: pc[k], pa: 'part', v: k })));
+    return (st.recent.length ? `<div class="rt-pkb"><button type="button" class="rt-bk" data-pa="recent">${svg('back')}최근 수업</button></div>` : '') + mapHTML({ t: '운동', s: '부위를 골라요', c: '#8a94a6' }, Object.keys(parts).map(k => ({ t: parts[k], s: L.filter(e => e.part === k).length + '개', c: pc[k], pa: 'part', v: k })));
   }
   const trayHTML = () => `<div class="rt-tray"><b>담은 운동 ${st.list.length}/${MAX}</b>${st.list.map((x, i) => `<button type="button" class="rt-chip" style="--pc:${colorOf(x.id)}" data-pa="rm" data-v="${i}" aria-label="${esc(exName(x))} 빼기"><i>${i + 1}</i>${esc(exName(x))}${svg('x')}</button>`).join('')}</div>`;
   function pickHTML() {
@@ -370,11 +410,13 @@
       if (a === 'part') { st.part = v; st.pv = 'part'; st.eq = '' }
       else if (a === 'eq') { st.eq = v; st.pv = 'list' }
       else if (a === 'map') { st.pv = 'map'; st.part = ''; st.eq = '' }
-      else if (a === 'rm') { st.list.splice(+v, 1); touch() }
+      else if (a === 'recent') { st.pv = 'recent'; st.part = ''; st.eq = '' }
+      else if (a === 'all') { for (const x of st.recent[+v].items) if (!addEx(x.id)) break; touch() }
+      else if (a === 'rm') { drop(+v); touch() }
       else if (a === 'ex') {
         const k = st.list.findIndex(x => x.id === v);
-        if (k >= 0) st.list.splice(k, 1);   // 담긴 운동을 다시 누르면 빼요
-        else { if (st.list.length >= MAX) return toast('운동은 6개까지예요'); const ex = WLP_EX[v]; st.list.push({ id: v, name: ex && ex.name, sets: blank({ id: v, name: ex && ex.name }) }); st.open[v] = true }
+        if (k >= 0) drop(k);   // 담긴 운동을 다시 누르면 빼요
+        else if (!addEx(v)) return;
         touch();
       }
       draw();
@@ -387,13 +429,13 @@
       if (r.error) throw r.error;
       const s = r.data && r.data[0] && r.data[0].slots;
       if (!s || !s.length) return toast('지난 수업 루틴이 없어요');
-      st.list = s.filter(x => x && x.id).slice(0, MAX).map(x => ({ id: x.id, name: x.name, sets: blank(x) })); initOpen(); touch(); mount();
+      st.list = s.filter(x => x && x.id).slice(0, MAX).map(x => ({ id: x.id, name: x.name, sets: [] })); initOpen(); touch(); mount();
     } catch (e) { toast('불러오지 못했어요') }
   }
 
   async function save() {
-    if (!st || st.busy) return; st.busy = true; mount();
-    clearTimeout(st.tm); const s = st, ok = await persist();
+    if (!st || st.busy) return; commitForm(); st.busy = true; mount();
+    clearTimeout(st.tm); const s = st, ok = await persist(); await s.mq;
     if (st !== s) return;
     if (ok) { toast('루틴을 저장했어요'); close() } else { st.busy = false; mount() }
   }

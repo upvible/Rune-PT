@@ -77,11 +77,11 @@
     const mv = st.mv;
     const routine = (st.rt ? `<p class="cp-s">운동 ${st.rt.length}개 · 세트 ${st.rt.reduce((a, x) => a + rtSets(x), 0)}개</p>${st.rt.map(rtCard).join('')}` : '<p class="cp-s">루틴 불러오는 중…</p>') + `<button type="button" class="cp-b pri" data-k="routine">${svg('list')}운동 입력창 열기</button>`;
     const tasks = mv.tasks.map((t, i) => `<div class="mv-card"><div class="mv-r"><b>${esc(t.name)}</b><button type="button" class="cp-b" data-k="deltask" data-v="${i}" aria-label="과제 지우기">${svg('x')}</button></div>${taskMeta(t) ? `<span class="cp-s">${esc(taskMeta(t))}</span>` : ''}${t.memo ? `<span>${esc(t.memo)}</span>` : ''}</div>`).join('');
-    const talk = WLP_MV.coachRows(mv).map(q => `<div class="mv-card"><b>${esc(q.name)} · ${q.no}세트</b>${q.talk ? `<span>대화 · ${esc(q.talk)}</span>` : ''}${q.cue ? `<span>큐잉 · ${esc(q.cue)}${q.after ? ' → ' + esc(q.after) : ''}</span>` : ''}${q.show ? '' : '<span class="cp-s">나만 보기</span>'}</div>`).join('')
+    const talk = WLP_MV.coachRows(mv).map(q => `<div class="mv-card"><b>${esc(q.name)} · ${q.no ? q.no + '세트 후' : '시작 전'}</b><span>${q.t === 'cue' ? '큐잉' : '대화'} · ${esc(q.text)}${q.after ? ' → ' + esc(q.after) : ''}</span>${q.show ? '' : '<span class="cp-s">나만 보기</span>'}</div>`).join('')
       + mv.talk.map((t, i) => `<div class="mv-say"><i>${esc(t.who)}</i><span>${esc(t.text)}</span><button type="button" data-k="deltalk" data-v="${i}" aria-label="대화 지우기">${svg('x')}</button></div>`).join('');
     return `<div class="mv-sec"><b>기존 운동</b>${routine}</div>`
       + `<div class="mv-sec"><b>새로운 과제</b>${tasks}${mv.tasks.length < 3 ? `<button type="button" class="cp-b mv-gold" data-k="newtask">${svg('plus')}맞춤형 과제 생성</button>` : ''}</div>`
-      + (talk ? `<div class="mv-sec"><b>세트 대화 · 큐잉</b>${talk}</div>` : '');
+      + (talk ? `<div class="mv-sec"><b>대화 · 큐잉</b>${talk}</div>` : '');
   }
   function chapter(n) {
     const mv = st.mv, W = WLP_MV; let b = '';
