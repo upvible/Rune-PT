@@ -22,6 +22,7 @@
 
   const F = { view: 'all', sort: '', unsent: false };
   let note = null;   // 밀어서 연 클래식 노트의 일정 id
+  let waitFor = null;   // 서명 대기 목록을 연 회원 id
   const find = id => TD().items.find(x => String(x.id) === String(id));
   const extraOf = o => o.extra || (o.extra = {});
 
@@ -37,6 +38,12 @@
       }) : null,
       ...people.map(id => sb.rpc('wlp_ticket_person', { p_person: id }).then(r => { if (!r.error && r.data) o.tk[id] = r.data }))
     ]);
+    if (o.items === items) render();
+  }
+
+  async function loadWait(o, items) {   // 서명 대기 · 이번 달에 쓴 횟수 (못 읽으면 직전 값 그대로)
+    if (DEMO || !sb) return;
+    try { o.gx = await TS_GAUGE.load(schMe(), o.people) } catch (e) { return }
     if (o.items === items) render();
   }
 
@@ -85,6 +92,12 @@
     },
     tsDel: (b, v) => TD_A.tdDel(v),   // tdDel 은 (일정 id) 를 받아요
     tsNoteClose: () => { note = null; render() },
+    tsWait: (b, v) => { waitFor = v; render() },
+    tsWaitClose: () => { waitFor = null; render() },
+    tsSign: async (b, v) => {
+      const x = waitList(TD(), waitFor).find(y => String(y.it.id) === String(v)); waitFor = null; render();
+      if (x) await WLP_COMPLETE.sign(x.it, x.p).catch(() => toast('서명창을 열지 못했어요'));
+    },
     tsGo: async (b, v) => {   // 클래식 노트 안의 지난과제 · 오늘 도전 · 루틴
       const [act, val] = [String(v).slice(0, String(v).indexOf('|')), String(v).slice(String(v).indexOf('|') + 1)];
       note = null; render();
@@ -97,6 +110,15 @@
     if (!tdPerson(it, o.people, o.les)) return toast('회원 카드를 먼저 연결해 주세요');
     if (side === 'mv') return TD_A.tdMv(null, String(it.id));
     note = String(it.id); render();
+  }
+  const waitList = (o, pid) => (o.gx && o.gx.wait[pid]) || [];
+  function waitSheet() {
+    const o = TD(), list = waitFor ? waitList(o, waitFor) : [];
+    if (!list.length) return '';
+    const day = d => Number(String(d).slice(5, 7)) + '월 ' + Number(String(d).slice(8, 10)) + '일';
+    return `<div class="tdov" data-a="tsWaitClose"></div><div class="tdsh" role="dialog" aria-label="서명 대기 수업"><h2 class="tdh">${tdEsc(list[0].p.name)} · 서명 대기 ${list.length}</h2><div style="display:flex;flex-direction:column;gap:8px">
+      ${list.map(x => `<div class="tsc-ln"><span>${day(x.it.day)} ${tdHm(x.it.start_min)}</span><button type="button" class="tdb gr" data-a="tsSign" data-v="${x.it.id}">${TD_IC.pen}서명받기</button></div>`).join('')}
+      <button class="btn ghost" data-a="tsWaitClose">닫기</button></div></div>`;
   }
   function noteSheet() {
     const it = note && find(note); if (!it) return '';
@@ -116,6 +138,8 @@
     const left = p && isPT ? (o.remain && o.remain[p.id] != null ? o.remain[p.id] : p.pass_left) : null;
     const gauge = p && isPT ? TS_GAUGE.calc(left, o.tk && o.tk[p.id] && o.tk[p.id].tickets, o.tk && o.tk[p.id] && o.tk[p.id].uses) : null;
     const pend = (o.pend || []).some(q => String(q.schedule_id) === String(id));
+    const waits = p && isPT ? waitList(o, p.id).length : 0;
+    const shownLeft = gauge ? TS_GAUGE.split(gauge, { wait: waits }).rest : left != null ? Math.max(left - waits, 0) : null;
     const chip = pend ? '<span class="tdchip" style="background:#FEF3C7;color:#92600A">서명 보관</span>' : it.status === '노쇼' || it.status === '취소' ? `<span class="tdchip" style="background:#b4441c;color:#fff">${it.status}</span>` : done ? '<span class="tdchip" style="background:#1F6F5C;color:#fff">완료</span>' : window.__tsGone && window.__tsGone(it) ? '<span class="tdchip" style="background:#6b7280;color:#fff">구글에 없음</span>' : '';
     const canSign = !!p && isPT && open && String(it.day).slice(0, 10) <= schToday() && !pend;
     const canDel = !done && !pend && !(o.signed && o.signed.has(String(id))) && !window.WLP_TODAY.tdDeducted(it, o.les);
@@ -123,7 +147,7 @@
     const sends = isPT && (open || done) ? check('hw_sent', '과제 발송') + check('video_sent', '영상 발송') : '';
     const stars = isPT && (open || done) ? `<span class="tsc-st" role="group" aria-label="수업 자가평가"><b aria-hidden="true">${FACE[x.rating || 0]}</b>${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${n <= (x.rating || 0) ? 'on' : ''}" data-a="tsStar" data-v="${id}:${n}" aria-label="별 ${n}개" aria-pressed="${x.rating === n}">${STAR}</button>`).join('')}</span>` : '';
     const acts = (open && !pend ? `<button type="button" class="tsc-s red" data-a="tsNoshow" data-v="${id}">노쇼</button><button type="button" class="tsc-s green" data-a="tdMore" data-v="${id}">취소</button>` : '')
-      + (canDel ? `<button type="button" class="tsc-s purple" data-a="tsDel" data-v="${id}">지우기</button>` : '')
+      + (canDel ? `<button type="button" class="tsc-s gray" data-a="tsDel" data-v="${id}">지우기</button>` : '')
       + (!open && !done ? `<button type="button" class="tsc-s" data-a="tdMore" data-v="${id}">되돌리기</button>` : '');
     const link = p ? '' : it.member_name && open
       ? `<button class="tdb" data-a="tdOT" data-v="${id}">OT 회원</button><button class="tdb ye" data-a="tdNew" data-v="${id}">신규 · 수업권</button><button class="tdb" data-a="tdLink" data-v="${id}">${TD_IC.link}기존 회원</button>`
@@ -140,8 +164,8 @@
     return `<div class="tsc" data-id="${id}"><div class="tsc-bg" aria-hidden="true"><span>클래식 노트</span><span>무브먼트 노트</span></div><div class="card tsc-c"${done ? ' style="opacity:.8"' : ''}>
       ${g ? `<div class="tsc-dup"><u>오늘 일정이 중복됩니다</u><button type="button" class="tsc-s" data-a="tdKeep" data-v="${tdEsc(g.key)}">둘 다 맞아요</button></div>` : ''}
       <div class="tsc-hd"><span><b>${tdHm(it.start_min)} ${tdEsc(it.member_name || '')}</b> ${chip}</span><span class="tsc-sd">${sends}</span></div>
-      ${isPT && p ? TS_GAUGE.html(gauge) : ''}
-      <div class="tsc-ln"><span class="sub">${isPT ? 'PT' : isOT ? 'OT' : '서비스'}${p && p.temp ? ' · 임시 이름' : ''}${left != null ? ' · 잔여 ' + (gauge ? gauge.left + '/' + gauge.total : left) + '회' : ''}</span>${canSign ? `<button class="tdb gr" data-a="tdDone" data-v="${id}">${TD_IC.pen}서명받기</button>` : ''}</div>
+      ${isPT && p ? TS_GAUGE.html(gauge, { month: o.gx && o.gx.month[p.id], wait: waits, today: o.gx && o.gx.today }) : ''}
+      <div class="tsc-ln"><span class="sub">${isPT ? 'PT' : isOT ? 'OT' : '서비스'}${p && p.temp ? ' · 임시 이름' : ''}${left != null ? ' · 잔여 ' + shownLeft + (gauge ? '/' + gauge.total : '') + '회' : ''}${waits ? ` <button type="button" class="tsc-s wait" data-a="tsWait" data-v="${p.id}" aria-haspopup="dialog">서명 대기 ${waits}</button>` : ''}</span>${canSign ? `<button class="tdb gr" data-a="tdDone" data-v="${id}">${TD_IC.pen}서명받기</button>` : ''}</div>
       ${memo ? `<div class="sub" style="color:var(--ink,inherit)">${tdEsc(memo)}</div>` : ''}
       ${link ? `<div class="row" style="gap:8px;flex-wrap:wrap">${link}</div>` : ''}${ot}
       <div class="tsc-ft"><span class="tsc-ac">${acts}</span>${stars}</div>
@@ -155,7 +179,7 @@
 .tsc-ac{display:flex;gap:4px}.tsc-st{display:flex;align-items:center;margin-left:auto}.tsc-st b{width:26px;font-size:21px;text-align:center}
 .hm .tsc-st button{width:28px;min-width:0;min-height:36px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;fill:none;stroke:rgba(127,127,127,.8);cursor:pointer}.hm .tsc-st button.on{fill:#facc15;stroke:#facc15}
 .hm button.tsc-s{min-height:32px;min-width:0;padding:0 9px;border-radius:8px;border:1px solid rgba(127,127,127,.45);background:none;color:inherit;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
-.hm button.tsc-s.red{border-color:#ef4444;color:#ef4444}.hm button.tsc-s.green{border-color:#22c55e;color:#16a34a}.hm button.tsc-s.purple{border-color:#a855f7;color:#a855f7}.hm button.tsc-s.on,.hm button.tsv.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hm button.tsc-s.red{border-color:#ef4444;color:#ef4444}.hm button.tsc-s.green{border-color:#22c55e;color:#16a34a}.hm button.tsc-s.gray{border-color:rgba(127,127,127,.8);color:var(--sub,#888)}.hm button.tsc-s.wait{border-color:#a855f7;color:#a855f7;border-radius:99px;margin-left:4px}.hm button.tsc-s.on,.hm button.tsv.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .hm button.tsc-ck{display:inline-flex;align-items:center;gap:4px;min-height:36px;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}.tsc-ck i{width:16px;height:16px;border-radius:5px;border:1px solid rgba(127,127,127,.8);display:flex;align-items:center;justify-content:center}.tsc-ck.on i{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .tsc-rp{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px}.tsc-rp input{min-height:44px;width:auto;font-size:16px}
 .tsf{display:flex;gap:6px;flex-wrap:wrap}.tsf.end{justify-content:flex-end}
@@ -164,7 +188,7 @@
   root.vToday = function () {
     const o = TD();
     if (!o.loaded) { if (!o.busy) { o.busy = true; setTimeout(() => tdLoad().finally(() => { o.busy = false }), 0) } return '<div class="wrap"><p class="sub">불러오는 중…</p></div>' }
-    if (o.moreFor !== o.items) { o.moreFor = o.items; loadMore(o, o.items) }
+    if (o.moreFor !== o.items) { o.moreFor = o.items; loadMore(o, o.items); loadWait(o, o.items) }
     const extra = extraOf(o), dups = tdDups(o.items, { les: o.les, signed: o.signed, kept: tdKept(), gone: it => !!(window.__tsGone && window.__tsGone(it)) });
     const chipBtn = (act, v, on, label) => `<button type="button" class="tsv${on ? ' on' : ''}" data-a="${act}" data-v="${v}" aria-pressed="${on}">${label}</button>`;
     const count = v => pick(o.items, extra, { view: v }).length;
@@ -172,7 +196,7 @@
       <div class="tsf" role="group" aria-label="필터">${chipBtn('tsSort', 'low', F.sort === 'low', '평점 낮은순')}${chipBtn('tsSort', 'high', F.sort === 'high', '평점 높은순')}${chipBtn('tsUnsent', '', F.unsent, '과제/영상 미발송 ' + o.items.filter(it => unsent(it, extra[it.id])).length)}</div>`;
     const list = pick(o.items, extra, F).map(it => card(it, o, dups)).join('');
     const pendCard = (o.pend || []).length ? `<div class="card" style="gap:6px"><b>서명 매칭 대기 ${o.pend.length}건</b>${o.pend.map(q => { const nm = (o.people.find(z => z.id === q.person_id) || {}).name || ''; return `<div class="row" style="justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid rgba(127,127,127,.2)"><span>${tdEsc(String(q.class_day).slice(5, 10).replace('-', '/'))} ${tdHm(q.class_start_min)} <b>${tdEsc(nm)}</b></span><button class="tdb bl" data-a="tdPLink" data-v="${q.schedule_id}">${TD_IC.link}연결</button></div>` }).join('')}</div>` : '';
-    return `${TD_CSS}${CSS}<div class="wrap" style="padding-bottom:90px">${o.err ? `<div class="card"><p class="sub">${tdEsc(o.err)}</p></div>` : ''}${pendCard}${head}${list || `<div class="card"><p class="sub">${o.items.length ? '해당하는 수업이 없어요' : '오늘 수업이 없어요'}</p></div>`}</div>${noteSheet()}${tdSheet()}`;
+    return `${TD_CSS}${CSS}<div class="wrap" style="padding-bottom:90px">${o.err ? `<div class="card"><p class="sub">${tdEsc(o.err)}</p></div>` : ''}${pendCard}${head}${list || `<div class="card"><p class="sub">${o.items.length ? '해당하는 수업이 없어요' : '오늘 수업이 없어요'}</p></div>`}</div>${noteSheet()}${waitSheet()}${tdSheet()}`;
   };
 
   /* 카드 밀기: 오른쪽 = 클래식 노트, 왼쪽 = 무브먼트 노트. 화면 가장자리는 휴대폰의 '뒤로 가기'라 건드리지 않아요 */
