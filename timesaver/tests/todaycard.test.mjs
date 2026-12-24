@@ -25,3 +25,19 @@ test('완료 구분 · 평점순 · 미발송', () => {
   assert.deepEqual(ids({ sort: 'high' }), [3, 2, 1, 4]);
   assert.deepEqual(ids({ unsent: true }), [1, 2]);
 });
+
+test('칸 나누기: 지난달 → 이번 달 → 서명 대기 → 남은 것', () => {
+  assert.deepEqual(G.split({ left: 6, total: 10 }, { month: 0, wait: 3 }), { prev: 4, cur: 0, wait: 3, rest: 3 });
+  assert.deepEqual(G.split({ left: 5, total: 10 }, { month: 9, wait: 9 }), { prev: 0, cur: 5, wait: 5, rest: 0 });
+  const h = G.html({ left: 6, total: 10 }, { wait: 3, today: '2026-01-05' });
+  assert.equal((h.match(/class="tsg-w"/g) || []).length, 3);
+  assert.match(h, /지난달 12월/);
+  assert.match(h, /10회 중 3회 남음, 서명 대기 3회/);
+});
+
+test('서명 대기는 루틴이 있는 밀린 수업만, 이번 달 횟수는 차감된 것만', () => {
+  const p = { id: 'a' }, list = [{ it: { id: 1 }, p }, { it: { id: 2 }, p }];
+  assert.deepEqual(G.group(list, [{ schedule_id: 1, slots: [null, { id: 'leg0' }] }, { schedule_id: 2, slots: [] }]).a.map(x => x.it.id), [1]);
+  const l = (day, status, at) => ({ person_id: 'a', day, status, status_set_at: at });
+  assert.deepEqual(G.monthUsed([l('2026-11-30', '완료'), l('2026-12-02', '완료'), l('2026-12-03', '노쇼', '2026-12-03T10:00:00+09:00'), l('2026-12-04', '취소', '2026-12-03T10:00:00+09:00')], [{ id: 'a', pass_base_day: '2026-11-01' }], '2026-12-24'), { a: 2 });
+});
