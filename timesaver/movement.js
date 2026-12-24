@@ -7,11 +7,12 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const IC = { chev: '<path d="m9 18 6-6-6-6"/>', back: '<path d="m15 18-6-6 6-6"/>', x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', plus: '<path d="M5 12h14"/><path d="M12 5v14"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>' };
   const svg = k => '<svg class="cpi" viewBox="0 0 24 24" aria-hidden="true">' + IC[k] + '</svg>';
-  const T = ['', '오늘 상태', '지난 대화 · 큐잉', '오늘의 기댓값 (피드포워드)', '오늘의 운동', '오늘의 결론 (피드백)', '다음주 이어가기', '제출 준비'];
+  const T = ['', '기분 · 표정 · 걸음걸이 · 컨디션', '지난 대화 · 큐잉', '오늘의 기댓값 (피드포워드)', '오늘의 운동', '오늘의 결론 (피드백)', '다음주 이어가기', '제출 준비'];
   const LAST = 7;
   const HEAD = { 1: '시작 · 오늘 방향 설정', 3: '본편 · 오늘의 드라마', 6: '다음화 예고' };
-  const TONE = { 2: ' blue', 3: ' go', 4: ' gold', 5: ' stop' };
+  const TONE = { 1: ' purple', 2: ' blue', 3: ' go', 4: ' gold', 5: ' stop' };
   const EQ_EXTRA = '밴드·폼롤러';
+  const FEEL = [['mood', '오늘 기분', '기분', ['좋음', '보통', '가라앉음', '예민']], ['face', '표정', '표정', ['밝음', '보통', '피곤', '굳음']], ['gait', '걸음걸이', '걸음걸이', ['가벼움', '보통', '무거움', '절뚝']]];
   let host = null, st = null;
 
   function close() { if (st) { clearTimeout(st.tm); if (st.dirty) flush() } if (host) { host.remove(); host = null } st = null; const o = TD(); o.loaded = false; if (typeof render === 'function') render() }
@@ -75,7 +76,7 @@
   }
   const sumOf = n => {
     const mv = st.mv, W = WLP_MV;
-    return ({ 1: mv.cond ? '컨디션 ' + W.condLabel(mv.cond) : '아직 안 물었어요', 2: st.past == null ? '지난 기록을 못 읽었어요' : st.past.length ? st.past.map(l => md(l.day)).join(' · ') : '지난 수업이 없어요', 3: (mv.ep.name || '').trim() ? W.epLabel(mv.ep) : mv.ff.cue || '에피소드 이름 · 오늘은 이렇게',
+    return ({ 1: FEEL.filter(([k]) => mv[k]).map(([k, , s]) => s + ' ' + mv[k]).concat(mv.cond ? '컨디션 ' + W.condLabel(mv.cond) : []).join(' · ') || '아직 안 물었어요', 2: st.past == null ? '지난 기록을 못 읽었어요' : st.past.length ? st.past.map(l => md(l.day)).join(' · ') : '지난 수업이 없어요', 3: (mv.ep.name || '').trim() ? W.epLabel(mv.ep) : mv.ff.cue || '에피소드 이름 · 오늘은 이렇게',
       4: (st.rt ? '운동 ' + st.rt.length + '개' : '루틴 불러오는 중…') + ' · 과제 ' + mv.tasks.length + '개 · 대화 ' + (WLP_MV.coachRows(mv).length + mv.talk.length) + '줄',
       5: W.challengeResult(mv) || '결론을 적어 주세요', 6: '과제 ' + W.homework(mv).length + '개', 7: W.epLabel(mv.ep) })[n];
   };
@@ -99,7 +100,7 @@
   }
   function chapter(n) {
     const mv = st.mv, W = WLP_MV; let b = '';
-    if (n === 1) b = chips(W.COND, mv.cond, 'cond') + `<p class="cp-s">한 줄 메모</p>` + field('condMemo', mv.condMemo, '', 60, '한 줄 메모');
+    if (n === 1) b = FEEL.map(([k, label, , opts]) => [label, chips(opts.map(x => [x, x]), mv[k], k)]).concat([['컨디션', chips(W.COND, mv.cond, 'cond')]]).map(([label, c]) => `<div class="mv-state"><b>${label}</b>${c}</div>`).join('') + `<p class="cp-s">한 줄 메모</p>` + field('condMemo', mv.condMemo, '', 60, '한 줄 메모');
     if (n === 2) { const eps = W.visibleEps(st.eps); b = pastCols() + '<p class="cp-s">에피소드</p>' + eps.map(e => `<div class="mv-card"><input class="cp-hw" data-mv="epRename" data-id="${e.id}" type="text" maxlength="40" value="${esc(e.name)}" aria-label="에피소드 이름"><div class="mv-r"><b>ep${e.no}</b><button type="button" class="cp-b" data-k="epuse" data-v="${e.id}">이어서 하기</button></div></div>`).join('') || '<p class="cp-s">아직 저장된 에피소드가 없어요</p>'; b += `<p class="cp-s">${eps.length}/${W.MAX_EP}</p>` }
     if (n === 3) { const prev = W.lastOut(st.hist), ep = mv.ep, sug = st.prop && ep.mode === 'new' ? `<span class="cp-s">지난 제안 · ${esc(st.prop)}</span>${chips(W.propNames(st.prop).map(x => [x, x]), ep.name, 'epprop')}` : ''; b = `<div class="mv-card"><b>오늘의 에피소드 이름</b>${chips([['new', '새 에피소드']].concat(st.eps.length ? [['cont', '이어서']] : []), ep.mode, 'epmode')}<b class="mv-ep">${esc(W.epLabel(ep))}</b>${field('epName', ep.name, '예: 스쿼트와 왼쪽발목', 40, '에피소드 이름')}${sug}</div>` + (prev ? `<div class="mv-card"><b>지난 결론</b><span>${esc(prev)}</span></div>` : '') + `<div class="mv-card"><b>오늘은 이렇게</b>${field('cue', mv.ff.cue, '예: 뒤꿈치로 바닥을 밀기', 80, '오늘은 이렇게')}</div><div class="mv-card"><b>되면 보이는 모습</b>${field('sign', mv.ff.sign, '예: 10회 내내 뒤꿈치가 붙어 있음', 80, '되면 보이는 모습')}</div>` }
     if (n === 4) b = workout();
@@ -133,7 +134,7 @@
     if (k === 'exit') return close();
     if (k === 'home') return go(0);
     if (k === 'ch') return go(+v);
-    if (k === 'cond') { mv.cond = mv.cond === v ? null : v }
+    if (k === 'cond' || FEEL.some(f => f[0] === k)) { mv[k] = mv[k] === v ? null : v }
     else if (k === 'deltalk') mv.talk.splice(+v, 1);
     else if (k === 'newtask') { st.task = {}; return go('task') }
     else if (k === 'past') { const x = W.pastTasks(st.hist)[+v]; if (x) st.task = Object.assign({}, x); return mount() }
