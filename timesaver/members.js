@@ -41,7 +41,7 @@
       ((b && b.data) || []).forEach(l => { if (l.status === '완료' && l.kind !== 'OT' && l.day >= f28) (M.past[l.person_id] = M.past[l.person_id] || new Set()).add(l.day) });
       M.loaded = true;
       draw();
-      loadLinks(); loadBooked(); loadLast();
+      loadLinks(); loadBooked(); loadLast(); loadTk();
     } catch (e) { M.err = '회원을 불러오지 못했어요: ' + String((e && e.message) || e).slice(0, 60); M.loaded = true; draw() }
     M.busy = false;
   }
@@ -89,18 +89,23 @@
     M.links = bad && !Object.keys(links).length ? null : links; draw();
   }
 
+  async function loadTk() {   // 잔여 칸 게이지용 수업권. 못 읽으면 회색 칸으로 둬요
+    await Promise.all(M.people.filter(WLP_MLIST.eligible).filter(p => !M.tk[p.id]).map(async p => { try { const r = await sb.rpc('wlp_ticket_person', { p_person: p.id }); if (!r.error && r.data) M.tk[p.id] = r.data } catch (e) { } }));
+    draw();
+  }
+
   function weekOf(p) {   // 주당 횟수: 최근 4주 평균, 없으면 지난달 소진
     const pm = WLP_TKVIEW.prevMonth(today()), mine = p.pace_month === pm ? (Number(p.pace_n) || 0) : 0, pace = Math.max(mine, M.pace[p.id] || 0);
     const dim = new Date(+pm.slice(0, 4), +pm.slice(5, 7), 0).getDate();
     return WLP_TKVIEW.weekRate([...(M.past[p.id] || [])], M.booked[p.id], today()) || pace * 7 / dim;
   }
   function row(p) {
-    const l = left(p), br = WLP_MLIST.bar(l, p.pass_left), lk = M.links && WLP_MLIST.linkText(M.links[p.id]);
+    const l = left(p), tk = M.tk[p.id], g = TS_GAUGE.calc(l, tk && tk.tickets, tk && tk.uses), pw = weekOf(p), fc = p.ended ? null : WLP_TKVIEW.forecast(l, M.booked[p.id], pw, today()), lk = M.links && WLP_MLIST.linkText(M.links[p.id]);
     const renew = l != null && !p.ended && l <= WLP_TKVIEW.renewAt(weekOf(p));   // 수업 기록이 없어도 잔여가 적으면 보라색
     const chips = [p.temp ? '<span class="mb-chip">임시</span>' : '', renew ? '<span class="mb-chip soon">재등록</span>' : '', lk ? '<span class="mb-chip">' + lk + '</span>' : ''].join('');
     return `<div class="card mb-row"><div class="mb-top">${p.kind !== 'OT' && window.WLP_REC ? `<button type="button" class="mb-name" data-m="rec" data-v="${E(p.id)}">${E(p.name)}<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>` : `<b>${E(p.name)}</b>`}<span class="mb-k">${p.kind === 'OT' ? 'OT' : 'PT'}</span><span class="mb-sp"></span>${p.kind === 'OT' ? chips : ''}${lastHtml(p)}</div>
-      ${p.kind === 'OT' ? '' : `<div class="mb-bar" role="img" aria-label="잔여 ${l == null ? '미입력' : l + '회'}"><i style="width:${br ? br.pct : 0}%" class="${renew ? 's' : ''}"></i></div>
-      <div class="mb-sub">${l == null ? '잔여 미입력' : '잔여 ' + l + '회'}${p.pass_svc ? ' · 서비스 ' + p.pass_svc + '회' : ''}<span class="mb-sp"></span>${chips}</div>`}
+      ${p.kind === 'OT' ? '' : `${TS_GAUGE.html(g)}
+      <div class="mb-sub">${l == null ? '잔여 미입력' : '잔여 ' + (g ? g.left + '/' + g.total : l) + '회'}${fc && fc.date ? ' · 재등록 ' + Math.max(1, Math.ceil((Date.parse(fc.date) - Date.parse(today())) / 6048e5)) + '주 뒤 예상' : ''}${p.pass_svc ? ' · 서비스 ' + p.pass_svc + '회' : ''}<span class="mb-sp"></span>${chips}</div>`}
       <div class="mb-acts">${p.kind === 'OT' ? '' : `<button type="button" class="mb-b${M.open.has(p.id) ? ' on' : ''}" data-m="tk" data-v="${E(p.id)}" aria-expanded="${M.open.has(p.id)}">${ic('ticket')}수업권</button><button type="button" class="mb-b" data-m="pass" data-v="${E(p.id)}">${ic('pen')}잔여 입력</button>`}${p.temp && p.kind !== 'OT' ? `<button type="button" class="mb-b" data-m="formal" data-v="${E(p.id)}">${ic('ok')}정식 회원으로</button>` : ''}${WLP_MLIST.eligible(p) ? `<button type="button" class="mb-b" data-m="link" data-v="${E(p.id)}">${ic('link')}링크</button>` : ''}<button type="button" class="mb-b" data-m="edit" data-v="${E(p.id)}">${ic('pen')}수정</button>${p.kind !== 'OT' && window.WLP_REC ? `<button type="button" class="mb-b" data-m="rec" data-v="${E(p.id)}">${ic('chart')}기록</button>` : ''}${p.kind !== 'OT' && window.WLP_RUNE ? `<button type="button" class="mb-b" data-m="rune" data-v="${E(p.id)}">${ic('link')}${p.member_id ? '룬PT 연결됨' : '룬PT 연결'}</button>` : ''}</div>${p.kind !== 'OT' && M.open.has(p.id) ? tkHtml(p) : ''}</div>`;
   }
   function tkHtml(p) {   // 수업권 펼침: 재등록 예상 알림 + 장별 (기준)(현재)

@@ -629,7 +629,13 @@ export function createScheduler(ctx) {
   }
   window.addEventListener('ts-synced', () => { SC.marksAt = 0; });
   async function show() { if (!SC.open) await openPanel(); }
+  async function addNext({ day, startMin, member, kind }) {   // 오늘 수업의 '다음 일정 약속' → 캘린더 일정. 같은 시간·이름이 있으면 만들지 않아요
+    await ensure();
+    if (SC.viewOwner) throw new Error('다른 선생님 일정을 보는 중이에요');
+    if (SC.events.some(e => e.day === day && e.startMin === startMin && e.member === member && e.status !== 'cancel')) return false;
+    await SC.store.upsert([newEvent({ day, startMin, endMin: Math.min(1440, startMin + 60), kind, member, title: member })]); await reload(); draw(); return true;
+  }
   function hide() { SC.open = false; draw(); }
   async function openPanel() { SC.marksAt = 0; SC.open = !SC.open; if (SC.open && !SC.loaded) { draw(); await ensure(); } draw(); if (SC.open) autoFeed(); }
-  return { SC, draw, click, dayClick, slotClick, change, openPanel, show, hide, ensure, events: own, refresh: quickSync, pendDo, lastTxt };
+  return { SC, draw, click, dayClick, slotClick, change, openPanel, show, hide, addNext, ensure, events: own, refresh: quickSync, pendDo, lastTxt };
 }
