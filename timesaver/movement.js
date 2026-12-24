@@ -5,12 +5,12 @@
 (function () {
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const IC = { chev: '<path d="m9 18 6-6-6-6"/>', back: '<path d="m15 18-6-6 6-6"/>', x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', plus: '<path d="M5 12h14"/><path d="M12 5v14"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>' };
+  const IC = { chev: '<path d="m9 18 6-6-6-6"/>', back: '<path d="m15 18-6-6 6-6"/>', x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', plus: '<path d="M5 12h14"/><path d="M12 5v14"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>' };
   const svg = k => '<svg class="cpi" viewBox="0 0 24 24" aria-hidden="true">' + IC[k] + '</svg>';
-  const T = ['', '오늘 상태', '지난 에피소드', '오늘의 기댓값 (피드포워드)', '오늘의 운동', '오늘의 결론 (피드백)', '다음주 이어가기', '제출 준비'];
+  const T = ['', '오늘 상태', '지난 대화 · 큐잉', '오늘의 기댓값 (피드포워드)', '오늘의 운동', '오늘의 결론 (피드백)', '다음주 이어가기', '제출 준비'];
   const LAST = 7;
   const HEAD = { 1: '시작 · 오늘 방향 설정', 3: '본편 · 오늘의 드라마', 6: '다음화 예고' };
-  const TONE = { 3: ' go', 4: ' gold', 5: ' stop' };
+  const TONE = { 2: ' blue', 3: ' go', 4: ' gold', 5: ' stop' };
   const EQ_EXTRA = '밴드·폼롤러';
   let host = null, st = null;
 
@@ -34,10 +34,11 @@
     if (!p) return toast('회원 카드를 먼저 연결해 주세요');
     if (!sb) return toast('서버에 연결해 주세요');
     try {
-      const [a, b, c] = await Promise.all([
+      const [a, b, c, d] = await Promise.all([
         sb.from('wlp_lessons').select('id,mv,episode_id,status').eq('schedule_id', it.id).maybeSingle(),
         sb.from('wlp_lessons').select('day,episode_id,mv').eq('person_id', p.id).not('mv', 'is', null).neq('schedule_id', it.id).order('day', { ascending: false }).limit(30),
-        sb.from('wlp_episodes').select('*').eq('person_id', p.id).order('no', { ascending: false })]);
+        sb.from('wlp_episodes').select('*').eq('person_id', p.id).order('no', { ascending: false }),
+        sb.from('wlp_lessons').select('day,episode_id,mv').eq('person_id', p.id).eq('status', '완료').neq('schedule_id', it.id).lt('day', String(it.day).slice(0, 10)).order('day', { ascending: false }).order('start_min', { ascending: false }).limit(2)]);
       if (a.error || b.error || c.error) throw a.error || b.error || c.error;
       const hist = b.data || [], last = hist[0], eps = c.data || [];
       const saved = a.data && a.data.mv && Array.isArray(a.data.mv.chal) ? JSON.parse(JSON.stringify(a.data.mv)) : null;   // 루틴 창 메모만 있는 기록은 새 노트로 시작해요
@@ -45,7 +46,7 @@
       if (!saved) mv.chal = [];
       WLP_MV.upgrade(mv);
       if (!mv.ep) { const pe = last && last.episode_id && eps.find(e => e.id === last.episode_id); mv.ep = pe ? { id: pe.id, no: pe.no, name: pe.name, mode: 'cont' } : { id: null, no: eps.reduce((m, e) => Math.max(m, e.no), 0) + 1, name: '', mode: 'new' } }
-      st = { it, p, mv, hist, eps, view: 0, dirty: false, tm: 0, task: null, prop: WLP_MV.pickProposal(hist.filter(h => String(h.day).slice(0, 10) < String(it.day).slice(0, 10))), rt: null };
+      st = { it, p, mv, hist, eps, past: d.error ? null : d.data || [], view: 0, dirty: false, tm: 0, task: null, prop: WLP_MV.pickProposal(hist.filter(h => String(h.day).slice(0, 10) < String(it.day).slice(0, 10))), rt: null };
     } catch (e) { return toast('노트를 불러오지 못했어요 (SQL 20단계가 필요해요)') }
     mount(); loadRt();
   }
@@ -59,9 +60,22 @@
   /* ---------- 화면 ---------- */
   const rtSets = x => (x.sets || []).length;
   const rtCard = x => { const s0 = (x.sets || [])[0] || {}; return `<div class="mv-card"><b>${esc(x.name || '')}</b><span>${rtSets(x)}세트${s0.w != null || s0.r != null ? ' · ' + (s0.w != null ? s0.w + 'kg' : '') + (s0.r != null ? '×' + s0.r : '') : ''}</span></div>` };
+  const md = day => { const [, m, d] = String(day).slice(0, 10).split('-'); return +m + '/' + +d };
+  function pastCols() {   // 2장: 지난 수업 · 지지난 수업의 대화·큐잉을 2열로
+    if (st.past == null) return '<p class="cp-s">지난 기록을 못 읽었어요</p>';
+    if (!st.past.length) return '<p class="cp-s">지난 수업이 없어요</p>';
+    return '<div class="mv-cols">' + st.past.map((l, i) => {
+      const ep = st.eps.find(e => e.id === l.episode_id);
+      const rows = WLP_MV.coachRows(l.mv).concat(((l.mv && l.mv.talk) || []).map(t => ({ name: '핵심 대화', t: 'talk', who: t.who, text: t.text, show: true })));
+      const groups = new Map();
+      rows.forEach(q => { if (!groups.has(q.name)) groups.set(q.name, []); groups.get(q.name).push(q) });
+      const body = [...groups].map(([name, list]) => `<p class="mv-ex">${esc(name)}</p>` + list.map(q => `<div class="mv-q${q.t === 'cue' ? ' cue' : ''}"><small><span>${esc(q.who != null ? q.who : q.no ? q.no + '세트 후' : '시작 전')}</span>${q.show ? '' : '<span role="img" aria-label="나만 보기">' + svg('lock') + '</span>'}</small><span>${esc(q.text)}</span>${q.after ? `<em>→ ${esc(q.after)}</em>` : ''}</div>`).join('')).join('');
+      return `<div class="mv-col"><div class="mv-ch"><b>${i ? '지지난' : '지난'} 수업 · ${md(l.day)}</b>${ep ? `<small>${esc(WLP_MV.epLabel(ep))}</small>` : ''}</div>${body || '<p class="cp-s">남긴 대화가 없어요</p>'}</div>`;
+    }).join('') + '</div>';
+  }
   const sumOf = n => {
     const mv = st.mv, W = WLP_MV;
-    return ({ 1: mv.cond ? '컨디션 ' + W.condLabel(mv.cond) : '아직 안 물었어요', 2: W.visibleEps(st.eps).length ? W.epLabel(W.visibleEps(st.eps)[0]) : '첫 에피소드예요', 3: (mv.ep.name || '').trim() ? W.epLabel(mv.ep) : mv.ff.cue || '에피소드 이름 · 오늘은 이렇게',
+    return ({ 1: mv.cond ? '컨디션 ' + W.condLabel(mv.cond) : '아직 안 물었어요', 2: st.past == null ? '지난 기록을 못 읽었어요' : st.past.length ? st.past.map(l => md(l.day)).join(' · ') : '지난 수업이 없어요', 3: (mv.ep.name || '').trim() ? W.epLabel(mv.ep) : mv.ff.cue || '에피소드 이름 · 오늘은 이렇게',
       4: (st.rt ? '운동 ' + st.rt.length + '개' : '루틴 불러오는 중…') + ' · 과제 ' + mv.tasks.length + '개 · 대화 ' + (WLP_MV.coachRows(mv).length + mv.talk.length) + '줄',
       5: W.challengeResult(mv) || '결론을 적어 주세요', 6: '과제 ' + W.homework(mv).length + '개', 7: W.epLabel(mv.ep) })[n];
   };
@@ -86,7 +100,7 @@
   function chapter(n) {
     const mv = st.mv, W = WLP_MV; let b = '';
     if (n === 1) b = chips(W.COND, mv.cond, 'cond') + `<p class="cp-s">한 줄 메모</p>` + field('condMemo', mv.condMemo, '', 60, '한 줄 메모');
-    if (n === 2) { const eps = W.visibleEps(st.eps); b = eps.map(e => `<div class="mv-card"><input class="cp-hw" data-mv="epRename" data-id="${e.id}" type="text" maxlength="40" value="${esc(e.name)}" aria-label="에피소드 이름"><div class="mv-r"><b>ep${e.no}</b><button type="button" class="cp-b" data-k="epuse" data-v="${e.id}">이어서 하기</button></div></div>`).join('') || '<p class="cp-s">아직 저장된 에피소드가 없어요</p>'; b += `<p class="cp-s">${eps.length}/${W.MAX_EP}</p>` }
+    if (n === 2) { const eps = W.visibleEps(st.eps); b = pastCols() + '<p class="cp-s">에피소드</p>' + eps.map(e => `<div class="mv-card"><input class="cp-hw" data-mv="epRename" data-id="${e.id}" type="text" maxlength="40" value="${esc(e.name)}" aria-label="에피소드 이름"><div class="mv-r"><b>ep${e.no}</b><button type="button" class="cp-b" data-k="epuse" data-v="${e.id}">이어서 하기</button></div></div>`).join('') || '<p class="cp-s">아직 저장된 에피소드가 없어요</p>'; b += `<p class="cp-s">${eps.length}/${W.MAX_EP}</p>` }
     if (n === 3) { const prev = W.lastOut(st.hist), ep = mv.ep, sug = st.prop && ep.mode === 'new' ? `<span class="cp-s">지난 제안 · ${esc(st.prop)}</span>${chips(W.propNames(st.prop).map(x => [x, x]), ep.name, 'epprop')}` : ''; b = `<div class="mv-card"><b>오늘의 에피소드 이름</b>${chips([['new', '새 에피소드']].concat(st.eps.length ? [['cont', '이어서']] : []), ep.mode, 'epmode')}<b class="mv-ep">${esc(W.epLabel(ep))}</b>${field('epName', ep.name, '예: 스쿼트와 왼쪽발목', 40, '에피소드 이름')}${sug}</div>` + (prev ? `<div class="mv-card"><b>지난 결론</b><span>${esc(prev)}</span></div>` : '') + `<div class="mv-card"><b>오늘은 이렇게</b>${field('cue', mv.ff.cue, '예: 뒤꿈치로 바닥을 밀기', 80, '오늘은 이렇게')}</div><div class="mv-card"><b>되면 보이는 모습</b>${field('sign', mv.ff.sign, '예: 10회 내내 뒤꿈치가 붙어 있음', 80, '되면 보이는 모습')}</div>` }
     if (n === 4) b = workout();
     if (n === 5) { const ep = mv.ep, editing = st.editEp || !(ep.name || '').trim(); b = `<div class="mv-card"><b>오늘의 에피소드</b>${editing ? field('epName', ep.name, '에피소드 이름', 40) : `<b class="mv-ep">${esc(W.epLabel(ep))}</b>`}<div class="cp-acts">${ep.ok && !editing ? '<button type="button" class="cp-b mv-ok" data-k="editep">확정됨 · 수정</button>' : (editing ? '' : '<button type="button" class="cp-b" data-k="editep">수정</button>') + '<button type="button" class="cp-b pri" data-k="okep">이름 확정</button>'}</div></div>` + `<div class="mv-card"><b>오늘의 기댓값</b>${mv.ff.cue ? `<span class="cp-s">${esc(mv.ff.cue)}</span>` : ''}${chips(W.OUT, mv.out.res, 'out')}${field('newNow', mv.out.newNow, '새로 정확하게 되는 것', 80)}</div><div class="mv-card"><b>효과 있었던 것</b>${field('good', mv.out.good, '예: 발목 과제 뒤에 뒤꿈치가 안 뜸', 80, '효과 있었던 것')}<b>회원 반응</b>${chips(W.ACC.map(a => [a, a]), mv.acc, 'acc')}</div>`; }
