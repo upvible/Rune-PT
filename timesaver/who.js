@@ -1,5 +1,5 @@
 /* 동명이인 예방: 4주 넘게 쉰 회원은 노트를 열 때 한 번 묻고, 아니면 이 수업만 임시 회원으로 옮겨요.
-   서버 함수는 wlp-schema-30.sql (wlp_lesson_move). 필요: 전역 sb, toast, TD(), tdLoad, tdEsc */
+   서버 함수는 wlp-schema-31.sql (wlp_lesson_move). 필요: 전역 sb, toast, TD(), tdLoad, tdEsc */
 (function (root) {
   'use strict';
   const GAP = 28;
@@ -22,7 +22,7 @@
   }
 
   /* 노트를 열기 전에. 물을 필요가 없거나 못 읽으면 바로 go() */
-  async function ask(it, p, go) {
+  async function ask(it, p, go, moved) {
     const o = TD();
     if (!sb || !p || p.temp || it.status !== '예정' || (o.signed && o.signed.has(String(it.id))) || okList().includes(String(it.id))) return go();
     const day = String(it.day).slice(0, 10);
@@ -38,7 +38,7 @@
       + '<button type="button" class="cp-b pri" data-w="yes">맞아요</button><button type="button" class="cp-b" data-w="no">아니에요 · 임시 기록</button><button type="button" class="cp-b cp-back" data-w="x">닫기</button>', w => {
         close();
         if (w === 'yes') { remember(it.id); go() }
-        if (w === 'no') rename(it, p, go);
+        if (w === 'no') rename(it, p, moved || go);
       });
   }
 
@@ -52,7 +52,7 @@
         if (!name) return toast('이름을 써 주세요');
         b.disabled = true;
         const r = await sb.rpc('wlp_lesson_move', { p_schedule: it.id, p_name: name });
-        if (r.error) { b.disabled = false; return toast(r.error.code === 'PGRST202' || /schema cache|could not find/i.test(r.error.message) ? '서버 설정(SQL 30)을 먼저 실행해 주세요' : r.error.message.slice(0, 60)) }
+        if (r.error) { b.disabled = false; return toast(r.error.code === 'PGRST202' || /schema cache|could not find/i.test(r.error.message) ? '서버 설정(SQL 31)을 먼저 실행해 주세요' : r.error.message.slice(0, 60)) }
         try {   // 룬PT 수업표의 같은 칸도 새 이름으로 (실패해도 수업 일지는 이미 옮겨졌어요)
           const [T, s] = await Promise.all([import('./lib/tpdoc.mjs?v=47'), sb.auth.getSession()]);
           await T.renameItem(sb, s.data.session.user.id, String(it.day).slice(0, 10), tdHm(it.start_min), p.name, name);

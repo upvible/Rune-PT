@@ -26,4 +26,6 @@ ok('개편 노트 결론', M.challengeResult(v2) === '기댓값 넘음 · 새로
 ok('지난 결론·과제', M.lastOut([{ mv: v2 }]).indexOf('기댓값 넘음') === 0 && M.pastTasks([{ mv: v2 }, { mv: v2 }]).length === 2 && M.lastOut([]) === '');
 ok('대화·큐잉 줄', M.coachRows({ coach: { a: { n: '로우', log: [{ at: 0, t: 'talk', text: 't', show: false }, { at: 1, t: 'cue', text: 'c', after: '좋아짐' }] } } }).map(q => q.no + q.t + (q.show ? 'o' : 'x')).join() === '0talkx,1cueo');
 ok('예전 세트 대화도 읽어요', M.coachRows({ coach: { a: { n: '로우', s: [null, { talk: 't', cue: 'c' }] } } }).map(q => q.no + q.t).join() === '2talk,2cue' && M.coachRows({}).length === 0);
+const card = M.fresh(null); card.coach = { a: { n: '컬', log: [{ at: 0, t: 'hw', text: '10회' }, { at: 1, t: 'talk', text: '좋아요', who: 'C' }] } };
+ok('카드 과제가 오늘 과제로', M.homework(card).join() === '컬 · 10회' && M.coachRows(card)[1].who === 'C');
 console.log(f ? '실패 ' + f : '모두 통과'); process.exit(f ? 1 : 0);

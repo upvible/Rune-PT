@@ -1,54 +1,50 @@
--- 워라플 · 30단계: 잘못 연결된 수업을 임시 회원으로 옮기기 (타임세이버 '이름 바꾸기')
--- Supabase SQL Editor 에서 한 번 실행해요(여러 번 실행해도 안전). 새 표는 없고 함수 1개가 추가돼요.
--- 선행: wlp-schema-16.sql, 20, 23
---  · 서명을 받기 전(예정) 수업만 옮겨요. 예전 수업 기록과 잔여 횟수는 그대로예요.
---  · 이 수업의 운동 기록·메모·과제가 함께 옮겨 가고, 일정 이름도 바뀌어요.
-create or replace function wlp_lesson_move(p_schedule bigint, p_name text) returns jsonb
-language plpgsql security definer set search_path = public as $$
-declare uid uuid := auth.uid(); sch wlp_schedule%rowtype; les wlp_lessons%rowtype; old wlp_people%rowtype;
-        nm text := btrim(coalesce(p_name, '')); pid uuid; lid bigint; k text;
+-- 워라플 · 30단계: 회원 링크의 대화에 말한 사람(T 트레이너 / C 회원) 반영
+-- 실행: Supabase 의 SQL Editor 에 이 파일을 통째로 붙여 넣고 Run. 몇 번 실행해도 안전해요.
+-- 선행: wlp-schema-19.sql, wlp-schema-22.sql. 28단계를 대신해요. 되돌리기: wlp-schema-28.sql 을 다시 실행.
+-- 실행 전에는 트레이너가 한 말도 '내 말'로 보여요. 링크 주소를 아는 사람은 '보이기'를 켠 대화를 볼 수 있어요.
+
+create or replace function wlp_member_view(p_token text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare pid uuid := wlp__tok_person(p_token); pe wlp_people%rowtype; today date := wlp_kst_today(); nx jsonb; up jsonb; hw jsonb; stf text; rt jsonb; fb jsonb; ls wlp_lessons%rowtype;
 begin
-  if uid is null or not wlp_is_staff() then raise exception '선생님 계정으로 로그인해 주세요'; end if;
-  if nm = '' or length(nm) > 40 then raise exception '이름을 1~40자로 써 주세요'; end if;
-  select * into sch from wlp_schedule where id = p_schedule for update;
-  if not found then raise exception '스케줄 칸을 찾을 수 없어요'; end if;
-  if sch.staff_id <> uid then raise exception '다른 선생님의 수업이에요'; end if;
-  if sch.status <> '예정' or exists (select 1 from wlp_class_done where schedule_id = sch.id) then
-    raise exception '서명했거나 처리가 끝난 수업은 옮길 수 없어요';
+  if pid is null then return null; end if;
+  select * into pe from wlp_people where id = pid;
+  select to_jsonb(s) ->> 'name' into stf from wlp_staff s where s.user_id = pe.owner_id limit 1;
+  select coalesce(jsonb_agg(jsonb_build_object('day', day, 'start_min', start_min) order by day, start_min), '[]'::jsonb) into up
+    from (select day, start_min from wlp_schedule where staff_id = pe.owner_id and member_name = pe.name and status = '예정' and day >= today order by day, start_min limit 8) q;
+  nx := case when jsonb_array_length(up) > 0 then up -> 0 else null end;
+  select jsonb_build_object('id', h.id, 'day', (select day from wlp_schedule where id = h.schedule_id), 'items', h.items) into hw
+    from wlp_homework h where h.person_id = pid order by h.created_at desc limit 1;
+  select jsonb_build_object('day', l.day, 'items', (select coalesce(jsonb_agg(jsonb_build_object('id', s ->> 'id', 'name', nullif(s ->> 'name', ''))), '[]'::jsonb) from jsonb_array_elements(l.slots) s where jsonb_typeof(s) = 'object'))
+    into rt from wlp_lessons l where l.person_id = pid and l.status = '완료' and jsonb_typeof(l.slots) = 'array' and jsonb_array_length(l.slots) > 0
+    order by l.day desc, l.start_min desc limit 1;
+  -- 가장 최근에 서명으로 완료한 수업의 세트 대화·큐잉 중 '보이기'를 켠 것만
+  select l.* into ls from wlp_lessons l where l.person_id = pid and l.status = '완료'
+    and exists (select 1 from wlp_class_done d where d.schedule_id = l.schedule_id)
+    order by l.day desc, l.start_min desc limit 1;
+  if ls.id is not null and jsonb_typeof(ls.mv -> 'coach') = 'object' then
+    select jsonb_build_object('day', ls.day, 'items', coalesce(jsonb_agg(jsonb_build_object('name', x.name, 'log', x.log) order by x.pos), '[]'::jsonb)) into fb
+    from (
+      select t.pos, coalesce(c.v ->> 'n', '') as name,
+        (select jsonb_agg(jsonb_build_object('at', a.at, 't', e.v ->> 't', 'text', e.v ->> 'text', 'who', e.v ->> 'who', 'after', e.v ->> 'after',
+                  'w', t.v -> 'sets' -> (a.at - 1) -> 'w', 'r', t.v -> 'sets' -> (a.at - 1) -> 'r') order by a.at, e.ord)
+           from jsonb_array_elements(
+                  case when jsonb_typeof(c.v -> 'log') = 'array' then c.v -> 'log'
+                  else coalesce((select jsonb_agg(jsonb_build_object('at', q.j, 't', k.t, 'text', q.v ->> k.t,
+                                   'after', case when k.t = 'cue' then q.v ->> 'after' end, 'show', q.v -> 'show') order by q.j, k.n)
+                          from jsonb_array_elements(case when jsonb_typeof(c.v -> 's') = 'array' then c.v -> 's' else '[]'::jsonb end) with ordinality q(v, j)
+                          cross join (values (1, 'talk'), (2, 'cue')) k(n, t)
+                         where jsonb_typeof(q.v) = 'object' and coalesce(q.v ->> k.t, '') <> ''), '[]'::jsonb) end
+                ) with ordinality e(v, ord)
+           cross join lateral (select greatest(0, least(case when jsonb_typeof(e.v -> 'at') = 'number' then floor((e.v ->> 'at')::numeric)::int else 0 end,
+                                 case when jsonb_typeof(t.v -> 'sets') = 'array' then jsonb_array_length(t.v -> 'sets') else 0 end)) as at) a
+          where jsonb_typeof(e.v) = 'object' and coalesce(e.v ->> 'text', '') <> '' and coalesce(e.v ->> 'show', 'true') <> 'false') as log
+      from jsonb_array_elements(case when jsonb_typeof(ls.slots) = 'array' then ls.slots else '[]'::jsonb end) with ordinality t(v, pos)
+      cross join lateral (select ls.mv -> 'coach' -> (t.v ->> 'id') as v) c
+      where jsonb_typeof(c.v) = 'object'
+    ) x where x.log is not null;
   end if;
-  if exists (select 1 from wlp_people where owner_id = uid and name = nm and not temp and merged_into is null) then
-    raise exception '같은 이름의 정식 회원이 있어요. 구분할 글자를 붙여 주세요';
-  end if;
-  k := case when sch.kind in ('OT1','OT2') then 'OT' else 'PT' end;
-
-  select * into les from wlp_lessons where schedule_id = sch.id;
-  if les.person_id is not null then select * into old from wlp_people where id = les.person_id; end if;
-
-  select id into pid from wlp_people where owner_id = uid and name = nm and temp and merged_into is null order by created_at limit 1;
-  if pid is null then
-    if old.id is not null and old.temp and old.owner_id = uid
-       and not exists (select 1 from wlp_lessons where person_id = old.id and schedule_id is distinct from sch.id) then
-      update wlp_people set name = nm, updated_at = now() where id = old.id;   -- 이 수업만 있는 임시 카드는 이름만 고쳐요
-      pid := old.id;
-    else
-      insert into wlp_people(name, kind, temp, owner_id, source) values (nm, k, true, uid, 'manual') returning id into pid;
-    end if;
-  end if;
-
-  if les.id is null then
-    insert into wlp_lessons(schedule_id, person_id, staff_id, day, start_min, kind, status, link_src)
-    values (sch.id, pid, uid, sch.day, sch.start_min, k, sch.status, 'manual');
-  elsif les.person_id <> pid then
-    lid := les.id;
-    update wlp_lessons set person_id = pid, seq = null, episode_id = null, mv = mv - 'ep', link_src = 'manual', updated_at = now() where id = lid;
-    update wlp_lesson_ex set person_id = pid where lesson_id = lid;
-    update wlp_lesson_set set person_id = pid where lesson_id = lid;
-    update wlp_homework set person_id = pid where schedule_id = sch.id;
-    perform wlp_recalc_person(les.person_id);
-  end if;
-  update wlp_schedule set member_name = nm, member_id = null, updated_at = now() where id = sch.id;
-  perform wlp_recalc_person(pid);
-  return jsonb_build_object('person_id', pid);
+  return jsonb_build_object('name', pe.name, 'today', today, 'remain', wlp__remain(pid), 'svc', pe.pass_svc,
+    'next', nx, 'upcoming', up, 'trainer', stf, 'homework', hw, 'routine', rt, 'feedback', fb);                 -- 이 회원 데이터만. 다른 회원 이름·일정 없음
 end $$;
-revoke all on function wlp_lesson_move(bigint, text) from public, anon;
-grant execute on function wlp_lesson_move(bigint, text) to authenticated;
+revoke all on function wlp_member_view(text) from public;
+grant execute on function wlp_member_view(text) to anon, authenticated;

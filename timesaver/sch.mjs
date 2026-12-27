@@ -147,7 +147,10 @@ export function createScheduler(ctx) {
     const rows = L.map(rowH);
     dn.slice().sort((a, b) => a.idx - b.idx).forEach(x => rows.splice(Math.min(x.idx, rows.length), 0, '<div class="pend-i pd-done">' + ic('check', 18) + '<span><b>' + esc(x.when) + '</b> <span class="muted">' + esc(x.title) + '</span><br><b>' + esc(x.text) + '</b></span></div>'));
     const picks = L.length ? pendPicks() : [], n = picks.length, extra = picks.some(p => p.op === 'no') ? planBatch(own(), picks, applyEdit).extra : 0;
-    return '<div class="card pend"><div class="bar" style="margin-bottom:8px"><b>' + ic('alert', 14) + '확인이 필요한 일정</b><span class="badge c-warn">' + all0.length + '</span></div>'
+    const head = ic('alert', 14) + '확인이 필요한 일정</b><span class="badge c-warn">' + all0.length + '</span>';
+    const line = '<button type="button" class="pend-line" data-sch="popen" aria-haspopup="dialog"><b>' + head + '</button>';   // 목록은 팝업으로
+    if (!SC.pendOpen) return line;
+    return line + '<button type="button" class="scrim" data-sch="pclose" aria-label="닫기"></button><div class="card sheet pend pend-sheet" role="dialog" aria-label="확인이 필요한 일정"><div class="bar" style="margin-bottom:8px"><b>' + head + '<span class="sp"></span><button type="button" class="sm" data-sch="pclose" aria-label="닫기">' + ic('x', 16) + '</button></div>'
       + rows.join('') + (all0.length > 6 ? '<span class="muted">외 ' + (all0.length - 6) + '개</span>' : '')
       + (P.undo ? '<div class="pend-undo"><span>' + P.undo.n + '개 정했어요</span><button type="button" class="sm" data-sch="pundo">' + ic('undo', 14) + '되돌리기</button></div>' : '')
       + (L.length ? '<div class="pend-foot"><span><b>' + n + '개 선택</b>' + (extra ? '<br><small class="pd-warn">수업 아님은 같은 제목 ' + extra + '개를 함께 바꿔요</small>' : '') + '</span><button type="button" class="pri" data-sch="papply"' + (n ? '' : ' disabled') + '>' + n + '개 적용</button></div>' : '') + '</div>';
@@ -385,7 +388,9 @@ export function createScheduler(ctx) {
       + pendHTML()
       + '<div class="wk-wrap"><div>' + calendar() + suggestHTML() + '</div><div class="wk-p">' + importHTML() + feedHTML() + formHTML() + busyHTML() + '</div></div>'
       + (!ro && !SC.form ? '<button type="button" class="fab" data-sch="new" aria-label="새 일정">' + ic('plus', 24) + '</button>' : '');
+    const py = (box.querySelector('.pend-sheet') || {}).scrollTop || 0;
     box.innerHTML = h;
+    const ps = box.querySelector('.pend-sheet'); if (ps) ps.scrollTop = py;
     box.querySelectorAll('.nb textarea').forEach(t => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; });
     ensureMarks();
   }
@@ -497,10 +502,22 @@ export function createScheduler(ctx) {
     const h0 = +col.dataset.h0, y = ev.clientY - col.getBoundingClientRect().top, start = Math.max(0, Math.min(1380, Math.floor((h0 * 60 + y * 60 / HOURPX) / SNAP_MIN) * SNAP_MIN));
     openForm(newEvent({ day: col.dataset.slot, startMin: start, endMin: Math.min(1440, start + 60) }), true); draw(); return true;
   }
+  // 회원 수업을 누르면 일정 창 대신 루틴 창을 바로 열어요. 못 열면(수업 칸·회원 카드 없음, 지난달 일정 등) false
+  window.addEventListener('ts-moved', () => { if (SC.loaded) reload().then(draw); });
+  async function openRoutine(e) {
+    const s = getSb(), R = window.WLP_ROUTINE;
+    if (!R || !R.openAt || !s || !s.sb || readOnly() || !isPaidKind(e.kind) || e.status === 'cancel' || (e.note && e.note._gone)) return false;
+    if (SC.opening) return true; SC.opening = true;
+    try {
+      const r = await s.sb.from('cell_events').select('wlp_id').eq('id', e.id).maybeSingle();
+      if (r.error || !r.data || !r.data.wlp_id) return false;
+      return await R.openAt(r.data.wlp_id, () => { openForm(own().find(x => x.id === e.id) || e, false); draw(); });   // 이름을 바꿨으면 새로 읽은 일정으로
+    } catch (err) { return false; } finally { SC.opening = false; }
+  }
   async function click(b) {
     const d = b.dataset;
     if (d.sel && SC.dragUntil > Date.now()) return true;
-    if (d.sel) { const e = own().find(x => x.id === d.sel); if (e) { openForm(e, false); draw(); } return true; }
+    if (d.sel) { const e = own().find(x => x.id === d.sel); if (e && !(await openRoutine(e))) { openForm(e, false); draw(); } return true; }
     if (!d.sch) return false;
     const a = d.sch;
     if (a === 'mode') { SC.mode = d.m; try { window.localStorage.setItem(MODE_KEY, d.m); } catch (e) { /* 저장 못 해도 진행 */ } draw(); }
@@ -509,6 +526,8 @@ export function createScheduler(ctx) {
     else if (a === 'today') { SC.day = today(); draw(); if (SC.busyOn) { await loadBusy(); draw(); } }
     else if (a === 'new') { openForm(newEvent({ day: SC.mode === 'month' && !mobile() ? today() : SC.day, startMin: 540 }), true); draw(); }
     else if (a === 'cat') await setCat(d.c);
+    else if (a === 'popen') { SC.pendOpen = true; draw(); }
+    else if (a === 'pclose') { SC.pendOpen = false; draw(); }
     else if (a === 'rtfill') { const f = SC.form; if (f && Array.isArray(f.rt)) { f.draft = readDraft(); const txt = f.rt.map(x => x.name + ' ' + (x.sets.length) + '세트').join('\n'); f.draft.memo = (f.draft.memo ? f.draft.memo + '\n' : '') + txt; draw(); } }
     else if (a === 'save') await save();
     else if (a === 'del') { const f = SC.form; if (f && window.confirm('이 일정을 지울까요?')) { try { await SC.store.remove(f.ev.id); await reload(); SC.form = null; SC.sel = null; note('지웠어요'); } catch (e) { note('지우지 못했어요', 1); } draw(); } }

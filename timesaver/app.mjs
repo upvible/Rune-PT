@@ -3,7 +3,7 @@ import { DAY, KST, pad, ym, hm, mdw, dayStart, monthRange, esc, parseICS, instan
 import { CATS, CATN, PAID, NOISE, resolveAll, buildGroups, buildClusters, clusterPatch, clusterKeepBoth, setAlias, mergeWarning, similarTitleSets } from './lib/classify.mjs';
 import { analyze } from './lib/sensors.mjs';
 import { readXlsx } from './lib/xlsx.mjs';
-import { createScheduler } from './sch.mjs?v=53';
+import { createScheduler } from './sch.mjs?v=59';
 import { toTS, cellOv } from './lib/cell.mjs';
 import { BUCKETS, ALERT_TEXT, pickSheet, findHeader, guessCols, parseMembers, forecast, addMonths, fmt1, renewCSV, snapshot } from './lib/renew.mjs';
 import { computeAll, isOTOnly, suggestShift, levelLabel, ST_NAME, nextLabel, summaryCSV, carryCSV, pureCSV, reportText, updatedListCSV, importReport, guessColumns, fillOpening } from './lib/settle.mjs';

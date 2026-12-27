@@ -39,7 +39,9 @@ const WLP_MV = (() => {
   /* 오늘 과제 1~3 (타임세이버 서명 칸용): 도전마다 포함된 첫 운동 */
   function homework(mv) {
     if (Array.isArray(mv.hw)) return mv.hw.map(x => cut(x, 60)).filter(Boolean).slice(0, 3);
-    if (Array.isArray(mv.tasks) && mv.tasks.length) return mv.tasks.map(taskText).filter(Boolean).slice(0, 3);
+    const card = coachRows(mv).filter(q => q.t === 'hw').map(q => cut((q.name ? q.name + ' · ' : '') + q.text, 60));   // 루틴 창의 과제 박스
+    const tasks = (Array.isArray(mv.tasks) ? mv.tasks : []).map(taskText).filter(Boolean);
+    if (card.length || tasks.length) return [...new Set(card.concat(tasks))].slice(0, 3);
     const out = [];
     mv.chal.forEach((c, ci) => { const it = activeItems(mv).filter(x => x.ci === ci).sort((a, b) => a.role - b.role)[0]; if (it) out.push(cut(it.label ? it.name + ' · ' + it.label : it.name, 60)) });
     return out.slice(0, 3);
@@ -97,13 +99,13 @@ const WLP_MV = (() => {
     (hist || []).forEach(h => ((h && h.mv && h.mv.tasks) || []).forEach(t => { if (t && t.name && seen.indexOf(t.name) < 0) { seen.push(t.name); out.push(t) } }));
     return out.slice(0, 8);
   }
-  function coachRows(mv) {   // 루틴 창의 대화·큐잉을 한 줄씩 (no = 앞선 세트 수, 0 이면 시작 전)
+  function coachRows(mv) {   // 루틴 창의 대화·큐잉·과제·도전 결과를 한 줄씩 (no = 앞선 세트 수, 0 이면 시작 전)
     const out = [];
     Object.keys((mv && mv.coach) || {}).forEach(k => {
       const c = mv.coach[k] || {};
       const log = Array.isArray(c.log) ? c.log : [];
       if (!Array.isArray(c.log)) (c.s || []).forEach((q, j) => ['talk', 'cue'].forEach(t => { if (q && q[t]) log.push({ at: j + 1, t, text: q[t], after: t === 'cue' ? q.after : '', show: q.show }) }));
-      log.forEach(e => { if (e && e.text) out.push({ name: c.n || '', no: e.at || 0, t: e.t, text: e.text, after: e.after || '', show: e.show !== false }) });
+      log.forEach(e => { if (e && e.text) out.push({ name: c.n || '', no: e.at || 0, t: e.t, text: e.text, after: e.after || '', who: e.who || '', show: e.show !== false }) });
     });
     return out;
   }

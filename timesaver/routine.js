@@ -64,7 +64,7 @@
   function fillOpen() { st.list.forEach(x => { if (!(x.id in st.open)) st.open[x.id] = false }) }
   const MK = { vas: ['통증', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]], rpe: ['힘든 정도', [6, 7, 8, 9, 9.5, 10]], pd: ['어려운 정도', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]], se: ['자신감', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]] };
 
-  function close() { if (st) { clearTimeout(st.tm); clearInterval(st.poll); document.removeEventListener('visibilitychange', st.vis) } if (host) { host.remove(); host = null } st = null; document.body.classList.add('hm-lock'); window.dispatchEvent(new Event('rt-close')) }
+  function close() { const lock = st ? st.lock : true; if (st) { clearTimeout(st.tm); clearInterval(st.poll); document.removeEventListener('visibilitychange', st.vis) } if (host) { host.remove(); host = null } st = null; document.body.classList.toggle('hm-lock', lock); window.dispatchEvent(new Event('rt-close')) }
   function mount() {
     if (!host) { host = document.createElement('div'); host.className = 'cp rt'; host.setAttribute('role', 'dialog'); host.setAttribute('aria-modal', 'true'); document.body.append(host) }
     host.onclick = null; host.innerHTML = st.pick ? pickHTML() : listHTML(); (st.pick ? bindPick : bindList)();
@@ -72,10 +72,31 @@
 
   /* 입력창: 룬PT 와 같은 저장소(app_state 'tp:날짜')를 직접 읽고 써요. 룬PT 에서 적은 내용이 그대로 보이고, 여기서 적은 내용도 룬PT 에 바로 보여요.
      입력할 때마다 0.8초 뒤 자동 저장하고(이 기기에도 임시 보관), 룬PT 쪽에서 바뀌면 입력 중이 아닐 때 가져와요. */
-  async function open(id, seed) {   // seed: 무브먼트 노트에서 고른 운동 [{id,name}] — 입력창에 없으면 담아요
+  function open(id, seed) {   // seed: 무브먼트 노트에서 고른 운동 [{id,name}] — 입력창에 없으면 담아요
     const o = TD(), it = o.items.find(x => String(x.id) === String(id)); if (!it) return;
     const p = tdPerson(it, o.people, o.les);
     if (!p) return toast('회원 카드를 먼저 연결해 주세요');
+    return openWith(it, p, seed);
+  }
+  // 캘린더 일정에서 바로 열기. 수업 칸(wlp_schedule)이나 회원 카드를 못 찾으면 false (일정 창을 대신 열어요). info: '일정 정보' 버튼이 부를 것
+  async function openAt(scheduleId, info) {
+    try {
+      const s = await sb.from('wlp_schedule').select('*').eq('id', scheduleId).maybeSingle(); if (s.error || !s.data) return false;
+      const it = s.data, [a, b] = await Promise.all([
+        sb.from('wlp_people').select('*').eq('owner_id', it.staff_id).is('merged_into', null),
+        sb.from('wlp_lessons').select('person_id').eq('schedule_id', it.id).maybeSingle()]);
+      if (a.error || b.error) return false;
+      const p = tdPerson(it, a.data || [], b.data ? { [it.id]: b.data } : {}); if (!p) return false;
+      const go = () => openWith(it, p, null, info);
+      if (!window.TS_WHO) { await go(); return !!st }
+      let run = null;
+      await window.TS_WHO.ask(it, p, () => (run = go()), () => openAt(scheduleId, info));
+      if (!run) return true;   // 확인 팝업이 떠 있어요
+      await run; return !!st;
+    } catch (e) { return false }
+  }
+  async function openWith(it, p, seed, info) {
+    if (st) return;
     const day = String(it.day).slice(0, 10), time = hm(it.start_min);
     let list = [], tpItem = null, tpTs = 0, uid = null, T = null, draft = null, memo0 = {}, coach0 = {};
     try { draft = JSON.parse(localStorage.getItem('wlp-rt-draft:' + it.id) || 'null') } catch (e) { draft = null }
@@ -94,10 +115,11 @@
       list = base.slice(0, MAX).map(x => keep(x, bare(x.sets).map(s => Object.assign({}, s, { t: s.t || 'M', w: s.w == null ? null : s.w, r: s.r == null ? null : s.r }))));
     } catch (e) { return toast('루틴을 불러오지 못했어요') }
     st = { it, p, list, pick: false, part: '', q: '', busy: false, day, time, uid, T, hasItem: !!tpItem, tpTs, ver: 0, savedVer: 0, saving: false, tm: 0, poll: 0, mid: null };
+    st.info = info || null; st.lock = info ? document.body.classList.contains('hm-lock') : true;
     st.hist = {}; st.used = {}; st.recent = []; st.phr = []; st.memo = memo0; st.coach = coach0; st.pop = null; st.form = null; st.mq = Promise.resolve();
     if (draft && draft.dirty && Array.isArray(draft.list)) { st.list = draft.list.slice(0, MAX).map(x => keep(x, x.sets || [])); touch() }   // 저장 못 하고 닫힌 입력이 있으면 이어서 저장해요
     if (Array.isArray(seed)) { let add = 0; seed.forEach(x => { if (x && x.id && st.list.length < MAX && !st.list.some(y => y.id === x.id)) { st.list.push({ id: x.id, name: x.name, sets: [] }); add++ } }); if (add) touch() }
-    initOpen(); mount(); loadHist(st);
+    const moved = adoptMemo(); initOpen(); mount(); loadHist(st); if (moved) memoSave();
     st.vis = () => { if (document.visibilityState === 'visible') pullIn() };
     document.addEventListener('visibilitychange', st.vis);
     st.poll = setInterval(pullIn, 12000);
@@ -167,8 +189,8 @@
   const strip = (op, k, cur) => `<div class="rt-sv" role="group" aria-label="${MK[k][0]}">${MK[k][1].map(n => `<button type="button" class="${cur === n ? 'on' : ''}" data-sv="${op}|${n}">${n}</button>`).join('')}</div>`;
   const mkBtn = (op, k, v) => `<button type="button" class="rt-m${v == null ? '' : k === 'vas' && v >= 4 ? ' wr' : ' has'}${st.op === op ? ' open' : ''}" data-op="${op}">${MK[k][0]}${v == null ? ' ·' : ' ' + v}</button>`;
 
-  /* 지난 기록(날짜 버튼·직전 안내)과 운동별 메모(과제 부여 · 도전 결과 · 특이사항) */
-  const MM = { hw: '과제 부여', res: '도전 결과', sp: '특이사항' }, md = d => String(d).slice(5, 10).replace('-', '/');
+  /* 지난 기록(날짜 버튼·직전 안내)과 운동별 특이사항. 과제·도전 결과는 세트 아래 박스로 적어요 */
+  const MM = { sp: '특이사항' }, md = d => String(d).slice(5, 10).replace('-', '/');
   const cellOf = (x, s) => { const k = kindOf(x), w = s.w == null ? '' : (k === 'car' ? s.w + ' ' + (s.car || unitOf(x)[0]) : s.w + 'kg'), r = s.r == null ? '' : s.r + (k === 'car' ? unitOf(x)[1] : '회'); return [w, r].filter(Boolean).join(' × ') || '기록 없음' };
   async function loadHist(s) {   // 이 회원의 지난 수업에서 운동별 기록 · 최근 2차시 운동 · 대화 문장을 읽어요 (읽기만 해요)
     try {
@@ -192,11 +214,12 @@
       + `<div class="rt-dts">${Object.keys(MM).map(k => `<button type="button" class="rt-dt${m[k] ? ' has' : ''}" data-mm="${i}|${k}">${m[k] ? svg('check') : ''}${MM[k]}</button>`).join('')}</div>`;
   };
   const hintHTML = (x, i, j) => { const h = (st.hist[x.id] || [])[0]; if (!h) return ''; const s = h.sets[j] || h.sets[h.sets.length - 1]; return s && (s.w != null || s.r != null) ? `<button type="button" class="rt-hint" data-hf="${i}.${j}">직전 ${esc(cellOf(x, s))}</button>` : '' };
-  /* 대화 · 큐잉: 수업 기록의 mv.coach[종목] = { n: 이름, log: [{ at: 앞선 세트 수, t: 'talk'|'cue', text, after, show, ts }] }.
+  /* 대화 · 큐잉 · 과제 · 도전 결과: 수업 기록의 mv.coach[종목] = { n: 이름, log: [{ at: 앞선 세트 수, t: 'talk'|'cue'|'hw'|'res', text, who: 'T'|'C'(대화만), after, show, ts }] }.
      적은 순서대로 세트 사이에 쌓여요. 서명 완료 뒤 '보이기'를 켠 것만 회원 링크에 나가요 */
   const CUE = ['갈비뼈 닫기', '견갑 먼저', '허리 중립', '뒤꿈치로 밀기', '천천히 내리기'];
   const AFTER = ['좋아짐', '그대로', '다음에 더'];
-  const NAME = { talk: '대화', cue: '큐잉' }, PHRASES = 8;
+  const NAME = { talk: '대화', cue: '큐잉', hw: '과제', res: '도전 결과' }, PHRASES = 8;
+  const WHO = { T: '트레이너', C: '회원' };
   function toLog(coach) {   // 세트별로 적던 예전 모양({s:[...]})도 순서 기록으로 바꿔 읽어요
     const out = {};
     Object.keys(coach || {}).forEach(k => {
@@ -212,27 +235,54 @@
     return [...seen].slice(0, PHRASES);
   }
   const logOf = id => (st.coach[id] && st.coach[id].log) || [];
+  function adoptMemo() {   // 예전 '과제 부여·도전 결과' 메모는 박스로 옮겨 보여 줘요
+    let moved = false;
+    st.list.forEach(x => {
+      const m = st.memo[x.id]; if (!m || (!m.hw && !m.res)) return;
+      const c = st.coach[x.id] || { n: exName(x), log: [] };
+      ['hw', 'res'].forEach(t => { if (m[t]) { c.log.push({ at: x.sets.length, t, text: m[t], after: '', show: false, ts: 0 }); delete m[t]; moved = true } });
+      st.coach[x.id] = c; if (!m.next && !m.sp) delete st.memo[x.id];
+    });
+    return moved;
+  }
+  const lineOf = x => {   // 화면에 보이는 순서: 세트 {j} 와 기록 {k}
+    const n = x.sets.length, out = [];
+    for (let at = 0; at <= n; at++) { logOf(x.id).forEach((e, k) => { if (Math.min(e.at, n) === at) out.push({ k }) }); if (at < n) out.push({ j: at }) }
+    return out;
+  };
+  function moveItem(i, p, d) {   // 박스 한 칸 위·아래로
+    commitForm(); const x = st.list[i], list = lineOf(x), q = p + d; if (q < 0 || q >= list.length) return;
+    [list[p], list[q]] = [list[q], list[p]];
+    const logs = logOf(x.id), sets = [], out = []; let saved = false;
+    list.forEach(a => { if (a.j != null) sets.push(x.sets[a.j]); else { const e = logs[a.k]; if (e.at !== sets.length) saved = true; e.at = sets.length; if (a.k !== out.length) saved = true; out.push(e) } });
+    const reordered = sets.some((s, j) => s !== x.sets[j]);
+    x.sets = sets; if (out.length) st.coach[x.id].log = out;
+    st.op = ''; if (saved) memoSave(); if (reordered) touch(); mount();
+  }
   function formHTML(x) {
-    const f = st.form, t = f.t === 'talk', chips = (attr, list, cur) => list.length ? `<div class="mv-chips">${list.map(v => `<button type="button" class="mv-chip${cur === v ? ' on' : ''}" ${attr}="${esc(v)}">${esc(v)}</button>`).join('')}</div>` : '';
-    return `<div class="rt-form ${f.t}">${chips('data-cp', t ? phrases() : CUE, f.text)}
-      <textarea class="cp-hw" id="rt-co" rows="2" maxlength="200" placeholder="${t ? '회원과 나눈 말' : '고칠 것'}" aria-label="${NAME[f.t]}">${esc(f.text)}</textarea>
-      ${t ? '' : chips('data-af', AFTER, f.after)}
-      <button type="button" class="rt-show${f.show ? ' on' : ''}" data-co="show" role="switch" aria-checked="${f.show}"><span>회원에게 보이기</span><i></i></button>
+    const f = st.form, t = f.t === 'talk', say = t || f.t === 'cue', chips = (attr, list, cur) => list.length ? `<div class="mv-chips">${list.map(v => `<button type="button" class="mv-chip${cur === v ? ' on' : ''}" ${attr}="${esc(v)}">${esc(v)}</button>`).join('')}</div>` : '';
+    return `<div class="rt-form ${f.t}">${t ? `<div class="rt-tc" role="group" aria-label="말한 사람">${Object.keys(WHO).map(k => `<button type="button" class="${f.who === k ? 'on' : ''}" data-who="${k}" aria-pressed="${f.who === k}">${k} ${WHO[k]}</button>`).join('')}</div>` : ''}
+      ${say ? chips('data-cp', t ? phrases() : CUE, f.text) : ''}
+      <textarea class="cp-hw" id="rt-co" rows="2" maxlength="200" placeholder="${t ? '나눈 말' : f.t === 'cue' ? '고칠 것' : NAME[f.t]}" aria-label="${NAME[f.t]}">${esc(f.text)}</textarea>
+      ${f.t === 'cue' ? chips('data-af', AFTER, f.after) : ''}
+      ${say ? `<button type="button" class="rt-show${f.show ? ' on' : ''}" data-co="show" role="switch" aria-checked="${f.show}"><span>회원에게 보이기</span><i></i></button>` : ''}
       <div class="cp-acts"><button type="button" class="cp-b" data-co="${f.k == null ? 'x' : 'rm'}">${f.k == null ? '닫기' : '지우기'}</button><button type="button" class="cp-b pri" data-co="save">${svg('check')}저장</button></div></div>`;
   }
-  function timelineHTML(x, i, setHTML) {   // 세트와 대화·큐잉을 적은 순서대로
-    const f = st.form && st.form.id === x.id ? st.form : null, n = x.sets.length;
-    const says = at => logOf(x.id).map((e, k) => (Math.min(e.at, n) !== at ? '' : f && f.k === k ? formHTML(x) : `<button type="button" class="rt-say ${e.t}" data-ed="${i}|${k}"><i>${NAME[e.t]}</i><span>${esc(e.text)}</span>${e.after ? `<em>${esc(e.after)}</em>` : ''}${e.show === false ? '<em>나만 보기</em>' : ''}</button>`)).join('');
-    let out = says(0);
-    x.sets.forEach((s, j) => { out += setHTML(s, j) + says(j + 1) });
-    return out + (f && f.k == null ? formHTML(x) : '') + `<div class="rt-adds"><button type="button" class="talk" data-new="${i}|talk">${svg('plus')}대화</button><button type="button" class="cue" data-new="${i}|cue">${svg('plus')}큐잉</button><button type="button" class="set" data-as="${i}">${svg('plus')}세트</button></div>`;
+  function timelineHTML(x, i, setHTML) {   // 세트와 기록을 적은 순서대로. 박스마다 오른쪽에 위·아래
+    const f = st.form && st.form.id === x.id ? st.form : null, list = lineOf(x);
+    const arrows = p => `<span class="rt-ud"><button type="button" data-mi="${i}|${p}|-1" aria-label="위로"${p === 0 ? ' disabled' : ''}>${svg('up')}</button><button type="button" data-mi="${i}|${p}|1" aria-label="아래로"${p === list.length - 1 ? ' disabled' : ''}>${svg('down')}</button></span>`;
+    const say = (e, k) => `<button type="button" class="rt-say ${e.t}" data-ed="${i}|${k}">${e.t === 'talk' && e.who ? `<i class="rt-who ${e.who}" aria-label="${WHO[e.who]}">${e.who}</i>` : `<i>${NAME[e.t]}</i>`}<span>${esc(e.text)}</span>${e.after ? `<em>${esc(e.after)}</em>` : ''}${e.show === false && (e.t === 'talk' || e.t === 'cue') ? '<em>나만 보기</em>' : ''}</button>`;
+    const out = list.map((a, p) => a.j != null ? `<div class="rt-line">${setHTML(x.sets[a.j], a.j)}${arrows(p)}</div>` : f && f.k === a.k ? formHTML(x) : `<div class="rt-line">${say(logOf(x.id)[a.k], a.k)}${arrows(p)}</div>`).join('');
+    const add = (t, label) => `<button type="button" class="${t}" data-new="${i}|${t}">${svg('plus')}${label}</button>`;
+    return out + (f && f.k == null ? formHTML(x) : '') + `<div class="rt-adds">${add('talk', '대화')}${add('cue', '큐잉')}<button type="button" class="set" data-as="${i}">${svg('plus')}세트</button>${add('hw', '과제생성')}${add('res', '도전 결과')}</div>`;
   }
   function commitForm() {   // 열려 있는 입력칸을 기록에 넣어요 (빈칸이면 아무 일도 안 해요)
     const f = st.form; if (!f) return; st.form = null;
     const x = st.list.find(y => y.id === f.id), text = f.text.trim(); if (!x || !text) return;
     const c = st.coach[x.id] || { n: exName(x), log: [] }, old = f.k == null ? null : c.log[f.k];
-    const same = old && old.text === text;
-    const e = { at: old ? old.at : x.sets.length, t: f.t, text, after: f.t === 'cue' ? f.after : '', show: f.show, ts: same ? old.ts : Date.now() };
+    const same = old && old.text === text, say = f.t === 'talk' || f.t === 'cue';
+    const e = { at: old ? old.at : x.sets.length, t: f.t, text, after: f.t === 'cue' ? f.after : '', show: say && f.show, ts: same ? old.ts : Date.now() };
+    if (f.t === 'talk' && f.who) e.who = f.who;
     if (old) c.log[f.k] = e; else c.log.push(e);
     c.n = exName(x); st.coach[x.id] = c; memoSave();
   }
@@ -248,7 +298,7 @@
       return head(md(h.day) + ' · ' + exName(x)) + h.sets.map((s, j) => `<div class="rt-pl"><b>${j + 1}세트</b><span>${esc(cellOf(x, s))}</span><small>${[TL[s.t || 'M'], s.vas != null ? '통증 ' + s.vas : '', s.rpe != null ? '힘든 정도 ' + s.rpe : ''].filter(Boolean).join(' · ')}</small></div>`).join('') + '</div>';
     }
     const m = st.memo[x.id] || {}, inp = (id, v, ph) => `<input class="cp-hw" id="${id}" type="text" maxlength="120" placeholder="${ph}" value="${esc(v || '')}" aria-label="${ph}">`;
-    return head(exName(x) + ' · ' + MM[q.k]) + (q.k === 'hw' ? `<p class="cp-s">오늘 과제</p>${inp('rt-m1', m.hw, '예: 스미스 ohp 시도')}<p class="cp-s">다음 수업 도전</p>${inp('rt-m2', m.next, '예: 오버헤드프레스 6kg×5')}` : inp('rt-m1', m[q.k], q.k === 'res' ? '예: 13kg 유지 · 성공' : '예: 오른쪽 어깨 살짝 뻐근'))
+    return head(exName(x) + ' · ' + MM[q.k]) + inp('rt-m1', m[q.k], '예: 오른쪽 어깨 살짝 뻐근')
       + `<div class="cp-acts"><button type="button" class="cp-b" data-pc="x">닫기</button><button type="button" class="cp-b pri" data-pc="save">${svg('check')}저장</button></div></div>`;
   }
   function memoSave() {   // 운동별 메모·대화는 수업 기록의 mv 에 저장해요 (무브먼트 노트 내용은 건드리지 않아요). 저장은 한 번에 하나씩
@@ -268,8 +318,8 @@
       const [i, j] = e.dataset.hf.split('.').map(Number), x = st.list[i], h = (st.hist[x.id] || [])[0], p = h && (h.sets[j] || h.sets[h.sets.length - 1]), s = x.sets[j]; if (!p || !s) return;
       if (p.w != null) s.w = p.w; if (p.r != null) s.r = p.r; if (p.v) s.v = p.v; touch(); mount();
     });
-    all('[data-new]').forEach(e => e.onclick = () => { commitForm(); const [i, t] = e.dataset.new.split('|'); st.form = { id: st.list[+i].id, t, k: null, text: '', after: '', show: true }; mount() });
-    all('[data-ed]').forEach(e => e.onclick = () => { commitForm(); const [i, k] = e.dataset.ed.split('|').map(Number), id = st.list[i].id, q = logOf(id)[k]; if (q) st.form = { id, t: q.t, k, text: q.text, after: q.after || '', show: q.show !== false }; mount() });
+    all('[data-new]').forEach(e => e.onclick = () => { commitForm(); const [i, t] = e.dataset.new.split('|'); st.form = { id: st.list[+i].id, t, k: null, text: '', who: 'T', after: '', show: true }; mount() });
+    all('[data-ed]').forEach(e => e.onclick = () => { commitForm(); const [i, k] = e.dataset.ed.split('|').map(Number), id = st.list[i].id, q = logOf(id)[k]; if (q) st.form = { id, t: q.t, k, text: q.text, who: q.who || '', after: q.after || '', show: q.show !== false }; mount() });
     all('[data-co]').forEach(e => e.onclick = () => {
       const f = st.form, a = e.dataset.co; if (!f) return;
       if (a === 'show') f.show = !f.show;
@@ -280,6 +330,8 @@
       }
       mount();
     });
+    all('[data-who]').forEach(e => e.onclick = () => { if (st.form) { st.form.who = e.dataset.who; mount() } });
+    all('[data-mi]').forEach(e => e.onclick = () => { const [i, p, d] = e.dataset.mi.split('|').map(Number); moveItem(i, p, d) });
     all('[data-cp]').forEach(e => e.onclick = () => { if (st.form) { st.form.text = e.dataset.cp; mount() } });
     all('[data-af]').forEach(e => e.onclick = () => { const f = st.form; if (f) { f.after = f.after === e.dataset.af ? '' : e.dataset.af; mount() } });
     all('#rt-co').forEach(e => e.oninput = () => { if (st.form) st.form.text = e.value });
@@ -287,7 +339,7 @@
       const q = st.pop; if (!q) return;
       if (e.dataset.pc === 'save' && q.kind === 'memo') {
         const x = st.list[q.i], m = Object.assign({ n: exName(x) }, st.memo[x.id]), g = id => { const el = host.querySelector('#' + id); return el ? el.value.trim() : '' };
-        if (q.k === 'hw') { m.hw = g('rt-m1'); m.next = g('rt-m2') } else m[q.k] = g('rt-m1');
+        m[q.k] = g('rt-m1');
         if (!m.hw && !m.next && !m.res && !m.sp) delete st.memo[x.id]; else st.memo[x.id] = m;
         st.pop = null; mount(); await memoSave(); return;
       }
@@ -296,7 +348,8 @@
   }
   function listHTML() {
     const L = st.list, any = L.some(x => st.open[x.id]);
-    return `<div class="cp-in"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h2>${esc(st.p.name)} · ${hm(st.it.start_min)}</h2>${window.TS_WHO && st.it.status === '예정' ? '<button type="button" class="cp-b" data-k="who">이름 바꾸기</button>' : ''}</div>
+    const whoB = window.TS_WHO && st.it.status === '예정' ? '<button type="button" class="cp-b" data-k="who">이름 바꾸기</button>' : '';
+    return `<div class="cp-in">${st.info || whoB ? '<div class="rt-top">' + (st.info ? '<button type="button" class="cp-b" data-k="info">일정 정보</button>' : '') + whoB + '</div>' : ''}<h2>${esc(st.p.name)} · ${hm(st.it.start_min)}</h2>
       ${L.length ? `<div class="rt-tb"><span class="rt-stat">${esc(statOf())}</span><button type="button" class="rt-fold" data-k="fold">${svg(any ? 'fold' : 'unfold')}${any ? '모두 접기' : '모두 펼치기'}</button></div>` : ''}
       <div class="rt-list" id="rt-list">${L.map((x, i) => { const op = !!st.open[x.id]; return `<div class="rt-ex" data-i="${i}" style="--pc:${colorOf(x.id)}"><div class="rt-hd" data-tg="${i}"><span class="rt-cv">${svg(op ? 'down' : 'right')}</span><i class="rt-no">${nDone(x) === x.sets.length && x.sets.length ? svg('check') : i + 1}</i><span class="rt-nm"><b>${esc(exName(x))}</b><small>${esc(subSum(x))}</small></span><span class="rt-ar"><button type="button" class="rt-ab" data-mv="${i}|-1" aria-label="위로"${i === 0 ? ' disabled' : ''}>${svg('up')}</button><button type="button" class="rt-ab" data-mv="${i}|1" aria-label="아래로"${i === L.length - 1 ? ' disabled' : ''}>${svg('down')}</button></span><button type="button" class="rt-x" data-del="${i}" aria-label="운동 빼기">${svg('x')}</button></div>
         ${exExtra(x, i)}<div class="rt-bar"><i style="width:${pct(x)}%"></i></div>
@@ -332,7 +385,7 @@
     all('[data-del]').forEach(e => e.onclick = () => { drop(+e.dataset.del); touch(); mount() });
     bindExtra(all);
     all('[data-ds]').forEach(e => e.onclick = () => { commitForm(); const [i, j] = ij(e.dataset.ds); const x = st.list[i], after = logOf(x.id).filter(q => q.at > j); st.list[i].sets.splice(j, 1); if (after.length) { after.forEach(q => { q.at-- }); memoSave() } touch(); mount() });
-    all('[data-as]').forEach(e => e.onclick = () => { const x = st.list[+e.dataset.as], l = x.sets[x.sets.length - 1]; if (x.sets.length >= 20) return; x.sets.push(withX({ t: 'M', w: l ? l.w : null, r: l ? l.r : null, done: false }, l || blank(x)[0])); touch(); mount() });
+    all('[data-as]').forEach(e => e.onclick = () => { const x = st.list[+e.dataset.as], l = x.sets[x.sets.length - 1]; if (x.sets.length >= 20) return; commitForm(); let cut = false; logOf(x.id).forEach(q => { if (q.at > x.sets.length) { q.at = x.sets.length; cut = true } }); if (cut) memoSave(); x.sets.push(withX({ t: 'M', w: l ? l.w : null, r: l ? l.r : null, done: false }, l || blank(x)[0])); touch(); mount() });
     all('[data-op]').forEach(e => e.onclick = () => { st.op = st.op === e.dataset.op ? '' : e.dataset.op; mount() });
     all('[data-sv]').forEach(e => e.onclick = () => {   // 같은 값을 다시 누르면 지워요
       const [i, j, k, v] = e.dataset.sv.split('|'), o = j === '' ? st.list[+i] : st.list[+i].sets[+j], val = +v;
@@ -341,7 +394,9 @@
     });
     const add = q('[data-k=add]'); if (add) add.onclick = () => { commitForm(); st.pick = true; st.pv = 'recent'; st.part = ''; st.eq = ''; st.q = ''; mount() };
     const prev = q('[data-k=prev]'); if (prev) prev.onclick = loadPrev;
-    q('[data-k=no]').onclick = async () => { commitForm(); clearTimeout(st.tm); const s = st; await Promise.all([persist(), s.mq]); if (st === s) close() };
+    const leave = async then => { commitForm(); clearTimeout(st.tm); const s = st; await Promise.all([persist(), s.mq]); if (st === s) { close(); if (then) then() } };
+    q('[data-k=no]').onclick = () => leave();
+    const info = q('[data-k=info]'); if (info) info.onclick = () => leave(st.info);
     q('[data-k=save]').onclick = save;
     const wb = q('[data-k=who]'); if (wb) wb.onclick = who;
     all('[data-ck]').forEach(e => e.onclick = () => { const [i, j] = ij(e.dataset.ck), x = st.list[i].sets[j]; x.done = !dn(x); touch(); patchMeta() });
@@ -438,7 +493,7 @@
     if (!st || st.busy) return; commitForm(); clearTimeout(st.tm);
     const s = st, ok = await persist(); await s.mq;
     if (!ok || st !== s) return toast('먼저 저장해야 옮길 수 있어요. 잠시 뒤 다시 눌러 주세요');
-    window.TS_WHO.rename(s.it, s.p, () => open(s.it.id));
+    window.TS_WHO.rename(s.it, s.p, () => openAt(s.it.id, s.info));
     const done = () => { window.removeEventListener('ts-moved', done); if (st === s) close() };
     window.addEventListener('ts-moved', done);
   }
@@ -449,5 +504,5 @@
     if (ok) { toast('루틴을 저장했어요'); close() } else { st.busy = false; mount() }
   }
 
-  window.WLP_ROUTINE = { open, pull };
+  window.WLP_ROUTINE = { open, openAt, pull };
 })();

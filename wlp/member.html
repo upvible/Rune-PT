@@ -186,7 +186,7 @@ function show(d){
     if(cues.length){var nx=el('div','fb-next');nx.appendChild(el('b',null,'다음에 기억할 것'));cues.forEach(function(c){var p=el('p');p.appendChild(el('strong',null,c.c));p.appendChild(el('small',null,c.n+(c.a?' · '+c.a:'')));nx.appendChild(p)});box.appendChild(nx)}
     fi2.forEach(function(x){var g=el('div','fb-ex'),last=null;g.appendChild(el('b',null,x.name));x.log.forEach(function(q){
       if(q.at!==last){last=q.at;g.appendChild(el('small',null,q.at?q.at+'세트 후'+(q.w!=null?' · '+q.w+'kg':'')+(q.r!=null?' × '+q.r:''):'시작 전'))}
-      g.appendChild(el('p',null,(q.t==='cue'?'선생님 · ':'내 말 · ')+q.text))});box.appendChild(g)})}
+      g.appendChild(el('p',null,(q.t==='cue'||q.who==='T'?'선생님 · ':'내 말 · ')+q.text))});box.appendChild(g)})}
   var rt=d.routine&&d.routine.items?d.routine.items.filter(function(x){return x&&x.name}):[];$('cRt').hidden=!rt.length;var ul3=$('rtList');ul3.textContent='';
   rt.forEach(function(x,i){var li=el('li');li.appendChild(el('b',null,(i+1)+'. '+x.name));ul3.appendChild(li)});
   var up=d.upcoming||[];$('cUp').hidden=!up.length;var ul2=$('upList');ul2.textContent='';
