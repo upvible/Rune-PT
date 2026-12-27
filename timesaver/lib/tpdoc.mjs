@@ -97,6 +97,22 @@ export async function writeItem(sb, uid, day, o) {
   return ts;
 }
 
+// 이 수업 칸의 이름을 바꾸고 회원 연결(mid)을 끊어요. 바꾼 게 없으면 null
+export function renameIn(v, time, from, to) {
+  const list = (Array.isArray(v) ? v : []).map(x => Object.assign({}, x)), it = pickItem(list, time, from);
+  if (!it || nrm(it.name) !== nrm(from)) return null;
+  it.name = to; it.mid = null;
+  return list;
+}
+export async function renameItem(sb, uid, day, time, from, to) {
+  const doc = await readDay(sb, uid, day), v = renameIn(doc.v, time, from, to);
+  if (!v) return false;
+  const ts = nextTs(doc.ts);
+  const r = await sb.from('app_state').upsert({ owner_id: uid, key: key(day), data: { v, ts }, updated_at: new Date(ts).toISOString() }, { onConflict: 'owner_id,key' });
+  if (r.error) throw r.error;
+  return true;
+}
+
 // 새 수업 칸을 만들 때 회원 id(mid)를 이름으로 찾아요 (tm:회원 문서). 못 찾으면 null
 export async function findMid(sb, uid, name) {
   const nm = nrm(name); if (!nm) return null;

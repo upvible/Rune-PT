@@ -503,6 +503,7 @@ export function createScheduler(ctx) {
     openForm(newEvent({ day: col.dataset.slot, startMin: start, endMin: Math.min(1440, start + 60) }), true); draw(); return true;
   }
   // 회원 수업을 누르면 일정 창 대신 루틴 창을 바로 열어요. 못 열면(수업 칸·회원 카드 없음, 지난달 일정 등) false
+  window.addEventListener('ts-moved', () => { if (SC.loaded) reload().then(draw); });
   async function openRoutine(e) {
     const s = getSb(), R = window.WLP_ROUTINE;
     if (!R || !R.openAt || !s || !s.sb || readOnly() || !isPaidKind(e.kind) || e.status === 'cancel' || (e.note && e.note._gone)) return false;
@@ -510,7 +511,7 @@ export function createScheduler(ctx) {
     try {
       const r = await s.sb.from('cell_events').select('wlp_id').eq('id', e.id).maybeSingle();
       if (r.error || !r.data || !r.data.wlp_id) return false;
-      return await R.openAt(r.data.wlp_id, () => { openForm(e, false); draw(); });
+      return await R.openAt(r.data.wlp_id, () => { openForm(own().find(x => x.id === e.id) || e, false); draw(); });   // 이름을 바꿨으면 새로 읽은 일정으로
     } catch (err) { return false; } finally { SC.opening = false; }
   }
   async function click(b) {
