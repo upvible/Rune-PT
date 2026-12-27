@@ -18,5 +18,6 @@ test('지난 기록과 과제·예고 도전', () => {
 });
 test('멘트', () => {
   assert.match(N.opening({ face: '피곤', gait: '무거움' }), /표정이 피곤, 걸음걸이가 무거움/);
-  assert.equal(N.closing({ out: { chRes: '성공' }, next: { name: '40kg' } }, ['걷기']), '오늘 도전 성공하셨어요. 다음 시간에는 40kg 도전해 볼게요. 그때까지 걷기 부탁드려요.');
+  assert.equal(N.closing(['걷기']), '다음 시간까지 걷기 해 오세요. 오시면 확인할게요.');
+  assert.match(N.closing([]), /과제를 정해/);
 });

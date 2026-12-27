@@ -37,12 +37,8 @@
     const seen = [nt.face && nt.face !== '보통' && nt.face !== '밝음' ? '표정이 ' + nt.face : '', nt.gait && nt.gait !== '보통' && nt.gait !== '가벼움' ? '걸음걸이가 ' + nt.gait : ''].filter(Boolean).join(', ');
     return '오늘 기분은 어떠세요? ' + (seen ? seen + ' 쪽으로 보이는데, 무슨 일 있으셨나요?' : '표정이랑 걸음걸이 좀 볼게요.');
   }
-  function closing(nt, hw) {
-    const r = nt.out && nt.out.chRes, next = txt(nt.next && nt.next.name);
-    return (r === '성공' ? '오늘 도전 성공하셨어요. ' : r === '부분' ? '거의 다 오셨어요. ' : r === '다음에' ? '오늘은 준비를 잘하셨어요. ' : '')
-      + (next ? '다음 시간에는 ' + next + ' 도전해 볼게요.' : '다음 도전을 정해 볼까요?')
-      + (hw.length ? ' 그때까지 ' + hw.join(', ') + ' 부탁드려요.' : '');
-  }
+  /* 다음 과제 = 다음 시간까지 해 와서 검사할 것. 도전 이야기는 넣지 않아요 */
+  const closing = hw => (hw.length ? '다음 시간까지 ' + hw.join(', ') + ' 해 오세요. 오시면 확인할게요.' : '다음 시간까지 해 올 과제를 정해 볼까요?');
   const api = { pick, rows, epNo, lastHw, lastPlan, opening, closing, RESULT, HW };
   if (typeof module !== 'undefined') { module.exports = api; return; }
 
@@ -78,7 +74,7 @@
     const r = st.nt.out && st.nt.out.chRes;
     return `<div class="nt-box green"><b>오늘 도전 결과</b><div class="nt-row">${RESULT.map(v => chip('res', v, v, r === v)).join('')}</div>`
       + `<b>다음 도전 예고</b><input class="cp-hw" data-ni="next" maxlength="30" placeholder="예: 벤치 42.5kg 8회" aria-label="다음 도전 예고" value="${esc(st.nt.next && st.nt.next.name)}"></div>`
-      + `<div class="nt-box pink"><b>다음 과제 안내</b><p class="nt-say" id="nt-close">“${esc(closing(st.nt, todayHw(st)))}”</p></div>`;
+      + `<div class="nt-box pink"><b>다음 과제 (다음 시간에 검사)</b>${todayHw(st).map(t => `<span class="nt-line hw">${esc(t)}</span>`).join('')}<div class="nt-ep"><input class="cp-hw" data-ni="hw" maxlength="60" placeholder="예: 벽 밀기 2세트" aria-label="다음 과제" value="${esc(st.hwDraft)}"><button type="button" class="nt-chip" data-nt="hwadd">넣기</button></div><p class="nt-say">“${esc(closing(todayHw(st)))}”</p></div>`;
   }
   /* ctx: { save(), draw(), addHw(text) } */
   function bind(host, st, ctx) {
@@ -87,6 +83,7 @@
       if (k === 'fold') { st.noteOpen = !st.noteOpen; return ctx.draw() }
       if (k === 'past') { st.pastOpen = !st.pastOpen; return ctx.draw() }
       if (k === 'noOpen') { st.noOpen = !st.noOpen; return ctx.draw() }
+      if (k === 'hwadd') { const t = txt(st.hwDraft); if (!t) return; st.hwDraft = ''; if (!todayHw(st).includes(t)) ctx.addHw(t); return ctx.draw() }
       if (k === 'no') nt.ep = Object.assign({}, nt.ep, { no: Math.max(1, no(st) + Number(v)) });
       else if (k === 'res') nt.out = Object.assign({}, nt.out, { chRes: nt.out && nt.out.chRes === v ? '' : v });
       else if (k === 'mark') {
@@ -101,10 +98,11 @@
     });
     host.querySelectorAll('[data-ni]').forEach(e => e.oninput = () => {
       const k = e.dataset.ni, nt = st.nt;
+      if (k === 'hw') { st.hwDraft = e.value; return }
       if (k === 'reply') nt.condMemo = e.value;
       else if (k === 'ep') nt.ep = Object.assign({ no: no(st) }, nt.ep, { name: e.value });
       else if (k === 'no') { const n = parseInt(e.value, 10); if (!(n >= 1)) return; nt.ep = Object.assign({}, nt.ep, { no: n }); const t = host.querySelector('.nt-no'); if (t) t.textContent = n + '번째 ✎' }
-      else if (k === 'next') { nt.next = Object.assign({ goal: '' }, nt.next, { name: e.value }); const t = host.querySelector('#nt-close'); if (t) t.textContent = '“' + closing(nt, todayHw(st)) + '”' }
+      else if (k === 'next') { nt.next = Object.assign({ goal: '' }, nt.next, { name: e.value }) }
       ctx.save(true);
     });
   }
