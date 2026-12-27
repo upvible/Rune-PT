@@ -31,7 +31,11 @@
       const m = mv.memo[k] || {}, n = m.n ? m.n + ' · ' : '';
       if (m.hw) hw.push(cut(n + m.hw, 60)); if (m.res) res.push(cut(n + m.res, 200)); if (m.sp) spe.push(cut(n + m.sp, 200)); if (m.next) nx.push(cut(m.next, 60));
     });
-    return { hw: hw.slice(0, 3), extra: { p_result: cut(res.join(' · '), 200) || null, p_special: cut(spe.join(' · '), 200) || null, p_next: cut(nx.join(' / '), 120) || null } };
+    if (typeof WLP_MV !== 'undefined') WLP_MV.coachRows(mv).forEach(q => {   // 루틴 창의 과제·도전 결과 박스
+      const n = q.name ? q.name + ' · ' : '';
+      if (q.t === 'hw') hw.push(cut(n + q.text, 60)); else if (q.t === 'res') res.push(cut(n + q.text, 200));
+    });
+    return { hw: [...new Set(hw)].slice(0, 3), extra: { p_result: cut(res.join(' · '), 200) || null, p_special: cut(spe.join(' · '), 200) || null, p_next: cut(nx.join(' / '), 120) || null } };
   }
 
   async function sign(it, p) {   // 지난 수업(밀린 서명)도 같은 서명창을 써요
