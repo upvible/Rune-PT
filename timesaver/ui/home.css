@@ -256,3 +256,4 @@ body:has(>.cp)>:not(.cp){visibility:hidden}body:has(>.cp) .hm-toast{visibility:v
 .rt-alt{display:flex;flex-direction:column;padding:6px 10px;border:1.5px solid #ee6aa7;border-radius:10px;background:rgba(238,106,167,.13);font-size:13px;overflow-wrap:anywhere}
 .rt-pp{max-height:85vh;overflow-y:auto}
 .rt-task .rt-adds button{grid-column:span 3}
+.rt-ex .rt-dts .rt-quick{margin-left:auto;display:flex;gap:6px}.rt-quick button{min-height:44px;padding:0 10px;border-radius:99px;color:var(--ink);font:inherit;font-size:13px;font-weight:700;display:flex;align-items:center;gap:2px;cursor:pointer;border:1.5px solid #ee6aa7;background:rgba(238,106,167,.13)}.rt-quick button.res{border-color:#34c759;background:rgba(52,199,89,.12)}

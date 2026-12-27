@@ -15,3 +15,8 @@ test('룬PT 칸은 같은 이름만 새 이름으로, 회원 연결은 끊어요
   assert.equal(renameIn(v, '13:00', '지영', '박지영'), null);
   assert.equal(v[0].name, '김지영');
 });
+test('옮길 회원 후보: 지금 회원은 빼고, 정식 회원 먼저', () => {
+  const people = [{ id: 'a', name: '장지영' }, { id: 'c', name: '박수진', temp: true }, { id: 'b', name: '황지영' }];
+  assert.deepEqual(W.pick(people, 'a', '').map(x => x.id), ['b', 'c']);
+  assert.deepEqual(W.pick(people, 'a', '황').map(x => x.id), ['b']);
+});

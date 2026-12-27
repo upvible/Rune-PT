@@ -166,7 +166,7 @@
       ${g ? `<div class="tsc-dup"><u>오늘 일정이 중복됩니다</u><button type="button" class="tsc-s" data-a="tdKeep" data-v="${tdEsc(g.key)}">둘 다 맞아요</button></div>` : ''}
       <div class="tsc-hd"><span><b>${tdHm(it.start_min)} ${tdEsc(it.member_name || '')}</b> ${chip}</span><span class="tsc-sd">${sends}</span></div>
       ${isPT && p ? TS_GAUGE.html(gauge, { month: o.gx && o.gx.month[p.id], wait: waits, today: o.gx && o.gx.today }) : ''}
-      <div class="tsc-ln"><span class="sub">${isPT ? 'PT' : isOT ? 'OT' : '서비스'}${p && p.temp ? ' · 임시 이름' : ''}${left != null ? ' · 잔여 ' + shownLeft + (gauge ? '/' + gauge.total : '') + '회' : ''}${waits ? ` <button type="button" class="tsc-s wait" data-a="tsWait" data-v="${p.id}" aria-haspopup="dialog">서명 대기 ${waits}</button>` : ''}</span>${canSign ? `<button class="tdb gr" data-a="tdDone" data-v="${id}">${TD_IC.pen}서명받기</button>` : ''}</div>
+      <div class="tsc-ln"><span class="sub">${isPT ? 'PT' : isOT ? 'OT' : '서비스'}${p && p.temp ? ' · 임시 이름' : ''}${left != null ? ' · 잔여 ' + shownLeft + (gauge && !gauge.guess ? '/' + gauge.total : '') + '회' : ''}${waits ? ` <button type="button" class="tsc-s wait" data-a="tsWait" data-v="${p.id}" aria-haspopup="dialog">서명 대기 ${waits}</button>` : ''}</span>${canSign ? `<button class="tdb gr" data-a="tdDone" data-v="${id}">${TD_IC.pen}서명받기</button>` : ''}</div>
       ${memo ? `<div class="sub" style="color:var(--ink,inherit)">${tdEsc(memo)}</div>` : ''}
       ${link ? `<div class="row" style="gap:8px;flex-wrap:wrap">${link}</div>` : ''}${ot}
       <div class="tsc-ft"><span class="tsc-ac">${acts}</span>${stars}</div>

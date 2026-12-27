@@ -9,7 +9,8 @@ const tk = (id, date, n, left) => ({ ticket_id: id, paid_on: date, paid_sessions
 
 test('칸 수는 남아 있는 수업권의 등록 횟수, 채운 칸은 잔여', () => {
   assert.deepEqual(G.calc(3, [tk(1, '2026-10-01', 10, 0), tk(2, '2026-12-01', 10, 3)], [{ ticket_id: 2 }]), { left: 3, total: 10 });
-  assert.equal(G.calc(5, [], []), null);
+  assert.deepEqual(G.calc(3, [], []), { left: 3, total: 3, guess: true });   // 수업권이 없으면 잔여 수만큼
+  assert.equal(G.calc(0, [], []), null);
   assert.equal(G.calc(null, [tk(1, '2026-12-01', 10, 5)], []), null);
 });
 test('색: 51%↑ 연두, 31~50 노랑, 11~30 주황, 10↓ 빨강', () => {
