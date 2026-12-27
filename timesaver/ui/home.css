@@ -234,3 +234,16 @@ textarea.cp-hw{resize:vertical}
 .hm .mv-row.purple,.mv-row.purple{border:2px solid #a879f0;background:rgba(168,121,240,.1)}.mv-row.purple .mv-n{background:#a879f0;color:#000}
 .mv-state{display:flex;flex-direction:column;gap:8px;padding:10px;border:2px solid #a879f0;border-radius:14px;background:rgba(168,121,240,.08)}
 .hm .mv-state .mv-chip.on,.mv-state .mv-chip.on{border-color:#a879f0;background:#a879f0;color:#000;font-weight:700}
+.rt-line{display:flex;gap:2px;align-items:stretch}.rt-line>:first-child{flex:1;min-width:0}
+.rt-ud{display:flex;flex-direction:column;justify-content:center;flex:none;width:26px}.rt-ud button{flex:1;max-height:40px;min-height:22px;width:26px;padding:0;border:0;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer}.rt-ud button:disabled{opacity:.2;cursor:default}
+.rt-say.hw,.rt-form.hw,.rt-adds .hw{border:1.5px solid #ee6aa7;background:rgba(238,106,167,.13)}
+.rt-say.res,.rt-form.res,.rt-adds .res{border:1.5px solid #34c759;background:rgba(52,199,89,.12)}
+.rt-adds{grid-template-columns:repeat(6,1fr)}.rt-adds button{grid-column:span 2}.rt-adds button:nth-child(n+4){grid-column:span 3}
+.rt-say .rt-who{flex:none;width:24px;height:24px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#d9a916;color:#000;font-weight:800;opacity:1}.rt-say .rt-who.C{background:var(--ink);color:var(--bg)}
+.rt-tc{display:grid;grid-template-columns:1fr 1fr;gap:6px}.rt-tc button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-weight:800;cursor:pointer}.rt-tc button.on{background:#d9a916;border-color:#d9a916;color:#000}
+.rt-top{display:flex;justify-content:flex-end}.rt-top .cp-b{min-height:40px}
+.mv-q.hw{border-color:#ee6aa7;background:rgba(238,106,167,.1)}.mv-q.res{border-color:#34c759;background:rgba(52,199,89,.1)}
+.pend-line{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;margin-bottom:10px;padding:0 14px;border:1.5px solid var(--ot);border-radius:12px;background:var(--ot-soft);color:var(--ink);font:inherit;cursor:pointer}.pend-line b{display:inline-flex;align-items:center;gap:6px;flex:1;text-align:left}
+.sheet.pend-sheet{background:var(--bg);margin:0;border-color:var(--ot)}.pend-sheet .pend-foot{bottom:-14px;padding-bottom:10px;background:var(--bg)}
+/* 루틴 창·노트가 떠 있으면 뒤 화면은 감춰요 (아이폰 키보드 뒤로 캘린더가 비치던 문제) */
+body:has(>.cp)>:not(.cp){visibility:hidden}body:has(>.cp) .hm-toast{visibility:visible}
