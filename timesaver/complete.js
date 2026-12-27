@@ -31,6 +31,7 @@
       const m = mv.memo[k] || {}, n = m.n ? m.n + ' · ' : '';
       if (m.hw) hw.push(cut(n + m.hw, 60)); if (m.res) res.push(cut(n + m.res, 200)); if (m.sp) spe.push(cut(n + m.sp, 200)); if (m.next) nx.push(cut(m.next, 60));
     });
+    const nxt = cut(mv && mv.next && mv.next.name, 60); if (nxt && !nx.some(v => v.startsWith(nxt))) nx.push(nxt);   // 한 장 노트의 다음 도전
     if (typeof WLP_MV !== 'undefined') WLP_MV.coachRows(mv).forEach(q => {   // 루틴 창의 과제·도전 결과 박스
       const n = q.name ? q.name + ' · ' : '';
       if (q.t === 'hw') hw.push(cut(n + q.text, 60)); else if (q.t === 'res') res.push(cut(n + q.text + (q.r ? ' · ' + q.r : ''), 200));
