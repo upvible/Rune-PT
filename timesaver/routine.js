@@ -212,7 +212,7 @@
   const exExtra = (x, i) => {
     const h = (st.hist[x.id] || []).slice(0, 4), m = st.memo[x.id] || {};
     return (h.length ? `<div class="rt-dts">${h.map((q, k) => `<button type="button" class="rt-dt" data-hd="${i}|${k}">${svg('hist')}${md(q.day)}</button>`).join('')}</div>` : '')
-      + `<div class="rt-dts">${Object.keys(MM).map(k => `<button type="button" class="rt-dt${m[k] ? ' has' : ''}" data-mm="${i}|${k}">${m[k] ? svg('check') : ''}${MM[k]}</button>`).join('')}</div>`;
+      + `<div class="rt-dts">${Object.keys(MM).map(k => `<button type="button" class="rt-dt${m[k] ? ' has' : ''}" data-mm="${i}|${k}">${m[k] ? svg('check') : ''}${MM[k]}</button>`).join('')}<span class="rt-quick"><button type="button" class="hw" data-new="${i}|hw">${svg('plus')}과제</button><button type="button" class="res" data-new="${i}|res">${svg('plus')}도전</button></span></div>`;
   };
   const hintHTML = (x, i, j) => { const h = (st.hist[x.id] || [])[0]; if (!h) return ''; const s = h.sets[j] || h.sets[h.sets.length - 1]; return s && (s.w != null || s.r != null) ? `<button type="button" class="rt-hint" data-hf="${i}.${j}">직전 ${esc(cellOf(x, s))}</button>` : '' };
   /* 대화 · 큐잉 · 과제 · 도전 결과: 수업 기록의 mv.coach[종목] = { n: 이름, log: [{ at: 앞선 세트 수, t: 'talk'|'cue'|'hw'|'res', text, who: 'T'|'C'(대화만), after, show, ts }] }.
@@ -313,7 +313,7 @@
     const marks = (e, k) => e.t !== 'res' ? say(e, k) : `<div>${say(e, k)}<div class="rt-res">${RES.map(v => `<button type="button" class="${e.r === v ? 'on' : ''}" data-rr="${i}|${k}|${v}" aria-pressed="${e.r === v}">${v}</button>`).join('')}</div></div>`;
     const out = list.map((a, p) => a.j != null ? `<div class="rt-line">${setHTML(x.sets[a.j], a.j)}${arrows(p)}</div>` : f && f.k === a.k ? formHTML(x) : `<div class="rt-line">${marks(logOf(x.id)[a.k], a.k)}${arrows(p)}</div>`).join('');
     const add = (t, label) => `<button type="button" class="${t}" data-new="${i}|${t}">${svg('plus')}${label}</button>`;
-    const adds = i < 0 ? add('hw', '과제생성') + add('res', '도전과제') : `${add('talk', '대화')}${add('cue', '큐잉')}<button type="button" class="set" data-as="${i}">${svg('plus')}세트</button>`;
+    const adds = i < 0 ? '' : `${add('talk', '대화')}${add('cue', '큐잉')}<button type="button" class="set" data-as="${i}">${svg('plus')}세트</button>`;
     return out + (f && f.k == null ? formHTML(x) : '') + `<div class="rt-adds">${adds}</div>`;
   }
   function commitForm() {   // 열려 있는 입력칸을 기록에 넣어요 (빈칸이면 아무 일도 안 해요)
@@ -400,7 +400,7 @@
       const [i, j] = e.dataset.hf.split('.').map(Number), x = st.list[i], h = (st.hist[x.id] || [])[0], p = h && (h.sets[j] || h.sets[h.sets.length - 1]), s = x.sets[j]; if (!p || !s) return;
       if (p.w != null) s.w = p.w; if (p.r != null) s.r = p.r; if (p.v) s.v = p.v; touch(); mount();
     });
-    all('[data-new]').forEach(e => e.onclick = () => { commitForm(); const [i, t] = e.dataset.new.split('|'); const y = xAt(i); st.form = { id: y.id, t, k: null, text: '', who: 'T', after: '', show: true, cat: catOf(y.id, y.name) }; mount() });
+    all('[data-new]').forEach(e => e.onclick = () => { commitForm(); const [i, t] = e.dataset.new.split('|'); const y = xAt(i); st.form = { id: y.id, t, k: null, text: '', who: 'T', after: '', show: true, cat: catOf(y.id, y.name) }; st.open[y.id] = true; mount(); const el = host.querySelector('.rt-form'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }) });
     all('[data-ed]').forEach(e => e.onclick = () => { commitForm(); const [i, k] = e.dataset.ed.split('|').map(Number), id = xAt(i).id, q = logOf(id)[k]; if (q) st.form = { id, t: q.t, k, text: q.text, who: q.who || '', after: q.after || '', show: q.show !== false, cat: catOf(id, xAt(i).name) }; mount() });
     all('[data-co]').forEach(e => e.onclick = () => {
       const f = st.form, a = e.dataset.co; if (!f) return;
@@ -439,7 +439,7 @@
   }
   function listHTML() {
     const L = st.list, any = L.some(x => st.open[x.id]);
-    const whoB = window.TS_WHO && st.it.status === '예정' ? '<button type="button" class="cp-b" data-k="who">이름 바꾸기</button>' : '';
+    const whoB = window.TS_WHO ? '<button type="button" class="cp-b" data-k="who">회원 바꾸기</button>' : '';
     return `<div class="cp-in">${st.info || whoB ? '<div class="rt-top">' + (st.info ? '<button type="button" class="cp-b" data-k="info">일정 정보</button>' : '') + whoB + '</div>' : ''}<h2>${esc(st.p.name)} · ${hm(st.it.start_min)}</h2>
       ${L.length ? `<div class="rt-tb"><span class="rt-stat">${esc(statOf())}</span><button type="button" class="rt-fold" data-k="fold">${svg(any ? 'fold' : 'unfold')}${any ? '모두 접기' : '모두 펼치기'}</button></div>` : ''}
       <div class="rt-list" id="rt-list">${L.map((x, i) => { const op = !!st.open[x.id]; return `<div class="rt-ex" data-i="${i}" style="--pc:${st.memo[x.id] && st.memo[x.id].alt != null ? '#ee6aa7' : colorOf(x.id)}"><div class="rt-hd" data-tg="${i}"><span class="rt-cv">${svg(op ? 'down' : 'right')}</span><i class="rt-no">${nDone(x) === x.sets.length && x.sets.length ? svg('check') : i + 1}</i><span class="rt-nm"><b>${esc(exName(x))}</b><small>${esc(subSum(x))}</small></span><span class="rt-ar"><button type="button" class="rt-ab" data-mv="${i}|-1" aria-label="위로"${i === 0 ? ' disabled' : ''}>${svg('up')}</button><button type="button" class="rt-ab" data-mv="${i}|1" aria-label="아래로"${i === L.length - 1 ? ' disabled' : ''}>${svg('down')}</button></span><button type="button" class="rt-x" data-del="${i}" aria-label="운동 빼기">${svg('x')}</button></div>
@@ -447,7 +447,7 @@
         ${op ? `${timelineHTML(x, i, (s, j) => `<div class="rt-sw"><div class="rt-set${dn(s) ? ' dn' : ''}"><button type="button" class="rt-ck${dn(s) ? ' on' : ''}" data-ck="${i}.${j}" aria-label="${j + 1}세트 실천 체크" aria-pressed="${dn(s)}">${svg('check')}</button><button type="button" class="rt-t ${s.t === 'W' ? 'w' : s.t === 'F' ? 'f' : ''}" data-st="${i}.${j}" aria-label="${j + 1}세트 종류 바꾸기">${TL[s.t] || '본'}</button>${wCell(x, i, j, s)}<input type="text" inputmode="numeric" data-r="${i}.${j}" value="${s.r == null ? '' : s.r}" aria-label="${kindOf(x) === 'car' ? '시간' : '횟수'}"><em>${kindOf(x) === 'car' ? unitOf(x)[1] : '회'}</em><button type="button" class="rt-x" data-ds="${i}.${j}" aria-label="세트 빼기">${svg('x')}</button></div>
           ${hintHTML(x, i, j)}<div class="rt-mk">${mkBtn(i + '|' + j + '|vas', 'vas', s.vas)}${mkBtn(i + '|' + j + '|rpe', 'rpe', s.rpe)}</div>${st.op === i + '|' + j + '|vas' ? strip(i + '|' + j + '|vas', 'vas', s.vas) : st.op === i + '|' + j + '|rpe' ? strip(i + '|' + j + '|rpe', 'rpe', s.rpe) : ''}</div>`)}
         <div class="rt-mk rt-end">${mkBtn(i + '||pd', 'pd', x.pd)}${mkBtn(i + '||se', 'se', x.se)}</div>${st.op === i + '||pd' ? strip(i + '||pd', 'pd', x.pd) : st.op === i + '||se' ? strip(i + '||se', 'se', x.se) : ''}` : ''}</div>`; }).join('')}</div>
-      <div class="rt-ex rt-task" style="--pc:#ee6aa7"><div class="rt-hd"><b>과제 · 도전</b></div>${timelineHTML(st.task, -1)}</div>
+      ${logOf(TASK).length ? `<div class="rt-ex rt-task" style="--pc:#ee6aa7"><div class="rt-hd"><b>과제 · 도전</b></div>${timelineHTML(st.task, -1)}</div>` : ''}
       ${L.length < MAX ? `<button type="button" class="cp-b" data-k="add">${svg('plus')}운동 담기</button>` : ''}
       ${!L.length ? `<button type="button" class="cp-b" data-k="prev">${svg('hist')}지난 수업 루틴 가져오기</button>` : ''}
       <div class="cp-acts"><button type="button" class="cp-b" data-k="no">닫기</button><button type="button" class="cp-b pri" data-k="save"${st.busy ? ' disabled' : ''}>${svg('check')}저장</button></div></div>${popHTML()}`;

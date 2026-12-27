@@ -1,12 +1,13 @@
 /* 잔여 칸 게이지: 오늘 수업 카드와 회원 카드가 함께 써요.
-   칸 수 = 아직 다 안 쓴 수업권들의 등록 횟수 합(다 썼으면 가장 최근 것), 채운 칸 = 현재 잔여. 수업권 정보가 없으면 회색이에요. */
+   칸 수 = 아직 다 안 쓴 수업권들의 등록 횟수 합(다 썼으면 가장 최근 것), 채운 칸 = 현재 잔여.
+   수업권 정보가 없으면 잔여 수만큼만 그려요(guess). 잔여도 모르면 회색 10칸. */
 (function (root) {
   'use strict';
   function calc(left, tickets, uses) {
     const V = typeof WLP_TKVIEW !== 'undefined' ? WLP_TKVIEW : root.WLP_TKVIEW;   // const 라 window 에는 없어요
-    if (left == null || !V || !tickets || !tickets.length) return null;
-    const list = V.rows(tickets, uses, left).list;
-    if (!list.length) return null;
+    if (left == null) return null;
+    const list = V && tickets && tickets.length ? V.rows(tickets, uses, left).list : [];
+    if (!list.length) return left > 0 ? { left, total: left, guess: true } : null;
     const live = list.filter(r => r.cur > 0), sum = (live.length ? live : list.slice(-1)).reduce((a, r) => a + (Number(r.total) || 0), 0);
     const total = Math.max(sum, left);
     return total > 0 ? { left: Math.max(left, 0), total } : null;
@@ -31,7 +32,7 @@
     const line = c.prev && x && x.today
       ? `<i aria-hidden="true" style="position:absolute;top:-4px;bottom:-4px;left:${at}%;width:3px;margin-left:-1.5px;border-radius:2px;background:#60a5fa"></i>` : '';
     const label = line ? `<div style="position:relative;height:14px;font-size:11px;font-weight:700;color:#3b82f6"><span style="position:absolute;left:${at}%;white-space:nowrap;transform:translateX(-${at < 15 ? 0 : at > 85 ? 100 : 50}%)">지난달 ${last}월</span></div>` : '';
-    const aria = g ? `${total}회 중 ${c.rest}회 남음${c.wait ? `, 서명 대기 ${c.wait}회` : ''}` : '수업권 정보 없음';
+    const aria = g ? `${g.guess ? '' : total + '회 중 '}${c.rest}회 남음${c.wait ? `, 서명 대기 ${c.wait}회` : ''}` : '수업권 정보 없음';
     return `${CSS}<div style="position:relative"><div role="img" aria-label="${aria}" style="display:flex;gap:${total > 30 ? 1 : total > 15 ? 2 : 3}px;height:12px;border-radius:99px;overflow:hidden">${cells}</div>${line}</div>${label}`;
   }
   const CSS = '<style>@keyframes tsg-w{0%,49%{background-color:#fafafa}50%,100%{background-color:#a855f7}}.tsg-w{animation:tsg-w 1.2s linear infinite;box-shadow:inset 0 0 0 1px #a855f7}@media (prefers-reduced-motion:reduce){.tsg-w{animation:none}}</style>';
