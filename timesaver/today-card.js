@@ -108,8 +108,9 @@
   function openNote(id, side) {
     const o = TD(), it = find(id); if (!it) return;
     if (!tdPerson(it, o.people, o.les)) return toast('회원 카드를 먼저 연결해 주세요');
-    if (side === 'mv') return TD_A.tdMv(null, String(it.id));
-    note = String(it.id); render();
+    const go = () => { const cur = find(id); if (!cur) return; if (side === 'mv') return TD_A.tdMv(null, String(cur.id)); note = String(cur.id); render() };
+    if (root.TS_WHO) return TS_WHO.ask(it, tdPerson(it, o.people, o.les), go);
+    go();
   }
   const waitList = (o, pid) => (o.gx && o.gx.wait[pid]) || [];
   function waitSheet() {
