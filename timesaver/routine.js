@@ -87,7 +87,12 @@
         sb.from('wlp_lessons').select('person_id').eq('schedule_id', it.id).maybeSingle()]);
       if (a.error || b.error) return false;
       const p = tdPerson(it, a.data || [], b.data ? { [it.id]: b.data } : {}); if (!p) return false;
-      await openWith(it, p, null, info); return !!st;
+      const go = () => openWith(it, p, null, info);
+      if (!window.TS_WHO) { await go(); return !!st }
+      let run = null;
+      await window.TS_WHO.ask(it, p, () => (run = go()), () => openAt(scheduleId, info));
+      if (!run) return true;   // 확인 팝업이 떠 있어요
+      await run; return !!st;
     } catch (e) { return false }
   }
   async function openWith(it, p, seed, info) {
@@ -343,7 +348,8 @@
   }
   function listHTML() {
     const L = st.list, any = L.some(x => st.open[x.id]);
-    return `<div class="cp-in">${st.info ? '<div class="rt-top"><button type="button" class="cp-b" data-k="info">일정 정보</button></div>' : ''}<h2>${esc(st.p.name)} · ${hm(st.it.start_min)}</h2>
+    const whoB = window.TS_WHO && st.it.status === '예정' ? '<button type="button" class="cp-b" data-k="who">이름 바꾸기</button>' : '';
+    return `<div class="cp-in">${st.info || whoB ? '<div class="rt-top">' + (st.info ? '<button type="button" class="cp-b" data-k="info">일정 정보</button>' : '') + whoB + '</div>' : ''}<h2>${esc(st.p.name)} · ${hm(st.it.start_min)}</h2>
       ${L.length ? `<div class="rt-tb"><span class="rt-stat">${esc(statOf())}</span><button type="button" class="rt-fold" data-k="fold">${svg(any ? 'fold' : 'unfold')}${any ? '모두 접기' : '모두 펼치기'}</button></div>` : ''}
       <div class="rt-list" id="rt-list">${L.map((x, i) => { const op = !!st.open[x.id]; return `<div class="rt-ex" data-i="${i}" style="--pc:${colorOf(x.id)}"><div class="rt-hd" data-tg="${i}"><span class="rt-cv">${svg(op ? 'down' : 'right')}</span><i class="rt-no">${nDone(x) === x.sets.length && x.sets.length ? svg('check') : i + 1}</i><span class="rt-nm"><b>${esc(exName(x))}</b><small>${esc(subSum(x))}</small></span><span class="rt-ar"><button type="button" class="rt-ab" data-mv="${i}|-1" aria-label="위로"${i === 0 ? ' disabled' : ''}>${svg('up')}</button><button type="button" class="rt-ab" data-mv="${i}|1" aria-label="아래로"${i === L.length - 1 ? ' disabled' : ''}>${svg('down')}</button></span><button type="button" class="rt-x" data-del="${i}" aria-label="운동 빼기">${svg('x')}</button></div>
         ${exExtra(x, i)}<div class="rt-bar"><i style="width:${pct(x)}%"></i></div>
@@ -392,6 +398,7 @@
     q('[data-k=no]').onclick = () => leave();
     const info = q('[data-k=info]'); if (info) info.onclick = () => leave(st.info);
     q('[data-k=save]').onclick = save;
+    const wb = q('[data-k=who]'); if (wb) wb.onclick = who;
     all('[data-ck]').forEach(e => e.onclick = () => { const [i, j] = ij(e.dataset.ck), x = st.list[i].sets[j]; x.done = !dn(x); touch(); patchMeta() });
     all('[data-tg]').forEach(h => h.onclick = ev => { if (ev.target.closest('button')) return; const x = st.list[+h.dataset.tg]; st.open[x.id] = !st.open[x.id]; mount() });
     all('[data-mv]').forEach(e => e.onclick = () => {   // 위·아래 버튼으로 순서 바꾸기
@@ -482,6 +489,14 @@
     } catch (e) { toast('불러오지 못했어요') }
   }
 
+  async function who() {   // 적던 내용을 먼저 저장한 뒤 이 수업을 임시 회원으로 옮겨요
+    if (!st || st.busy) return; commitForm(); clearTimeout(st.tm);
+    const s = st, ok = await persist(); await s.mq;
+    if (!ok || st !== s) return toast('먼저 저장해야 옮길 수 있어요. 잠시 뒤 다시 눌러 주세요');
+    window.TS_WHO.rename(s.it, s.p, () => openAt(s.it.id, s.info));
+    const done = () => { window.removeEventListener('ts-moved', done); if (st === s) close() };
+    window.addEventListener('ts-moved', done);
+  }
   async function save() {
     if (!st || st.busy) return; commitForm(); st.busy = true; mount();
     clearTimeout(st.tm); const s = st, ok = await persist(); await s.mq;
