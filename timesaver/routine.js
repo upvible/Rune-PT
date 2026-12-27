@@ -98,7 +98,7 @@
   async function openWith(it, p, seed, info) {
     if (st) return;
     const day = String(it.day).slice(0, 10), time = hm(it.start_min);
-    let list = [], tpItem = null, tpTs = 0, uid = null, T = null, draft = null, memo0 = {}, coach0 = {};
+    let list = [], tpItem = null, tpTs = 0, uid = null, T = null, draft = null, memo0 = {}, coach0 = {}, r0mv = {};
     try { draft = JSON.parse(localStorage.getItem('wlp-rt-draft:' + it.id) || 'null') } catch (e) { draft = null }
     try {
       [T, uid] = await Promise.all([tp(), uidP(), typeof wlpCatLoad === 'function' ? wlpCatLoad(sb) : null]);   // 만든 종목 이름·검색
@@ -107,6 +107,7 @@
         uid ? T.readItem(sb, uid, day, time, p.name).catch(() => null) : null]);
       if (r.error) throw r.error;
       if (rune) { tpItem = rune.item; tpTs = rune.ts }
+      r0mv = (r.data && r.data.mv) || {};
       const mine = ((r.data && r.data.slots) || []).filter(x => x && x.id);
       memo0 = (r.data && r.data.mv && r.data.mv.memo) || {};
       coach0 = toLog((r.data && r.data.mv && r.data.mv.coach) || {});
@@ -119,7 +120,8 @@
     st.hist = {}; st.used = {}; st.recent = []; st.phr = []; st.memo = memo0; st.coach = coach0; st.pop = null; st.form = null; st.task = { id: '_task', name: '', sets: [] }; st.mq = Promise.resolve(); st.lq = Promise.resolve(); st.lib = null;
     if (draft && draft.dirty && Array.isArray(draft.list)) { st.list = draft.list.slice(0, MAX).map(x => keep(x, x.sets || [])); touch() }   // 저장 못 하고 닫힌 입력이 있으면 이어서 저장해요
     if (Array.isArray(seed)) { let add = 0; seed.forEach(x => { if (x && x.id && st.list.length < MAX && !st.list.some(y => y.id === x.id)) { st.list.push({ id: x.id, name: x.name, sets: [] }); add++ } }); if (add) touch() }
-    const moved = adoptMemo(); initOpen(); mount(); loadHist(st); if (moved) memoSave(); loadLib(st);
+    st.nt = window.TS_NOTE ? window.TS_NOTE.pick(r0mv) : {}; st.prevL = []; st.noteOpen = !st.list.length; st.pastOpen = false; st.noOpen = false; st.ntm = 0;
+    const moved = adoptMemo(); initOpen(); mount(); loadHist(st); loadPast(st); if (moved) memoSave(); loadLib(st);
     st.vis = () => { if (document.visibilityState === 'visible') pullIn() };
     document.addEventListener('visibilitychange', st.vis);
     st.poll = setInterval(pullIn, 12000);
@@ -212,7 +214,7 @@
   const exExtra = (x, i) => {
     const h = (st.hist[x.id] || []).slice(0, 4), m = st.memo[x.id] || {};
     return (h.length ? `<div class="rt-dts">${h.map((q, k) => `<button type="button" class="rt-dt" data-hd="${i}|${k}">${svg('hist')}${md(q.day)}</button>`).join('')}</div>` : '')
-      + `<div class="rt-dts">${Object.keys(MM).map(k => `<button type="button" class="rt-dt${m[k] ? ' has' : ''}" data-mm="${i}|${k}">${m[k] ? svg('check') : ''}${MM[k]}</button>`).join('')}<span class="rt-quick"><button type="button" class="hw" data-new="${i}|hw">${svg('plus')}과제</button><button type="button" class="res" data-new="${i}|res">${svg('plus')}도전</button></span></div>`;
+      + `<div class="rt-dts">${Object.keys(MM).map(k => `<button type="button" class="rt-dt${m[k] ? ' has' : ''}" data-mm="${i}|${k}">${m[k] ? svg('check') : ''}${MM[k]}</button>`).join('')}<span class="rt-ctl"><span class="rt-ar row"><button type="button" class="rt-ab" data-mv="${i}|-1" aria-label="위로"${i === 0 ? ' disabled' : ''}>${svg('up')}</button><button type="button" class="rt-ab" data-mv="${i}|1" aria-label="아래로"${i === st.list.length - 1 ? ' disabled' : ''}>${svg('down')}</button></span><button type="button" class="rt-x" data-del="${i}" aria-label="운동 빼기">${svg('x')}</button></span></div>`;
   };
   const hintHTML = (x, i, j) => { const h = (st.hist[x.id] || [])[0]; if (!h) return ''; const s = h.sets[j] || h.sets[h.sets.length - 1]; return s && (s.w != null || s.r != null) ? `<button type="button" class="rt-hint" data-hf="${i}.${j}">직전 ${esc(cellOf(x, s))}</button>` : '' };
   /* 대화 · 큐잉 · 과제 · 도전 결과: 수업 기록의 mv.coach[종목] = { n: 이름, log: [{ at: 앞선 세트 수, t: 'talk'|'cue'|'hw'|'res', text, who: 'T'|'C'(대화만), after, show, ts }] }.
@@ -383,6 +385,29 @@
     return head(exName(x) + ' · ' + MM[q.k]) + inp('rt-m1', m[q.k], '예: 오른쪽 어깨 살짝 뻐근')
       + `<div class="cp-acts"><button type="button" class="cp-b" data-pc="x">닫기</button><button type="button" class="cp-b pri" data-pc="save">${svg('check')}저장</button></div></div>`;
   }
+  async function loadPast(s) {   // 지난 수업 노트 (서명 전 수업도 포함)
+    try {
+      const r = await sb.from('wlp_lessons').select('day,mv').eq('person_id', s.p.id).neq('schedule_id', s.it.id).lt('day', s.day).order('day', { ascending: false }).limit(60);
+      if (r.error) throw r.error;
+      s.prevL = r.data || []; if (st === s && !typing()) mount()
+    } catch (e) { /* 지난 기록 없이 써요 */ }
+  }
+  function noteSave(later) {   // 노트 값(컨디션·에피소드·도전)을 수업 기록의 mv 에 저장. 글자 입력은 잠시 모아서
+    const s = st; if (!s) return Promise.resolve();
+    clearTimeout(s.ntm); s.ntm = 0;
+    if (later) { s.ntm = setTimeout(() => { s.ntm = 0; noteWrite(s) }, 700); return Promise.resolve() }
+    return noteWrite(s);
+  }
+  function noteWrite(s) {
+    return (s.mq = s.mq.then(async () => {
+      try {
+        const r = await sb.from('wlp_lessons').select('mv,episode_id').eq('schedule_id', s.it.id).maybeSingle(); if (r.error) throw r.error;
+        const mv = Object.assign({}, (r.data && r.data.mv) || {}, s.nt, { memo: s.memo, coach: s.coach });
+        const w = await sb.rpc('wlp_lesson_mv_put', { p_schedule: s.it.id, p_person: s.p.id, p_episode: (r.data && r.data.episode_id) || null, p_mv: mv }); if (w.error) throw w.error;
+      } catch (e) { toast('노트를 저장하지 못했어요: ' + String((e && e.message) || e).slice(0, 50)) }
+    }));
+  }
+  const noteFlush = () => (st && st.ntm ? noteSave() : Promise.resolve());
   function memoSave() {   // 운동별 메모·대화는 수업 기록의 mv 에 저장해요 (무브먼트 노트 내용은 건드리지 않아요). 저장은 한 번에 하나씩
     const s = st; if (!s) return Promise.resolve();
     return (s.mq = s.mq.then(async () => {
@@ -442,15 +467,17 @@
     const whoB = window.TS_WHO ? '<button type="button" class="cp-b" data-k="who">회원 바꾸기</button>' : '';
     return `<div class="cp-in">${st.info || whoB ? '<div class="rt-top">' + (st.info ? '<button type="button" class="cp-b" data-k="info">일정 정보</button>' : '') + whoB + '</div>' : ''}<h2>${esc(st.p.name)} · ${hm(st.it.start_min)}</h2>
       ${L.length ? `<div class="rt-tb"><span class="rt-stat">${esc(statOf())}</span><button type="button" class="rt-fold" data-k="fold">${svg(any ? 'fold' : 'unfold')}${any ? '모두 접기' : '모두 펼치기'}</button></div>` : ''}
-      <div class="rt-list" id="rt-list">${L.map((x, i) => { const op = !!st.open[x.id]; return `<div class="rt-ex" data-i="${i}" style="--pc:${st.memo[x.id] && st.memo[x.id].alt != null ? '#ee6aa7' : colorOf(x.id)}"><div class="rt-hd" data-tg="${i}"><span class="rt-cv">${svg(op ? 'down' : 'right')}</span><i class="rt-no">${nDone(x) === x.sets.length && x.sets.length ? svg('check') : i + 1}</i><span class="rt-nm"><b>${esc(exName(x))}</b><small>${esc(subSum(x))}</small></span><span class="rt-ar"><button type="button" class="rt-ab" data-mv="${i}|-1" aria-label="위로"${i === 0 ? ' disabled' : ''}>${svg('up')}</button><button type="button" class="rt-ab" data-mv="${i}|1" aria-label="아래로"${i === L.length - 1 ? ' disabled' : ''}>${svg('down')}</button></span><button type="button" class="rt-x" data-del="${i}" aria-label="운동 빼기">${svg('x')}</button></div>
+      ${window.TS_NOTE ? window.TS_NOTE.top(st) + window.TS_NOTE.prevList(st) : ''}
+      ${logOf(TASK).length || (st.form && st.form.id === TASK) ? `<div class="rt-task">${timelineHTML(st.task, -1)}</div>` : ''}
+      <div class="rt-list" id="rt-list">${L.map((x, i) => { const op = !!st.open[x.id]; return `<div class="rt-ex" data-i="${i}" style="--pc:${st.memo[x.id] && st.memo[x.id].alt != null ? '#ee6aa7' : colorOf(x.id)}"><div class="rt-hd" data-tg="${i}"><span class="rt-cv">${svg(op ? 'down' : 'right')}</span><i class="rt-no">${nDone(x) === x.sets.length && x.sets.length ? svg('check') : i + 1}</i><span class="rt-nm"><b>${esc(exName(x))}</b><small>${esc(subSum(x))}</small></span><span class="rt-quick"><button type="button" class="hw" data-new="${i}|hw">+ 과제생성</button><button type="button" class="res" data-new="${i}|res">+ 도전결과</button></span></div>
         ${altLine(x.id)}${exExtra(x, i)}<div class="rt-bar"><i style="width:${pct(x)}%"></i></div>
         ${op ? `${timelineHTML(x, i, (s, j) => `<div class="rt-sw"><div class="rt-set${dn(s) ? ' dn' : ''}"><button type="button" class="rt-ck${dn(s) ? ' on' : ''}" data-ck="${i}.${j}" aria-label="${j + 1}세트 실천 체크" aria-pressed="${dn(s)}">${svg('check')}</button><button type="button" class="rt-t ${s.t === 'W' ? 'w' : s.t === 'F' ? 'f' : ''}" data-st="${i}.${j}" aria-label="${j + 1}세트 종류 바꾸기">${TL[s.t] || '본'}</button>${wCell(x, i, j, s)}<input type="text" inputmode="numeric" data-r="${i}.${j}" value="${s.r == null ? '' : s.r}" aria-label="${kindOf(x) === 'car' ? '시간' : '횟수'}"><em>${kindOf(x) === 'car' ? unitOf(x)[1] : '회'}</em><button type="button" class="rt-x" data-ds="${i}.${j}" aria-label="세트 빼기">${svg('x')}</button></div>
           ${hintHTML(x, i, j)}<div class="rt-mk">${mkBtn(i + '|' + j + '|vas', 'vas', s.vas)}${mkBtn(i + '|' + j + '|rpe', 'rpe', s.rpe)}</div>${st.op === i + '|' + j + '|vas' ? strip(i + '|' + j + '|vas', 'vas', s.vas) : st.op === i + '|' + j + '|rpe' ? strip(i + '|' + j + '|rpe', 'rpe', s.rpe) : ''}</div>`)}
         <div class="rt-mk rt-end">${mkBtn(i + '||pd', 'pd', x.pd)}${mkBtn(i + '||se', 'se', x.se)}</div>${st.op === i + '||pd' ? strip(i + '||pd', 'pd', x.pd) : st.op === i + '||se' ? strip(i + '||se', 'se', x.se) : ''}` : ''}</div>`; }).join('')}</div>
-      ${logOf(TASK).length ? `<div class="rt-ex rt-task" style="--pc:#ee6aa7"><div class="rt-hd"><b>과제 · 도전</b></div>${timelineHTML(st.task, -1)}</div>` : ''}
       ${L.length < MAX ? `<button type="button" class="cp-b" data-k="add">${svg('plus')}운동 담기</button>` : ''}
       ${!L.length ? `<button type="button" class="cp-b" data-k="prev">${svg('hist')}지난 수업 루틴 가져오기</button>` : ''}
-      <div class="cp-acts"><button type="button" class="cp-b" data-k="no">닫기</button><button type="button" class="cp-b pri" data-k="save"${st.busy ? ' disabled' : ''}>${svg('check')}저장</button></div></div>${popHTML()}`;
+      ${window.TS_NOTE ? window.TS_NOTE.bottom(st) : ''}
+      <div class="cp-acts"><button type="button" class="cp-b" data-k="no">닫기</button><button type="button" class="cp-b pri" data-k="save"${st.busy ? ' disabled' : ''}>${svg('check')}에피소드 저장</button></div></div>${popHTML()}`;
   }
   function patchMeta() {   // 체크·입력할 때 화면 전체를 다시 그리지 않고 요약·진행 막대·번호만 고쳐요
     if (!host || !st) return;
@@ -476,6 +503,7 @@
     });
     all('[data-del]').forEach(e => e.onclick = () => { drop(+e.dataset.del); touch(); mount() });
     bindExtra(all);
+    if (window.TS_NOTE) window.TS_NOTE.bind(host, st, { save: noteSave, draw: mount, addHw: text => { const c = st.coach[TASK] || { n: '', log: [] }; c.log.push({ at: 0, t: 'hw', text, after: '', show: false, ts: Date.now() }); st.coach[TASK] = c; memoSave() } });
     all('[data-ds]').forEach(e => e.onclick = () => { commitForm(); const [i, j] = ij(e.dataset.ds); const x = st.list[i], after = logOf(x.id).filter(q => q.at > j); st.list[i].sets.splice(j, 1); if (after.length) { after.forEach(q => { q.at-- }); memoSave() } touch(); mount() });
     all('[data-as]').forEach(e => e.onclick = () => { const x = st.list[+e.dataset.as], l = x.sets[x.sets.length - 1]; if (x.sets.length >= 20) return; commitForm(); let cut = false; logOf(x.id).forEach(q => { if (q.at > x.sets.length) { q.at = x.sets.length; cut = true } }); if (cut) memoSave(); x.sets.push(withX({ t: 'M', w: l ? l.w : null, r: l ? l.r : null, done: false }, l || blank(x)[0])); touch(); mount() });
     all('[data-op]').forEach(e => e.onclick = () => { st.op = st.op === e.dataset.op ? '' : e.dataset.op; mount() });
@@ -486,7 +514,7 @@
     });
     const add = q('[data-k=add]'); if (add) add.onclick = () => { commitForm(); st.pick = true; st.pv = 'recent'; st.part = ''; st.eq = ''; st.q = ''; mount() };
     const prev = q('[data-k=prev]'); if (prev) prev.onclick = loadPrev;
-    const leave = async then => { commitForm(); clearTimeout(st.tm); const s = st; await Promise.all([persist(), s.mq]); if (st === s) { close(); if (then) then() } };
+    const leave = async then => { commitForm(); clearTimeout(st.tm); noteFlush(); const s = st; await Promise.all([persist(), s.mq]); if (st === s) { close(); if (then) then() } };
     q('[data-k=no]').onclick = () => leave();
     const info = q('[data-k=info]'); if (info) info.onclick = () => leave(st.info);
     q('[data-k=save]').onclick = save;
@@ -582,7 +610,7 @@
   }
 
   async function who() {   // 적던 내용을 먼저 저장한 뒤 이 수업을 임시 회원으로 옮겨요
-    if (!st || st.busy) return; commitForm(); clearTimeout(st.tm);
+    if (!st || st.busy) return; commitForm(); clearTimeout(st.tm); noteFlush();
     const s = st, ok = await persist(); await s.mq;
     if (!ok || st !== s) return toast('먼저 저장해야 옮길 수 있어요. 잠시 뒤 다시 눌러 주세요');
     window.TS_WHO.rename(s.it, s.p, () => openAt(s.it.id, s.info));
@@ -591,7 +619,7 @@
   }
   async function save() {
     if (!st || st.busy) return; commitForm(); st.busy = true; mount();
-    clearTimeout(st.tm); const s = st, ok = await persist(); await s.mq;
+    clearTimeout(st.tm); noteFlush(); const s = st, ok = await persist(); await s.mq;
     if (st !== s) return;
     if (ok) { toast('루틴을 저장했어요'); close() } else { st.busy = false; mount() }
   }
