@@ -33,20 +33,22 @@
     for (const l of past || []) { const t = planText(l.mv); if (t && !out.some(x => x.text === t)) out.push({ day: l.day, text: t }); if (out.length === 3) break }
     return out;
   }
+  /* 오늘 낸 과제: 위의 과제부여 + 종목 카드의 과제생성 */
+  const hwOf = coach => Object.values(coach || {}).flatMap(c => (c.log || []).filter(e => e.t === 'hw').map(e => (c.n ? c.n + ' · ' : '') + e.text));
   function opening(nt) {
     const seen = [nt.face && nt.face !== '보통' && nt.face !== '밝음' ? '표정이 ' + nt.face : '', nt.gait && nt.gait !== '보통' && nt.gait !== '가벼움' ? '걸음걸이가 ' + nt.gait : ''].filter(Boolean).join(', ');
     return '오늘 기분은 어떠세요? ' + (seen ? seen + ' 쪽으로 보이는데, 무슨 일 있으셨나요?' : '표정이랑 걸음걸이 좀 볼게요.');
   }
   /* 다음 과제 = 다음 시간까지 해 와서 검사할 것. 도전 이야기는 넣지 않아요 */
   const closing = hw => (hw.length ? '다음 시간까지 ' + hw.join(', ') + ' 해 오세요. 오시면 확인할게요.' : '다음 시간까지 해 올 과제를 정해 볼까요?');
-  const api = { pick, rows, epNo, lastHw, lastPlan, opening, closing, RESULT, HW };
+  const api = { pick, rows, hwOf, epNo, lastHw, lastPlan, opening, closing, RESULT, HW };
   if (typeof module !== 'undefined') { module.exports = api; return; }
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const md = d => Number(String(d).slice(5, 7)) + '/' + Number(String(d).slice(8, 10));
   const chip = (k, v, label, on) => `<button type="button" class="nt-chip${on ? ' on' : ''}" data-nt="${k}" data-v="${esc(v)}" aria-pressed="${on}">${esc(label)}</button>`;
   const no = st => (st.nt.ep && st.nt.ep.no) || epNo(st.prevL);
-  const todayHw = st => ((st.coach._task && st.coach._task.log) || []).filter(e => e.t === 'hw').map(e => e.text);
+  const todayHw = st => hwOf(st.coach);
 
   function top(st) {
     const nt = st.nt, sum = [nt.mood && '기분 ' + nt.mood, nt.face && '표정 ' + nt.face, nt.gait && '걸음 ' + nt.gait, nt.cond && '컨디션 ' + (COND.find(c => c[0] === nt.cond) || [0, ''])[1]].filter(Boolean).join(' · ');

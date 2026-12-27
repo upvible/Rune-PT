@@ -16,6 +16,9 @@ test('지난 기록과 과제·예고 도전', () => {
   assert.deepEqual(N.lastPlan(many).map(x => x.text), ['도전1', '도전2', '도전3']);
   assert.deepEqual(N.rows(past[0].mv).map(r => r.t), ['hw', 'res']);
 });
+test('오늘 낸 과제: 종목 카드 것도 함께', () => {
+  assert.deepEqual(N.hwOf({ _task: { n: '', log: [{ t: 'hw', text: '걷기' }] }, b: { n: '벤치프레스', log: [{ t: 'cue', text: 'x' }, { t: 'hw', text: '빈 바 10회' }] } }), ['걷기', '벤치프레스 · 빈 바 10회']);
+});
 test('멘트', () => {
   assert.match(N.opening({ face: '피곤', gait: '무거움' }), /표정이 피곤, 걸음걸이가 무거움/);
   assert.equal(N.closing(['걷기']), '다음 시간까지 걷기 해 오세요. 오시면 확인할게요.');
