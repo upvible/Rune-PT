@@ -105,7 +105,7 @@ const WLP_MV = (() => {
       const c = mv.coach[k] || {};
       const log = Array.isArray(c.log) ? c.log : [];
       if (!Array.isArray(c.log)) (c.s || []).forEach((q, j) => ['talk', 'cue'].forEach(t => { if (q && q[t]) log.push({ at: j + 1, t, text: q[t], after: t === 'cue' ? q.after : '', show: q.show }) }));
-      log.forEach(e => { if (e && e.text) out.push({ name: c.n || '', no: e.at || 0, t: e.t, text: e.text, after: e.after || '', who: e.who || '', show: e.show !== false }) });
+      log.forEach(e => { if (e && e.text) out.push({ name: c.n || '', no: e.at || 0, t: e.t, text: e.text, after: e.after || '', who: e.who || '', show: e.show !== false, r: e.r || '' }) });
     });
     return out;
   }

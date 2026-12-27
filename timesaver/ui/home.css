@@ -247,3 +247,12 @@ textarea.cp-hw{resize:vertical}
 .sheet.pend-sheet{background:var(--bg);margin:0;border-color:var(--ot)}.pend-sheet .pend-foot{bottom:-14px;padding-bottom:10px;background:var(--bg)}
 /* 루틴 창·노트가 떠 있으면 뒤 화면은 감춰요 (아이폰 키보드 뒤로 캘린더가 비치던 문제) */
 body:has(>.cp)>:not(.cp){visibility:hidden}body:has(>.cp) .hm-toast{visibility:visible}
+.rt-cats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.rt-cats button{min-height:40px;padding:0 2px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}.rt-cats button.on{background:#a879f0;border-color:#a879f0;color:#000;font-weight:700}
+.rt-cnt{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.rt-slot{display:flex;gap:4px}.rt-slot>button:first-child{flex:1;min-width:0;min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;overflow-wrap:anywhere;cursor:pointer}.rt-slot>button.on{border-color:var(--ink);font-weight:700}
+.rt-empty{height:28px;border:1px dashed var(--line);border-radius:8px}
+.rt-make{min-height:48px;border:1.5px dashed #ee6aa7;border-radius:10px;background:transparent;color:var(--ink);font:inherit;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.rt-res{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:4px}.rt-res button{min-height:34px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}.rt-res button.on{background:#34c759;border-color:#34c759;color:#000;font-weight:700}
+.rt-alt{display:flex;flex-direction:column;padding:6px 10px;border:1.5px solid #ee6aa7;border-radius:10px;background:rgba(238,106,167,.13);font-size:13px;overflow-wrap:anywhere}
+.rt-pp{max-height:85vh;overflow-y:auto}
+.rt-task .rt-adds button{grid-column:span 3}

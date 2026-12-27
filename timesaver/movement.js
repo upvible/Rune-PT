@@ -67,7 +67,7 @@
       const rows = WLP_MV.coachRows(l.mv).concat(((l.mv && l.mv.talk) || []).map(t => ({ name: '핵심 대화', t: 'talk', who: t.who, text: t.text, show: true })));
       const groups = new Map();
       rows.forEach(q => { if (!groups.has(q.name)) groups.set(q.name, []); groups.get(q.name).push(q) });
-      const body = [...groups].map(([name, list]) => `<p class="mv-ex">${esc(name)}</p>` + list.map(q => `<div class="mv-q ${q.t}"><small><span>${esc(q.no == null ? q.who : (q.t === 'talk' && q.who ? q.who + ' · ' : q.t === 'hw' ? '과제 · ' : q.t === 'res' ? '도전 결과 · ' : '') + (q.no ? q.no + '세트 후' : '시작 전'))}</span>${q.show ? '' : '<span role="img" aria-label="나만 보기">' + svg('lock') + '</span>'}</small><span>${esc(q.text)}</span>${q.after ? `<em>→ ${esc(q.after)}</em>` : ''}</div>`).join('')).join('');
+      const body = [...groups].map(([name, list]) => `<p class="mv-ex">${esc(name || '과제 · 도전')}</p>` + list.map(q => `<div class="mv-q ${q.t}"><small><span>${esc(q.no == null ? q.who : (q.t === 'talk' && q.who ? q.who + ' · ' : q.t === 'hw' ? '과제 · ' : q.t === 'res' ? '도전과제 · ' + (q.r ? q.r + ' · ' : '') : '') + (q.no ? q.no + '세트 후' : '시작 전'))}</span>${q.show ? '' : '<span role="img" aria-label="나만 보기">' + svg('lock') + '</span>'}</small><span>${esc(q.text)}</span>${q.after ? `<em>→ ${esc(q.after)}</em>` : ''}</div>`).join('')).join('');
       return `<div class="mv-col"><div class="mv-ch"><b>${i ? '지지난' : '지난'} 수업 · ${md(l.day)}</b>${ep ? `<small>${esc(WLP_MV.epLabel(ep))}</small>` : ''}</div>${body || '<p class="cp-s">남긴 대화가 없어요</p>'}</div>`;
     }).join('') + '</div>';
   }

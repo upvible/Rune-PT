@@ -33,7 +33,7 @@
     });
     if (typeof WLP_MV !== 'undefined') WLP_MV.coachRows(mv).forEach(q => {   // 루틴 창의 과제·도전 결과 박스
       const n = q.name ? q.name + ' · ' : '';
-      if (q.t === 'hw') hw.push(cut(n + q.text, 60)); else if (q.t === 'res') res.push(cut(n + q.text, 200));
+      if (q.t === 'hw') hw.push(cut(n + q.text, 60)); else if (q.t === 'res') res.push(cut(n + q.text + (q.r ? ' · ' + q.r : ''), 200));
     });
     return { hw: [...new Set(hw)].slice(0, 3), extra: { p_result: cut(res.join(' · '), 200) || null, p_special: cut(spe.join(' · '), 200) || null, p_next: cut(nx.join(' / '), 120) || null } };
   }
