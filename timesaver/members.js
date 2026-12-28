@@ -1,8 +1,8 @@
 /* 타임세이버 첫 화면의 "회원" 탭: 목록(잔여 막대·재등록 칩·링크 상태) · 잔여 입력 · 링크 만들기 · 회원 등록
-   필요: member-list-core.js(WLP_MLIST) · 전역 sb, toast, esc */
+   필요: member-list-core.js(WLP_MLIST) · merge.js(TS_MERGE) · 전역 sb, toast, esc */
 (function () {
   'use strict';
-  const M = { el: null, uid: null, loaded: false, busy: false, err: '', people: [], done: {}, last: null, sort: 'name', links: null, q: '', sheet: null, view: 'people', open: new Set(), tk: {}, gx: null, booked: {}, pace: {}, past: {} };
+  const M = { el: null, uid: null, loaded: false, busy: false, err: '', people: [], done: {}, last: null, sort: 'name', links: null, q: '', sheet: null, view: 'people', open: new Set(), tk: {}, gx: null, booked: {}, pace: {}, past: {}, merges: [] };
   const IC = {
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
@@ -15,6 +15,8 @@
     cal: '<path d="M8 2v4M16 2v4M3 10h18"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="m9 16 2 2 4-4"/>',
     clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
     gift: '<path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/>',
+    merge: '<path d="m8 6 4-4 4 4"/><path d="M12 2v10.3a4 4 0 0 1-1.2 2.9L4 22"/><path d="m20 22-5-5"/>',
+    undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',
     ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'
   };
   const ic = k => '<svg class="mbi" viewBox="0 0 24 24">' + IC[k] + '</svg>';
@@ -41,10 +43,16 @@
       ((b && b.data) || []).forEach(l => { if (l.status === '완료' && l.kind !== 'OT' && l.day >= f28) (M.past[l.person_id] = M.past[l.person_id] || new Set()).add(l.day) });
       M.loaded = true;
       draw();
-      loadLinks(); loadBooked(); loadLast(); loadTk(); loadGx();
+      loadLinks(); loadBooked(); loadLast(); loadTk(); loadGx(); loadMerges();
     } catch (e) { M.err = '회원을 불러오지 못했어요: ' + String((e && e.message) || e).slice(0, 60); M.loaded = true; draw() }
     M.busy = false;
   }
+  async function loadMerges() { if (window.TS_MERGE) { M.merges = await TS_MERGE.recent(); draw() } }
+  function mergeOpen(id, toId) {
+    const p = M.people.find(x => x.id === id); if (!p) return;
+    TS_MERGE.open({ uid: M.uid, people: M.people, left, from: p, to: toId ? M.people.find(x => x.id === toId) : null, done: ids => { ids.forEach(i => { delete M.tk[i]; M.open.delete(i) }); refresh() } });
+  }
+  function refresh() { M.busy = false; load() }
   async function pages(q) {   // 서버가 한 번에 1000건까지만 줘서 나눠 읽어요
     let rows = [];
     for (let i = 0; i < 10000; i += 1000) {
@@ -110,8 +118,11 @@
     return `<div class="card mb-row"><div class="mb-top">${p.kind !== 'OT' && window.WLP_REC ? `<button type="button" class="mb-name" data-m="rec" data-v="${E(p.id)}">${E(p.name)}<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>` : `<b>${E(p.name)}</b>`}<span class="mb-k">${p.kind === 'OT' ? 'OT' : 'PT'}</span><span class="mb-sp"></span>${p.kind === 'OT' ? chips : ''}${lastHtml(p)}</div>
       ${p.kind === 'OT' ? '' : `${TS_GAUGE.html(g, { month: M.gx && M.gx.month[p.id], wait, today: M.gx && M.gx.today })}
       <div class="mb-sub">${l == null ? '잔여 미입력' : '잔여 ' + (g && !g.guess ? g.left + '/' + g.total : l) + '회'}${fc && fc.date ? ' · 재등록 ' + Math.max(1, Math.ceil((Date.parse(fc.date) - Date.parse(today())) / 6048e5)) + '주 뒤 예상' : ''}${p.pass_svc ? ' · 서비스 ' + p.pass_svc + '회' : ''}<span class="mb-sp"></span>${chips}</div>`}
-      <div class="mb-acts">${p.kind === 'OT' ? '' : `<button type="button" class="mb-b${M.open.has(p.id) ? ' on' : ''}" data-m="tk" data-v="${E(p.id)}" aria-expanded="${M.open.has(p.id)}">${ic('ticket')}수업권</button><button type="button" class="mb-b" data-m="pass" data-v="${E(p.id)}">${ic('pen')}잔여 입력</button>`}${p.temp && p.kind !== 'OT' ? `<button type="button" class="mb-b" data-m="formal" data-v="${E(p.id)}">${ic('ok')}정식 회원으로</button>` : ''}${WLP_MLIST.eligible(p) ? `<button type="button" class="mb-b" data-m="link" data-v="${E(p.id)}">${ic('link')}링크</button>` : ''}<button type="button" class="mb-b" data-m="edit" data-v="${E(p.id)}">${ic('pen')}수정</button>${p.kind !== 'OT' && window.WLP_REC ? `<button type="button" class="mb-b" data-m="rec" data-v="${E(p.id)}">${ic('chart')}기록</button>` : ''}${p.kind !== 'OT' && window.WLP_RUNE ? `<button type="button" class="mb-b" data-m="rune" data-v="${E(p.id)}">${ic('link')}${p.member_id ? '룬PT 연결됨' : '룬PT 연결'}</button>` : ''}</div>${p.kind !== 'OT' && M.open.has(p.id) ? tkHtml(p) : ''}</div>`;
+      ${sugHtml(p)}
+      <div class="mb-acts">${p.kind === 'OT' ? '' : `<button type="button" class="mb-b${M.open.has(p.id) ? ' on' : ''}" data-m="tk" data-v="${E(p.id)}" aria-expanded="${M.open.has(p.id)}">${ic('ticket')}수업권</button><button type="button" class="mb-b" data-m="pass" data-v="${E(p.id)}">${ic('pen')}잔여 입력</button>`}${p.temp && p.kind !== 'OT' ? `<button type="button" class="mb-b" data-m="formal" data-v="${E(p.id)}">${ic('ok')}정식 회원으로</button>` : ''}${WLP_MLIST.eligible(p) ? `<button type="button" class="mb-b" data-m="link" data-v="${E(p.id)}">${ic('link')}링크</button>` : ''}<button type="button" class="mb-b" data-m="edit" data-v="${E(p.id)}">${ic('pen')}수정</button><button type="button" class="mb-b" data-m="merge" data-v="${E(p.id)}">${ic('merge')}합치기</button>${p.kind !== 'OT' && window.WLP_REC ? `<button type="button" class="mb-b" data-m="rec" data-v="${E(p.id)}">${ic('chart')}기록</button>` : ''}${p.kind !== 'OT' && window.WLP_RUNE ? `<button type="button" class="mb-b" data-m="rune" data-v="${E(p.id)}">${ic('link')}${p.member_id ? '룬PT 연결됨' : '룬PT 연결'}</button>` : ''}</div>${p.kind !== 'OT' && M.open.has(p.id) ? tkHtml(p) : ''}</div>`;
   }
+  const sugHtml = p => { const q = window.TS_MERGE && TS_MERGE.suggest(M.people, p); return q ? `<button type="button" class="mb-sug" data-m="sug" data-v="${E(p.id)}">${ic('merge')}${E(q.name)} 님과 합치기</button>` : '' };
+  const mergesHtml = () => M.merges.slice(0, 3).map(x => `<div class="mb-undo"><span>${E(x.from)} → ${E(x.to)}</span><button type="button" class="mb-b" data-m="undo" data-v="${E(x.id)}">${ic('undo')}되돌리기</button></div>`).join('');
   function tkHtml(p) {   // 수업권 펼침: 재등록 예상 알림 + 장별 (기준)(현재)
     const t = M.tk[p.id];
     if (!t || t === 'loading') return '<div class="tk"><p class="mb-sub">불러오는 중…</p></div>';
@@ -147,8 +158,8 @@
       <div class="mb-flt"><button type="button" class="mb-fb${M.pass ? '' : ' on'}" data-m="flt" data-v="all">전체 ${M.people.length}</button><button type="button" class="mb-fb${M.pass ? ' on' : ''}" data-m="flt" data-v="pass">수업권 있는 회원 ${M.people.filter(hasLeft).length}</button></div>
       ${M.err ? `<div class="card"><p class="sub">${E(M.err)}</p></div>` : ''}
       <div class="mb-sort" role="group" aria-label="정렬">${[['name', '이름순'], ['recent', '최근 수업순'], ['old', '오래된 순']].map(([k, t]) => `<button type="button" aria-pressed="${M.sort === k}" class="${M.sort === k ? 'on' : ''}" data-m="sort" data-v="${k}">${t}</button>`).join('')}</div>
-      <div id="mb-rows">${rowsHtml()}</div>
-      <a class="mb-more" href="../wlp/trainer/">${ic('ext')}수업 기록·합치기는 WLP에서</a></div>${sheet}`;
+      ${mergesHtml()}<div id="mb-rows">${rowsHtml()}</div>
+      <a class="mb-more" href="../wlp/trainer/">${ic('ext')}수업 기록은 WLP에서</a></div>${sheet}`;
     const qi = M.el.querySelector('#mb-q'); if (qi && M.focusQ) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length) }
   }
   function sheetHtml() {
@@ -180,6 +191,9 @@
       if (!M.tk[v] || M.tk[v].err) { M.tk[v] = 'loading'; draw(); try { const r = await sb.rpc('wlp_ticket_person', { p_person: v }); if (r.error) throw r.error; M.tk[v] = r.data || { tickets: [], uses: [] } } catch (e) { M.tk[v] = { err: '수업권을 불러오지 못했어요' } } }
       draw();
     },
+    merge: v => mergeOpen(v),
+    sug: v => { const p = M.people.find(x => x.id === v), q = p && TS_MERGE.suggest(M.people, p); if (q) mergeOpen(v, q.id) },
+    undo: v => { const x = M.merges.find(y => String(y.id) === v); if (x) return TS_MERGE.undo(x, () => { M.tk = {}; refresh() }) },
     view: v => { M.view = v; if (v === 'lift') WLP_LIFTS.refresh(); draw() },
     flt: v => { M.pass = v === 'pass'; draw() },
     sort: v => { M.sort = v; draw() },
