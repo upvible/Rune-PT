@@ -1,0 +1,3 @@
+# 로그인 없이 답하는 함수라서 JWT 확인을 끕니다. 권한은 함수 안에서 개인 링크 토큰으로 확인해요.
+[functions.tde]
+verify_jwt = false

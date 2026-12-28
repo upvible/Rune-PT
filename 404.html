@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>페이지를 찾을 수 없어요</title>
+<script>
+// /tde 처럼 소문자로 들어와도 /TDE 로 보냅니다
+(function () {
+  var m = location.pathname.match(/^(.*?\/)tde(\/(i|admin)?)?\/?$/i);
+  if (!m) return;
+  var to = m[1] + 'TDE/' + (m[3] ? m[3].toLowerCase() : '');
+  if (to !== location.pathname) location.replace(to + location.search + location.hash);
+})();
+</script>
+</head>
+<body style="font-family:system-ui,sans-serif;padding:32px">
+<p>페이지를 찾을 수 없어요.</p>
+</body>
+</html>
