@@ -8,7 +8,9 @@ import { createHandler } from '../supabase/functions/tde/handler.mjs';
 import { memoryDb } from './tde-memory-db.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const handle = createHandler({ db: memoryDb(), ipSalt: 'dev' });
+// 관리자 로그인은 흉내만 냅니다. 'dev-owner' 가 주인
+const db = memoryDb();
+const handle = createHandler({ db, ipSalt: 'dev', ownerId: 'owner', verifyUser: async jwt => (jwt === 'dev-owner' ? 'owner' : null) });
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' };
 const isFile = p => stat(p).then(s => s.isFile(), () => false);
 let failSave = false; // /__fail?on=1 로 저장 실패를 흉내 냅니다
@@ -16,6 +18,14 @@ let failSave = false; // /__fail?on=1 로 저장 실패를 흉내 냅니다
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/__fail') { failSave = url.searchParams.get('on') === '1'; return res.end(String(failSave)); }
+  // 지어낸 결론을 넣어 관리자 화면을 확인합니다
+  if (url.pathname === '/__report') {
+    for (const p of db.tables.interviews) {
+      db.tables.reports.push({ interview_id: p.id, input_hash: 'x', status: 'ok', created_at: new Date().toISOString(), ...JSON.parse(await readFile(path.join(root, 'tests/tde-sample-report.json'), 'utf8')) });
+      p.status = 'analyzed';
+    }
+    return res.end('ok');
+  }
   if (url.pathname === '/api/tde') {
     const chunks = []; for await (const c of req) chunks.push(c);
     const body = Buffer.concat(chunks).toString();

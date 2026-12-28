@@ -121,3 +121,55 @@ test('DB 오류는 내용 없이 server 로만 알린다', async () => {
   assert.equal(res.status, 500);
   assert.deepEqual(await res.json(), { error: 'server' });
 });
+
+const OWNER = { ownerId: 'owner', verifyUser: async jwt => (jwt === 'ok' ? 'owner' : jwt === 'other' ? 'someone' : null) };
+function withAdmin() {
+  const env = setup(OWNER);
+  const handle = createHandler({ db: env.db, ipSalt: 's', ...OWNER });
+  env.admin = async (body, jwt = 'ok') => {
+    const res = await handle(new Request('http://x', { method: 'POST', headers: jwt ? { authorization: 'Bearer ' + jwt } : {}, body: JSON.stringify(body) }));
+    return { status: res.status, data: await res.json() };
+  };
+  return env;
+}
+const ADMIN_ACTIONS = ['admin_list', 'admin_get', 'admin_add_question', 'admin_reanalyze', 'admin_delete', 'admin_new_link'];
+
+test('관리자 기능은 로그인한 주인만 쓸 수 있다', async () => {
+  const { admin, call, start, db } = withAdmin();
+  const token = await start();
+  for (const action of ADMIN_ACTIONS) {
+    for (const jwt of [null, 'bad', 'other']) assert.equal((await admin({ action, id: db.tables.interviews[0].id }, jwt)).status, 403, action);
+    assert.equal((await call({ action }, { token })).status, 403, action + ' 응답자 토큰');
+  }
+  const closed = setup({ verifyUser: async () => undefined });
+  assert.equal((await closed.call({ action: 'admin_list' })).status, 403, '주인이 정해지지 않으면 닫힘');
+});
+
+test('목록과 상세에는 토큰 해시가 없고, 추가 질문이 응답자에게 간다', async () => {
+  const { admin, call, start } = withAdmin();
+  const token = await start('가');
+  await call({ action: 'save', k: '01', a: '답' }, { token });
+  const [p] = (await admin({ action: 'admin_list' })).data.people;
+  assert.deepEqual([p.name, p.count, p.status], ['가', 1, 'answering']);
+  assert.equal((await admin({ action: 'admin_add_question', id: p.id, code: '09', question: 'q' })).status, 400);
+  await admin({ action: 'admin_add_question', id: p.id, code: '03', question: '더 물을게요' });
+  const got = (await call({ action: 'load' }, { token })).data;
+  assert.equal(got.extra[0].q, '더 물을게요');
+  assert.equal((await call({ action: 'save', k: got.extra[0].k, a: '추가 답' }, { token })).status, 200);
+  const detail = await admin({ action: 'admin_get', id: p.id });
+  assert.equal(detail.data.answers.length, 2);
+  assert.ok(!JSON.stringify(detail.data).includes('token'));
+  assert.equal((await admin({ action: 'admin_get', id: 'x' })).status, 404);
+});
+
+test('새 링크를 만들면 예전 링크가 끊기고, 관리자 삭제는 모두 지운다', async () => {
+  const { admin, call, start, db } = withAdmin();
+  const old = await start();
+  await call({ action: 'save', k: '01', a: '답' }, { token: old });
+  const id = db.tables.interviews[0].id;
+  const { token } = (await admin({ action: 'admin_new_link', id })).data;
+  assert.equal((await call({ action: 'load' }, { token: old })).status, 401);
+  assert.equal((await call({ action: 'load' }, { token })).data.answers.length, 1);
+  await admin({ action: 'admin_delete', id });
+  assert.equal(db.tables.interviews.length + db.tables.answers.length, 0);
+});

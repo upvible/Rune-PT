@@ -1,0 +1,164 @@
+{
+ "conclusion": {
+  "cases": [
+   {
+    "who": "지어낸 회원 A",
+    "did": "동작을 다시 보여 줬습니다",
+    "result": "worked",
+    "quote": "다시 보여 줬어요"
+   },
+   {
+    "who": "지어낸 회원 B",
+    "did": "설명만 했습니다",
+    "result": "failed",
+    "quote": "설명만 했어요"
+   }
+  ],
+  "difference": "시험용 문장입니다.",
+  "headline": "시험용 한 줄 결론 <script>window.__y=1</script>",
+  "strengths": [
+   {
+    "title": "장점",
+    "why": "이유"
+   }
+  ],
+  "limits": [
+   {
+    "title": "한계",
+    "why": "이유"
+   }
+  ],
+  "mission": {
+   "line": "하려는 일",
+   "why": "이유"
+  },
+  "contradiction": {
+   "says": "바람",
+   "does": "행동",
+   "cost": "비용"
+  },
+  "critique": {
+   "title": "비판",
+   "body": [
+    "문장 하나"
+   ],
+   "unless": "예외"
+  }
+ },
+ "deep": {
+  "good_fit": [
+   {
+    "who": "유리한 회원",
+    "why": "이유",
+    "how": "방법"
+   }
+  ],
+  "bad_fit": [],
+  "branding": {
+   "line": "프로필 한 줄",
+   "why": "이유",
+   "avoid": "피할 것"
+  },
+  "content": {
+   "line": "대표 문장",
+   "pillars": [
+    {
+     "title": "기둥",
+     "topics": [
+      "주제"
+     ]
+    }
+   ]
+  },
+  "price": {
+   "low": 1430000,
+   "high": 1430000
+  },
+  "next": [
+   {
+    "title": "할 일",
+    "how": "방법"
+   }
+  ],
+  "roadmap": [
+   {
+    "title": "단계",
+    "how": "방법"
+   }
+  ],
+  "letter": [
+   "한마디"
+  ],
+  "ask": [
+   {
+    "code": "01",
+    "question": "추가로 묻고 싶은 것?"
+   }
+  ]
+ },
+ "ledger": {
+  "four_self_ledger": {
+   "actual_self": {
+    "summary": "시험 요약",
+    "evidence_quotes": [
+     "시험 인용"
+    ],
+    "evidence_label": "가능성 있는 해석"
+   },
+   "desired_self": {
+    "summary": "시험 요약",
+    "evidence_quotes": [
+     "시험 인용"
+    ],
+    "evidence_label": "가능성 있는 해석"
+   },
+   "believed_self": {
+    "summary": "시험 요약",
+    "evidence_quotes": [
+     "시험 인용"
+    ],
+    "evidence_label": "가능성 있는 해석"
+   },
+   "market_self": {
+    "summary": "시험 요약",
+    "evidence_quotes": [
+     "시험 인용"
+    ],
+    "evidence_label": "가능성 있는 해석"
+   }
+  },
+  "domains": [
+   {
+    "code": "01",
+    "name": "전문가 정체성",
+    "summary": "시험",
+    "evidence_label": "확인된 사실"
+   }
+  ],
+  "gaps": [
+   {
+    "pair": "believed_vs_actual",
+    "severity": "tension",
+    "summary": "시험",
+    "evidence_label": "가능성 있는 해석"
+   }
+  ],
+  "friction_audit": {
+   "has_contradiction": true,
+   "has_money_vs_principle": false,
+   "has_unexamined_failure": false,
+   "unresolved_probes": [
+    "시험 질문"
+   ]
+  },
+  "self_chosen_options": [
+   {
+    "title": "방향",
+    "detail": "설명"
+   }
+  ],
+  "closing_questions": [
+   "마무리"
+  ]
+ }
+}
