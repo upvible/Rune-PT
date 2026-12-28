@@ -1,0 +1,36 @@
+// 내 컴퓨터에서 화면을 확인하는 서버. 가짜 DB 를 쓰며 끄면 모두 사라집니다.
+// 실행: node tests/tde-dev-server.mjs  →  http://localhost:4178/TDE/
+import http from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { createHandler } from '../supabase/functions/tde/handler.mjs';
+import { memoryDb } from './tde-memory-db.mjs';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const handle = createHandler({ db: memoryDb(), ipSalt: 'dev' });
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' };
+const isFile = p => stat(p).then(s => s.isFile(), () => false);
+let failSave = false; // /__fail?on=1 로 저장 실패를 흉내 냅니다
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname === '/__fail') { failSave = url.searchParams.get('on') === '1'; return res.end(String(failSave)); }
+  if (url.pathname === '/api/tde') {
+    const chunks = []; for await (const c of req) chunks.push(c);
+    const body = Buffer.concat(chunks).toString();
+    if (failSave && body.includes('"action":"save"')) { res.writeHead(500, { 'content-type': 'application/json' }); return res.end('{"error":"server"}'); }
+    const out = await handle(new Request('http://localhost/api/tde', { method: req.method, headers: req.headers, body: req.method === 'POST' ? body : undefined }));
+    res.writeHead(out.status, Object.fromEntries(out.headers));
+    return res.end(await out.text());
+  }
+  const rel = path.normalize(decodeURIComponent(url.pathname)).replace(/^[/\\]+/, '');
+  let file = path.join(root, rel);
+  if (!file.startsWith(root) || rel.startsWith('.')) { res.writeHead(403); return res.end(); }
+  if (url.pathname.endsWith('/')) file = path.join(file, 'index.html');
+  else if (!(await isFile(file)) && (await isFile(file + '.html'))) file += '.html';
+  let status = 200;
+  if (!(await isFile(file))) { status = 404; file = path.join(root, '404.html'); }
+  res.writeHead(status, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+  res.end(await readFile(file));
+}).listen(4178, '127.0.0.1');
