@@ -10,7 +10,18 @@ import { memoryDb } from './tde-memory-db.mjs';
 const root = fileURLToPath(new URL('..', import.meta.url));
 // 관리자 로그인은 흉내만 냅니다. 'dev-owner' 가 주인
 const db = memoryDb();
-const handle = createHandler({ db, ipSalt: 'dev', ownerId: 'owner', verifyUser: async jwt => (jwt === 'dev-owner' ? 'owner' : null) });
+// TDE_FAKE_AI=1 이면 가짜 AI 로 되묻기·분석 화면을 확인합니다(진짜 API 는 부르지 않아요)
+const sample = JSON.parse(await readFile(path.join(root, 'tests/tde-sample-report.json'), 'utf8'));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const fake = async (v, id, purpose) => { await wait(1500); await db.insertCall({ interview_id: id, purpose, input_tokens: 4000, output_tokens: 800 }); return v; };
+const ai = process.env.TDE_FAKE_AI === '1' ? {
+  follow: id => fake('(가짜) 그때 회원은 뭐라고 했나요?', id, 'follow'),
+  conclusion: id => fake({ value: sample.conclusion }, id, 'conclusion'),
+  deep: id => fake({ value: sample.deep }, id, 'deep'),
+  ledger: id => fake({ value: sample.ledger }, id, 'ledger')
+} : null;
+const send = body => handle(new Request('http://localhost/api/tde', { method: 'POST', headers: { 'x-tde-job': 'dev-job' }, body: JSON.stringify(body) }));
+const handle = createHandler({ db, ipSalt: 'dev', ownerId: 'owner', verifyUser: async jwt => (jwt === 'dev-owner' ? 'owner' : null), ai, jobKey: 'dev-job', kick: send, background: p => p });
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' };
 const isFile = p => stat(p).then(s => s.isFile(), () => false);
 let failSave = false; // /__fail?on=1 로 저장 실패를 흉내 냅니다

@@ -4,7 +4,17 @@
   const fromHash = location.hash.slice(1);
   const token = /^[a-f0-9]{64}$/.test(fromHash) ? fromHash : fromHash ? '' : store.get(TOKEN);
   const DRAFT = 'tde-draft-' + (token || '').slice(0, 16);
-  let steps = [], at = 0, answers = {}, kept = { drafts: {}, skipped: {} }, name = '', published = false, busy = false;
+  let steps = [], at = 0, answers = {}, kept = { drafts: {}, skipped: {} }, name = '', result = null, busy = false;
+  const parent = k => (k.match(/^(.+)-[12]$/) || [])[1]; // 이어서 묻는 질문이면 원래 질문 번호
+  // 이어서 묻는 질문은 원래 질문 바로 뒤에 둡니다
+  function place(s) {
+    if (steps.some(x => x.k === s.k)) return;
+    const p = parent(s.k);
+    let i = p ? steps.findIndex(x => x.k === p) : -1;
+    if (i < 0) return steps.push(s);
+    while (steps[i + 1] && parent(steps[i + 1].k) === p && steps[i + 1].k < s.k) i++;
+    steps.splice(i + 1, 0, s);
+  }
   const keep = () => store.set(DRAFT, JSON.stringify(kept));
 
   function show(...kids) {
@@ -41,7 +51,8 @@
 
   function step() {
     if (at >= steps.length) return end();
-    const s = steps[at], total = steps.length;
+    const s = steps[at], main = steps.filter(x => !parent(x.k)), total = main.length;
+    const nth = main.findIndex(x => x.k === (parent(s.k) || s.k)) + 1;
     const box = el('textarea', { id: 'a', maxLength: 5000, value: kept.drafts[s.k] ?? answers[s.k] ?? '' });
     const err = el('p', { className: 'err' }); err.setAttribute('role', 'alert');
     box.oninput = () => { kept.drafts[s.k] = box.value; keep(); };
@@ -56,7 +67,7 @@
       if (!a) { err.textContent = '적은 내용이 없습니다. 답하기 어려우면 건너뛰어도 됩니다.'; return box.focus(); }
       if (a !== answers[s.k]) {
         lock(true);
-        try { await api('save', { k: s.k, a }, token); }
+        try { const out = await api('save', { k: s.k, a }, token); if (out.follow) place(out.follow); }
         catch (e) {
           lock(false);
           if (e.code === 'bad_token') return gone();
@@ -68,10 +79,10 @@
       }
       delete kept.drafts[s.k]; delete kept.skipped[s.k]; keep(); at++; step();
     };
-    const fill = el('i'); fill.style.width = ((at + 1) / total) * 100 + '%';
+    const fill = el('i'); fill.style.width = (nth / total) * 100 + '%';
     const h = el('h1', { id: 'q', textContent: s.q }); box.setAttribute('aria-labelledby', 'q');
-    show(el('div', { className: 'soft', textContent: `${at + 1} / ${total}` }), el('div', { className: 'bar' }, fill),
-      h, ...(s.hint ? [el('p', { className: 'soft', textContent: s.hint })] : []), box, err,
+    show(el('div', { className: 'soft',  textContent: `${nth} / ${total}` }), el('div', { className: 'bar' }, fill),
+      ...(parent(s.k) ? [el('span', { className: 'tag', textContent: '이어서 여쭤봅니다' })] : []), h, ...(s.hint ? [el('p', { className: 'soft', textContent: s.hint })] : []), box, err,
       el('div', { className: 'row' }, next, skip, back), wipeRow());
   }
 
@@ -88,7 +99,7 @@
     };
     show(el('h1', { textContent: '답변이 모두 전달되었습니다' }),
       el('p', { textContent: `${name} 님의 답변 ${n}개가 저장되었습니다. 이 창은 닫아도 됩니다. 고맙습니다.` }),
-      el('h2', { textContent: '결과' }), el('p', { textContent: published ? '결과가 열렸습니다.' : '아직 준비 중입니다' }),
+      el('h2', { textContent: '결과' }), ...(result ? TDEReport.report(result) : [el('p', { textContent: '아직 준비 중입니다' })]),
       el('div', { className: 'row' }, back, link), note, wipeRow());
     try { await api('finish', {}, token); } catch (e) { /* 다음에 열 때 다시 알립니다 */ }
   }
@@ -104,13 +115,14 @@
     store.set(TOKEN, token);
     if (!fromHash) history.replaceState(null, '', location.pathname + '#' + token);
     try { const v = JSON.parse(store.get(DRAFT)); if (v) kept = { drafts: v.drafts || {}, skipped: v.skipped || {} }; } catch (e) {}
-    name = got.name; published = got.published;
+    name = got.name; result = got.result;
     for (const a of got.answers) answers[a.k] = a.a;
-    steps = [...got.questions, ...got.extra];
+    steps = [...got.questions];
+    got.extra.forEach(place);
     const open = s => !answers[s.k] && !kept.skipped[s.k];
     const extra = steps.findIndex(s => got.extra.some(x => x.k === s.k) && open(s));
     const first = steps.findIndex(open);
-    at = got.finished ? (extra >= 0 ? extra : steps.length) : first < 0 ? steps.length : first;
+    at = got.finished ? (extra >= 0 && !result ? extra : steps.length) : first < 0 ? steps.length : first;
     step();
   }
 

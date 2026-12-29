@@ -23,10 +23,9 @@
 
   const show = (...kids) => { m.replaceChildren(...kids); scrollTo(0, 0); };
   const h1 = t => el('h1', { textContent: t });
-  const h2 = t => el('h2', { textContent: t });
-  const p = (t, cls) => el('p', { textContent: t, className: cls || '' });
   const when = v => (v ? new Date(v).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-');
-  const card = (...kids) => el('div', { className: 'card item' }, ...kids);
+  const { report, h2, p, card } = TDEReport;
+  const WHY = { cap: '호출 한도를 넘었습니다', refusal: 'AI 가 답을 거절했습니다', max_tokens: '답이 잘렸습니다', schema_enforcement_failed: '답의 모양이 틀렸습니다', invalid: '결과가 검사를 통과하지 못했습니다', changed: '분석 중에 답변이 바뀌었습니다' };
   const fold = (title, ...kids) => el('details', {}, el('summary', { textContent: title }), ...kids);
 
   function login() {
@@ -46,42 +45,15 @@
   }
 
   async function list() {
-    const { people } = await api('admin_list');
-    show(h1('TDE 관리자'), ...(people.length ? people.map(x => el('a', { className: 'card item link', href: '#' + x.id },
+    const [{ people }, use] = await Promise.all([api('admin_list'), api('admin_usage').catch(() => null)]);
+    const usage = use && (use.ai || use.calls) ? `이번 달 AI ${use.calls}회 · 토큰 ${(use.input + use.output).toLocaleString('ko-KR')} · 약 $${use.cost.toFixed(2)}` : 'AI 키 없음';
+    show(h1('TDE 관리자'), p(usage, 'soft'), ...(people.length ? people.map(x => el('a', { className: 'card item link', href: '#' + x.id },
       el('b', { textContent: x.name }), el('span', { className: 'tag', textContent: STATUS[x.status] || x.status }),
       el('div', { className: 'soft', textContent: `답변 ${x.count}개 · ${when(x.last)}` }))) : [p('아직 답변이 없습니다')]));
   }
 
-  const won = n => (n / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '만';
-  // 매출은 AI 가 아니라 여기서 계산합니다
-  const scenarios = price => [['보수적', 0, 1], ['중간', 2, 3], ['낙관적', 4, 6]].map(([n, a, b]) => `${n} ${a}~${b}명: ${a ? won(a * price.low) + '~' : '0~'}${won(b * price.high)} 원`);
-
-  function report(r) {
-    const c = r.conclusion, d = r.deep, out = [];
-    const items = (rows, t, b, how) => (rows || []).map(x => el('div', { className: 'item' }, el('b', { textContent: x[t] }), x[b] ? p(x[b]) : '', how && x[how] ? p(x[how], 'quote') : ''));
-    if (r.stale) out.push(p('분석한 뒤에 답변이 바뀌었습니다', 'err'));
-    out.push(card(el('div', { className: 'tag', textContent: '한 줄 결론' }), el('p', { className: 'big', textContent: c.headline })));
-    out.push(h2('잘된 수업과 안 된 수업을 가른 것'));
-    for (const [key, title] of [['worked', '잘된 수업'], ['failed', '안 된 수업'], ['unclear', '결과를 아직 모르는 수업']]) {
-      const rows = (c.cases || []).filter(x => x.result === key);
-      if (rows.length) out.push(card(el('b', { textContent: title }), ...rows.map(x => el('div', { className: 'item' }, el('b', { textContent: x.who }), p(x.did), x.quote ? p('“' + x.quote + '”', 'soft') : ''))));
-    }
-    out.push(p(c.difference));
-    out.push(h2('분명한 장점'), ...items(c.strengths, 'title', 'why'), h2('분명한 한계'), ...items(c.limits, 'title', 'why'));
-    out.push(h2('진짜 하려는 일'), p(c.mission.line, 'big'), p(c.mission.why));
-    if (c.contradiction.says && c.contradiction.does) out.push(h2('가장 큰 모순'), el('b', { textContent: '바라는 것' }), p(c.contradiction.says), el('b', { textContent: '실제로 하는 것' }), p(c.contradiction.does), p(c.contradiction.cost));
-    out.push(h2('가장 아픈 비판'), p(c.critique.title, 'big'), ...c.critique.body.map(s => p(s)), c.critique.unless ? p('이 비판이 틀린 경우: ' + c.critique.unless, 'soft') : '');
-    if (d) {
-      out.push(h2('유리한 회원'), ...items(d.good_fit, 'who', 'why', 'how'));
-      if (d.bad_fit.length) out.push(h2('불리한 회원'), ...items(d.bad_fit, 'who', 'why', 'how'));
-      out.push(h2('브랜딩과 콘텐츠'), p(d.branding.line, 'big'), p(d.branding.why), d.branding.avoid ? p('피하는 편이 나은 방향: ' + d.branding.avoid) : '', p(d.content.line),
-        ...d.content.pillars.map(y => el('div', { className: 'item' }, el('b', { textContent: y.title }), el('ul', {}, ...y.topics.map(s => el('li', { textContent: s }))))));
-      if (d.price) out.push(h2('12주 콘텐츠 실험'), el('ul', {}, ...scenarios(d.price).map(s => el('li', { textContent: s }))), p('등록 인원은 예측이 아니라 평가 기준으로 잡은 목표이고, 매출은 순이익이 아닙니다.', 'soft'));
-      out.push(h2('이번 주부터 할 일'), ...items(d.next, 'title', 'how'), h2('앞으로의 단계'), ...items(d.roadmap, 'title', 'how'), h2('꼭 해 주고 싶은 말'), ...d.letter.map(s => p(s)));
-      if (d.ask.length) out.push(h2('답을 들으면 결론이 달라질 수 있는 질문'), ...d.ask.map(x => p(x.question)));
-    }
-    const l = r.ledger;
-    if (l) {
+  function ledger(l) {
+    const out = [];
       const names = { actual_self: '현재의 나', desired_self: '원하는 나', believed_self: '믿는 나', market_self: '시장의 나' };
       out.push(fold('4중 자아 원장', ...Object.entries(names).map(([k, n]) => {
         const e = l.four_self_ledger[k];
@@ -95,7 +67,6 @@
       out.push(fold('마찰 기록', ...flags.map(([n, on]) => p(n + ': ' + (on ? '감지됨' : '미감지'))), el('ul', {}, ...f.unresolved_probes.map(s => el('li', { textContent: s })))));
       out.push(fold('고를 수 있는 방향', ...l.self_chosen_options.map(o => card(el('b', { textContent: o.title }), p(o.detail)))));
       out.push(fold('마무리 질문', ...(l.closing_questions || []).map(s => p(s))));
-    }
     return out;
   }
 
@@ -109,6 +80,17 @@
       try { await run(); } catch (e) { b.disabled = false; err.textContent = '처리하지 못했습니다. 다시 눌러 주세요.'; }
     };
     return b;
+  }
+
+  // 뒤에서 도는 일이 끝나면 화면을 다시 그립니다. 쓰던 글이 있으면 그대로 둡니다
+  function watch(id, done, gaveUp, left = 40) {
+    setTimeout(async () => {
+      if (location.hash.slice(1) !== id) return;
+      let y;
+      try { y = await api('admin_get', { id }); } catch (e) { y = null; }
+      if (y && done(y) && !document.getElementById('newq')?.value) return detail(id).catch(fail);
+      if (left > 1) watch(id, done, gaveUp, left - 1); else if (gaveUp) gaveUp();
+    }, 6000);
   }
 
   async function detail(id) {
@@ -126,11 +108,36 @@
       catch (e) { add.disabled = false; err.textContent = '더하지 못했습니다.'; }
     };
     const again = button('분석 다시 하기', null, { className: 'line' });
-    again.hidden = !x.report;
+    again.hidden = !x.report && !(x.ai && x.finished);
+    const running = x.job?.status === 'running';
+    again.disabled = running;
+    const publish = x.report?.deep && armed(x.published ? '결과 공개 취소' : '결과 공개', null, async () => {
+      await api('admin_publish', { id, on: !x.published });
+      await detail(id);
+    }, err);
+    const state = running ? p('분석 중', 'soft') : x.job?.status === 'failed' ? p('분석 실패: ' + (WHY[x.job.error] || 'AI 호출에 실패했습니다'), 'err') : '';
+    if (running) watch(id, y => y.job?.status !== 'running');
+
+    // 근거 자료는 처음 펼칠 때 한 번 만듭니다
+    let evidence = [];
+    if (x.report?.ledger) evidence = ledger(x.report.ledger);
+    else if (x.report && x.ai && !x.report.stale) {
+      const status = p('만드는 중', 'soft'), box = fold('근거 자료', status);
+      box.addEventListener('toggle', async () => {
+        if (!box.open || box.dataset.asked) return;
+        box.dataset.asked = '1';
+        try { await api('admin_ledger', { id }); watch(id, y => y.report?.ledger, () => { status.textContent = '만들지 못했습니다. 5분 뒤에 다시 열어 주세요.'; }); }
+        catch (e) { status.textContent = '만들지 못했습니다.'; }
+      });
+      evidence = [box];
+    }
     again.onclick = async () => {
       again.disabled = true;
-      try { await api('admin_reanalyze', { id }); note.textContent = 'Claude Code 에서 /tde-analyze 를 실행하면 다시 분석합니다.'; }
-      catch (e) { again.disabled = false; err.textContent = '처리하지 못했습니다.'; }
+      try {
+        const out = await api('admin_reanalyze', { id });
+        if (out.started) await detail(id);
+        else note.textContent = 'Claude Code 에서 /tde-analyze 를 실행하면 다시 분석합니다.';
+      } catch (e) { again.disabled = false; err.textContent = e.code === 'published' ? '공개를 먼저 취소해 주세요.' : '처리하지 못했습니다.'; }
     };
     const relink = armed('새 개인 링크 만들기', 'link', async () => {
       const { token } = await api('admin_new_link', { id });
@@ -145,7 +152,10 @@
     const pending = x.questions.filter(q => !answered.has(q.k));
     const back = el('a', { href: '#', className: 'back', textContent: '목록' }); back.prepend(TDE.icon('arrow-left'));
     show(back, h1(x.name), el('div', { className: 'tag', textContent: STATUS[x.status] || x.status }),
-      ...(x.report ? report(x.report) : []),
+      state,
+      ...(x.report?.stale ? [p('분석한 뒤에 답변이 바뀌었습니다', 'err')] : []),
+      ...(x.report ? report(x.report) : []), ...evidence,
+      ...(publish ? [el('div', { className: 'row' }, publish)] : []),
       h2('답변'), ...(x.answers.length ? [...x.answers].sort((a, b) => a.code.localeCompare(b.code) || a.k.localeCompare(b.k)).map(a => card(el('div', { className: 'soft', textContent: a.q }), el('p', { className: 'answer', textContent: a.a }))) : [p('아직 답변이 없습니다')]),
       h2('추가 질문'), ...pending.map(q => card(p(q.q), el('div', { className: 'soft', textContent: '답 기다리는 중' }))),
       el('label', { htmlFor: 'area', textContent: '영역' }), area, el('label', { htmlFor: 'newq', textContent: '질문' }), text,
