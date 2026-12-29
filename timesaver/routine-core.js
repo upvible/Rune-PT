@@ -48,5 +48,27 @@
     const a = /(\d+)\s*세트/.exec(s || ''), b = /(\d+)\s*회/.exec(s || '');
     return { sets: Math.min(10, Math.max(1, a ? +a[1] : 1)), reps: b ? +b[1] : null };
   }
-  root.WLP_RTC = { norm, search, CATS, cueCat, CAP, fix, listOf, add, remove, seed, dose };
+  /* 같은 운동을 두 칸에 담을 때: 첫 칸은 예전처럼 종목 id, 다음 칸은 'id#2' 로 기록(세트 사이 대화·메모)을 따로 둬요.
+     수업 칸·룬PT 는 k 를 버릴 수 있어서, 순서는 노트의 mv.dup 에 { id: [칸 이름, …] } 로 남겨요 */
+  const kx = x => x.k || x.id;
+  function freeKey(id, list) {
+    const used = new Set(list.map(kx));
+    for (let n = 1; ; n++) { const k = n === 1 ? id : id + '#' + n; if (!used.has(k)) return k }
+  }
+  function setKeys(list, dup) {
+    const seen = {}, done = [];
+    list.forEach(x => {
+      const n = seen[x.id] = (seen[x.id] || 0) + 1, want = x.k || (dup && dup[x.id] && dup[x.id][n - 1]);
+      const k = want && !done.some(y => kx(y) === want) ? want : freeKey(x.id, done);
+      if (k === x.id) delete x.k; else x.k = k;
+      done.push(x);
+    });
+    return list;
+  }
+  function dupOf(list) {
+    const by = {}; list.forEach(x => { (by[x.id] || (by[x.id] = [])).push(kx(x)) });
+    Object.keys(by).forEach(id => { if (by[id].length === 1 && by[id][0] === id) delete by[id] });
+    return by;
+  }
+  root.WLP_RTC = { norm, search, CATS, cueCat, CAP, fix, listOf, add, remove, seed, dose, kx, freeKey, setKeys, dupOf };
 })(typeof window !== 'undefined' ? window : globalThis);
