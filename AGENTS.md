@@ -39,3 +39,4 @@
 - 이 규칙은 `wlp/wlp-schema-16.sql`을 이어받는 SQL 함수(4단계에서 추가)에서만 계산한다. 기존 정산표(`timesaver/lib/settle.mjs`, 취소 미차감)는 고치지 않고, 맞출지는 사용자가 정한다.
 - 서명·회원 링크는 Edge Function 대신 SQL 함수(RPC)와 토큰 방식으로 만든다. 파일은 `wlp/`에 둔다(`sign.html`, `member.html`). 회원 링크는 `member.html#토큰` 형태다.
 - 트레이너 인터뷰(`/TDE`)는 AI 키를 숨겨야 해서 Edge Function(`supabase/functions/tde`)을 쓴다. 화면은 `TDE/`, SQL 은 `supabase/tde/` 에 둔다. 랜딩·질문 문구는 작업의뢰서 그대로 쓴다. 맥은 대소문자를 구분하지 않으니 `tde/` 폴더를 따로 만들지 않는다. (2026-12-28)
+- TDE 의 AI 지시문은 공개 저장소에 올리지 않는다. 주인 컴퓨터의 `~/.tde/brain.mjs` 에만 두고, 서버에 필요하면 거기서 직접 올린다. (2026-12-29)

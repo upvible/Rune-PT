@@ -15,6 +15,11 @@ export function supabaseDb(client) {
     deleteInterview: id => run(t('tde_interviews').delete().eq('id', id)),
     listAnswers: id => run(t('tde_answers').select('*').eq('interview_id', id).order('id')),
     listQuestions: id => run(t('tde_questions').select('*').eq('interview_id', id).order('id')),
+    findById: id => run(t('tde_interviews').select('*').eq('id', id).maybeSingle()),
+    listInterviews: () => run(t('tde_interviews').select('id, name, status, tde_answers(updated_at)').order('updated_at', { ascending: false }).limit(1000)),
+    listReports: id => run(t('tde_reports').select('*').eq('interview_id', id).order('created_at', { ascending: false })),
+    insertQuestion: row => run(t('tde_questions').insert(row)),
+    markRedo: id => run(t('tde_reports').update({ status: 'redo' }).eq('interview_id', id)),
     upsertAnswer: row => run(t('tde_answers').upsert(row, { onConflict: 'interview_id,question_key' }))
   };
 }
