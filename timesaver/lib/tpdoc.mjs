@@ -39,9 +39,9 @@ export function toEditor(slots, exName) {
 
 // 타임세이버 입력창 → 룬PT 칸 (예전 칸의 별표·rid 같은 덧붙은 값은 같은 운동이면 이어 가요). 항상 6칸
 export function toSlots(list, old) {
-  const prev = {}; (old || []).forEach(x => { if (x && x.id && !prev[x.id]) prev[x.id] = x; });
+  const prev = {}; (old || []).forEach(x => { if (x && x.id) (prev[x.id] || (prev[x.id] = [])).push(x); });   // 같은 운동이 두 칸이면 순서대로 짝지어요
   const out = (list || []).filter(x => x && x.id).slice(0, MAX).map(x => {
-    const p = prev[x.id] || {};
+    const p = (prev[x.id] && prev[x.id].shift()) || {};
     const sets = (x.sets || []).map(s => {
       const w = s.w == null ? null : s.w, r = s.r == null ? null : s.r, q = { t: s.t === 'W' || s.t === 'F' ? s.t : 'M', w, r, done: s.done == null ? (w != null && r != null) : !!s.done };   // 체크 값이 없는 옛 임시 저장만 예전 규칙(무게·횟수 있으면 완료)
       if (num(s.vas) != null) q.vas = +s.vas; if (num(s.rpe) != null) q.rpe = +s.rpe;

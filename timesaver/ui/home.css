@@ -290,3 +290,6 @@ body:has(>.cp)>:not(.cp){visibility:hidden}body:has(>.cp) .hm-toast{visibility:v
 .tsq-names{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tsq-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tsq-bar input{min-height:48px;font:inherit;font-size:16px;padding:0 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}.tsq-bar .pri{margin-left:auto}
 .tsq-kinds{display:flex;gap:8px}.tsq-kinds .cp-b{flex:1}
+
+/* 뺀 운동 되돌리기 */
+.rt-undo{align-self:flex-start;border-color:#f59e0b;color:#f59e0b}
