@@ -195,9 +195,9 @@
     const count = v => pick(o.items, extra, { view: v }).length;
     const head = `<div class="tsf end" role="group" aria-label="완료 구분">${[['all', '전체'], ['open', '미완료'], ['done', '완료']].map(([v, l]) => chipBtn('tsView', v, F.view === v, l + ' ' + count(v))).join('')}</div>
       <div class="tsf" role="group" aria-label="필터">${chipBtn('tsSort', 'low', F.sort === 'low', '평점 낮은순')}${chipBtn('tsSort', 'high', F.sort === 'high', '평점 높은순')}${chipBtn('tsUnsent', '', F.unsent, '과제/영상 미발송 ' + o.items.filter(it => unsent(it, extra[it.id])).length)}</div>`;
-    const list = pick(o.items, extra, F).map(it => card(it, o, dups)).join('');
+    const shownItems = pick(o.items, extra, F), list = window.TS_QUICK ? TS_QUICK.list(o, shownItems, it => card(it, o, dups), F.view !== 'all' || !!F.sort || F.unsent) : shownItems.map(it => card(it, o, dups)).join('');
     const pendCard = (o.pend || []).length ? `<div class="card" style="gap:6px"><b>서명 매칭 대기 ${o.pend.length}건</b>${o.pend.map(q => { const nm = (o.people.find(z => z.id === q.person_id) || {}).name || ''; return `<div class="row" style="justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid rgba(127,127,127,.2)"><span>${tdEsc(String(q.class_day).slice(5, 10).replace('-', '/'))} ${tdHm(q.class_start_min)} <b>${tdEsc(nm)}</b></span><button class="tdb bl" data-a="tdPLink" data-v="${q.schedule_id}">${TD_IC.link}연결</button></div>` }).join('')}</div>` : '';
-    return `${TD_CSS}${CSS}<div class="wrap" style="padding-bottom:90px">${o.err ? `<div class="card"><p class="sub">${tdEsc(o.err)}</p></div>` : ''}${pendCard}${head}${list || `<div class="card"><p class="sub">${o.items.length ? '해당하는 수업이 없어요' : '오늘 수업이 없어요'}</p></div>`}</div>${noteSheet()}${waitSheet()}${tdSheet()}`;
+    return `${TD_CSS}${CSS}<div class="wrap" style="padding-bottom:90px">${o.err ? `<div class="card"><p class="sub">${tdEsc(o.err)}</p></div>` : ''}${pendCard}${head}${list || `<div class="card"><p class="sub">${o.items.length ? '해당하는 수업이 없어요' : '오늘 수업이 없어요'}</p></div>`}${window.TS_QUICK ? TS_QUICK.button() : ''}</div>${noteSheet()}${waitSheet()}${tdSheet()}`;
   };
 
   /* 카드 밀기: 오른쪽 = 클래식 노트, 왼쪽 = 무브먼트 노트. 화면 가장자리는 휴대폰의 '뒤로 가기'라 건드리지 않아요 */

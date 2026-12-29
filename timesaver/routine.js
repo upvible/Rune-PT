@@ -103,8 +103,8 @@
     try {
       [T, uid] = await Promise.all([tp(), uidP(), typeof wlpCatLoad === 'function' ? wlpCatLoad(sb) : null]);   // 만든 종목 이름·검색
       const [r, rune] = await Promise.all([
-        sb.from('wlp_lessons').select('slots,mv').eq('schedule_id', it.id).maybeSingle(),
-        uid ? T.readItem(sb, uid, day, time, p.name).catch(() => null) : null]);
+        it.draft ? { data: { slots: it.draft.list, mv: it.draft.mv } } : sb.from('wlp_lessons').select('slots,mv').eq('schedule_id', it.id).maybeSingle(),
+        uid && !it.draft ? T.readItem(sb, uid, day, time, p.name).catch(() => null) : null]);
       if (r.error) throw r.error;
       if (rune) { tpItem = rune.item; tpTs = rune.ts }
       r0mv = (r.data && r.data.mv) || {};
@@ -116,7 +116,7 @@
       list = base.slice(0, MAX).map(x => keep(x, bare(x.sets).map(s => Object.assign({}, s, { t: s.t || 'M', w: s.w == null ? null : s.w, r: s.r == null ? null : s.r }))));
     } catch (e) { return toast('루틴을 불러오지 못했어요') }
     st = { it, p, list, pick: false, part: '', q: '', busy: false, day, time, uid, T, hasItem: !!tpItem, tpTs, ver: 0, savedVer: 0, saving: false, tm: 0, poll: 0, mid: null };
-    st.info = info || null; st.lock = info ? document.body.classList.contains('hm-lock') : true;
+    st.draft = it.draft || null; st.info = info || null; st.lock = info || it.draft ? document.body.classList.contains('hm-lock') : true;
     st.hist = {}; st.used = {}; st.recent = []; st.phr = []; st.memo = memo0; st.coach = coach0; st.pop = null; st.form = null; st.task = { id: '_task', name: '', sets: [] }; st.mq = Promise.resolve(); st.lq = Promise.resolve(); st.lib = null;
     if (draft && draft.dirty && Array.isArray(draft.list)) { st.list = draft.list.slice(0, MAX).map(x => keep(x, x.sets || [])); touch() }   // 저장 못 하고 닫힌 입력이 있으면 이어서 저장해요
     if (Array.isArray(seed)) { let add = 0; seed.forEach(x => { if (x && x.id && st.list.length < MAX && !st.list.some(y => y.id === x.id)) { st.list.push({ id: x.id, name: x.name, sets: [] }); add++ } }); if (add) touch() }
@@ -137,7 +137,7 @@
     if (s.saving) { clearTimeout(s.tm); s.tm = setTimeout(persist, 400); return false }
     if (s.ver === s.savedVer) return true;
     s.saving = true; const v = s.ver, snap = clean(s.list), full = cleanFull(s.list); let ok = true;
-    try {
+    if (s.draft) { s.draft.list = full; ok = await window.TS_QUICK.save(s.draft) } else try {
       if (s.uid) {
         try {
           if (!s.hasItem && s.mid == null) s.mid = (await s.T.findMid(sb, s.uid, s.p.name)) || false;
@@ -157,7 +157,7 @@
     return ok;
   }
   async function pullIn() {   // 룬PT 에서 바뀐 내용을, 내가 입력 중이 아닐 때 가져와요
-    const s = st; if (!s || !s.uid || s.pick || s.saving || s.ver !== s.savedVer || s.pulling) return;
+    const s = st; if (!s || s.draft || !s.uid || s.pick || s.saving || s.ver !== s.savedVer || s.pulling) return;
     if (host && host.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
     s.pulling = true;
     try {
@@ -398,19 +398,22 @@
     if (later) { s.ntm = setTimeout(() => { s.ntm = 0; noteWrite(s) }, 700); return Promise.resolve() }
     return noteWrite(s);
   }
+  const mvDraft = s => { s.draft.mv = Object.assign({}, s.draft.mv, s.nt, { memo: s.memo, coach: s.coach }); return window.TS_QUICK.save(s.draft) };
   function noteWrite(s) {
     return (s.mq = s.mq.then(async () => {
+      if (s.draft) return mvDraft(s);
       try {
         const r = await sb.from('wlp_lessons').select('mv,episode_id').eq('schedule_id', s.it.id).maybeSingle(); if (r.error) throw r.error;
         const mv = Object.assign({}, (r.data && r.data.mv) || {}, s.nt, { memo: s.memo, coach: s.coach });
         const w = await sb.rpc('wlp_lesson_mv_put', { p_schedule: s.it.id, p_person: s.p.id, p_episode: (r.data && r.data.episode_id) || null, p_mv: mv }); if (w.error) throw w.error;
-      } catch (e) { toast('노트를 저장하지 못했어요: ' + String((e && e.message) || e).slice(0, 50)) }
+      } catch (e) { s.mvErr = true; toast('노트를 저장하지 못했어요: ' + String((e && e.message) || e).slice(0, 50)) }
     }));
   }
   const noteFlush = () => (st && st.ntm ? noteSave() : Promise.resolve());
   function memoSave() {   // 운동별 메모·대화는 수업 기록의 mv 에 저장해요 (무브먼트 노트 내용은 건드리지 않아요). 저장은 한 번에 하나씩
     const s = st; if (!s) return Promise.resolve();
     return (s.mq = s.mq.then(async () => {
+      if (s.draft) return mvDraft(s);
       try {
         const r = await sb.from('wlp_lessons').select('mv,episode_id').eq('schedule_id', s.it.id).maybeSingle(); if (r.error) throw r.error;
         const mv = Object.assign({}, (r.data && r.data.mv) || {}, { memo: s.memo, coach: s.coach });
@@ -465,7 +468,7 @@
   function listHTML() {
     const L = st.list, any = L.some(x => st.open[x.id]);
     const whoB = window.TS_WHO ? '<button type="button" class="cp-b" data-k="who">회원 바꾸기</button>' : '';
-    return `<div class="cp-in">${st.info || whoB ? '<div class="rt-top">' + (st.info ? '<button type="button" class="cp-b" data-k="info">일정 정보</button>' : '') + whoB + '</div>' : ''}<h2>${esc(st.p.name)} · ${hm(st.it.start_min)}</h2>
+    return `<div class="cp-in">${st.draft ? window.TS_QUICK.bar(st) : st.info || whoB ? '<div class="rt-top">' + (st.info ? '<button type="button" class="cp-b" data-k="info">일정 정보</button>' : '') + whoB + '</div>' : ''}<h2>${esc(st.p.name)} · ${hm(st.it.start_min)}</h2>
       ${L.length ? `<div class="rt-tb"><span class="rt-stat">${esc(statOf())}</span><button type="button" class="rt-fold" data-k="fold">${svg(any ? 'fold' : 'unfold')}${any ? '모두 접기' : '모두 펼치기'}</button></div>` : ''}
       ${window.TS_NOTE ? window.TS_NOTE.top(st) + window.TS_NOTE.prevList(st) : ''}
       ${logOf(TASK).length || (st.form && st.form.id === TASK) ? `<div class="rt-task">${timelineHTML(st.task, -1)}</div>` : ''}
@@ -477,7 +480,7 @@
       ${L.length < MAX ? `<button type="button" class="cp-b" data-k="add">${svg('plus')}운동 담기</button>` : ''}
       ${!L.length ? `<button type="button" class="cp-b" data-k="prev">${svg('hist')}지난 수업 루틴 가져오기</button>` : ''}
       ${window.TS_NOTE ? window.TS_NOTE.bottom(st) : ''}
-      <div class="cp-acts"><button type="button" class="cp-b" data-k="no">닫기</button><button type="button" class="cp-b pri" data-k="save"${st.busy ? ' disabled' : ''}>${svg('check')}에피소드 저장</button></div></div>${popHTML()}`;
+      <div class="cp-acts"><button type="button" class="cp-b" data-k="no">닫기</button><button type="button" class="cp-b pri" data-k="save"${st.busy ? ' disabled' : ''}>${svg('check')}${st.draft ? '임시 저장' : '에피소드 저장'}</button></div></div>${popHTML()}`;
   }
   function patchMeta() {   // 체크·입력할 때 화면 전체를 다시 그리지 않고 요약·진행 막대·번호만 고쳐요
     if (!host || !st) return;
@@ -503,6 +506,7 @@
     });
     all('[data-del]').forEach(e => e.onclick = () => { drop(+e.dataset.del); touch(); mount() });
     bindExtra(all);
+    if (st.draft) window.TS_QUICK.bind(host, st, mount);
     if (window.TS_NOTE) window.TS_NOTE.bind(host, st, { save: noteSave, draw: mount, addHw: text => { const c = st.coach[TASK] || { n: '', log: [] }; c.log.push({ at: 0, t: 'hw', text, after: '', show: false, ts: Date.now() }); st.coach[TASK] = c; memoSave() } });
     all('[data-ds]').forEach(e => e.onclick = () => { commitForm(); const [i, j] = ij(e.dataset.ds); const x = st.list[i], after = logOf(x.id).filter(q => q.at > j); st.list[i].sets.splice(j, 1); if (after.length) { after.forEach(q => { q.at-- }); memoSave() } touch(); mount() });
     all('[data-as]').forEach(e => e.onclick = () => { const x = st.list[+e.dataset.as], l = x.sets[x.sets.length - 1]; if (x.sets.length >= 20) return; commitForm(); let cut = false; logOf(x.id).forEach(q => { if (q.at > x.sets.length) { q.at = x.sets.length; cut = true } }); if (cut) memoSave(); x.sets.push(withX({ t: 'M', w: l ? l.w : null, r: l ? l.r : null, done: false }, l || blank(x)[0])); touch(); mount() });
@@ -621,8 +625,32 @@
     if (!st || st.busy) return; commitForm(); st.busy = true; mount();
     clearTimeout(st.tm); noteFlush(); const s = st, ok = await persist(); await s.mq;
     if (st !== s) return;
-    if (ok) { toast('루틴을 저장했어요'); close() } else { st.busy = false; mount() }
+    if (ok) { toast(s.draft ? '임시 노트를 저장했어요' : '루틴을 저장했어요'); close() } else { st.busy = false; mount() }
   }
 
-  window.WLP_ROUTINE = { open, openAt, pull };
+  /* 임시 노트: 캘린더에 없는 상태로 적다가, 확정하면 row(수업 칸)에 옮겨요 */
+  function openDraft(d, p, staffId) {
+    return openWith({ id: -d.n, staff_id: staffId, day: d.day, start_min: d.start, kind: 'PT', member_name: p.name, draft: d }, p);
+  }
+  async function hold() {   // 적던 것을 임시 칸에 모두 내려놓아요
+    const s = st; if (!s || !s.draft) return false;
+    commitForm(); clearTimeout(s.tm); noteFlush(); await s.mq;
+    for (let i = 0; i < 20 && s.saving; i++) await new Promise(r => setTimeout(r, 200));
+    const ok = await persist(); await s.mq; return ok && st === s && !s.saving;
+  }
+  async function publish(row) {
+    const s = st; if (!s || !s.draft) return false;
+    const d = s.draft, old = s.it;
+    s.draft = null; s.it = row; s.mvErr = false; s.hasItem = false; s.mid = null;
+    let ok = true;
+    try {
+      if (s.list.length) { s.ver++; ok = await persist() }   // 룬PT 입력창과 수업 일지에 같이 써요
+      else { const r = await sb.rpc('wlp_routine_set', { p_schedule: row.id, p_person: s.p.id, p_slots: [] }); if (r.error) throw r.error }
+      if (ok) { await noteWrite(s); ok = !s.mvErr }
+    } catch (e) { ok = false; toast('수업에 옮기지 못했어요: ' + String((e && e.message) || e).slice(0, 50)) }
+    if (!ok) { s.draft = d; s.it = old; return false }
+    close(); return true;
+  }
+
+  window.WLP_ROUTINE = { open, openAt, pull, openDraft, hold, publish, close };
 })();
