@@ -6,3 +6,4 @@ timesaver/**/*.ics
 timesaver/**/*.csv
 wlp-backup/
 supabase/.temp/
+supabase/functions/tde/private/
